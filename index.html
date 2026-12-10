@@ -2358,6 +2358,103 @@
     background: rgba(56, 189, 248, 0.16);
     color: #fff;
   }
+
+  /* Auto-Sync Control Bar */
+  .yt-autosync-bar {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.08), rgba(56, 189, 248, 0.06));
+    border: 1px solid rgba(16, 185, 129, 0.28);
+    border-radius: 13px;
+    padding: 12px 16px;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .yt-autosync-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 1;
+    min-width: 220px;
+  }
+  .yt-autosync-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .hyu-switch {
+    position: relative;
+    display: inline-block;
+    width: 44px;
+    height: 24px;
+    flex-shrink: 0;
+  }
+  .hyu-switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+  }
+  .hyu-switch-slider {
+    position: absolute;
+    cursor: pointer;
+    inset: 0;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 99px;
+    transition: all 0.25s ease;
+  }
+  .hyu-switch-slider::before {
+    content: '';
+    position: absolute;
+    height: 18px;
+    width: 18px;
+    left: 2px;
+    top: 2px;
+    background: #fff;
+    border-radius: 50%;
+    transition: transform 0.25s ease;
+  }
+  .hyu-switch input:checked + .hyu-switch-slider {
+    background: #10b981;
+    border-color: #10b981;
+    box-shadow: 0 0 12px rgba(16, 185, 129, 0.45);
+  }
+  .hyu-switch input:checked + .hyu-switch-slider::before {
+    transform: translateX(20px);
+  }
+  .autosync-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 99px;
+    background: rgba(16, 185, 129, 0.18);
+    color: #34d399;
+    border: 1px solid rgba(16, 185, 129, 0.35);
+  }
+  .autosync-pill.off {
+    background: rgba(148, 163, 184, 0.14);
+    color: #94a3b8;
+    border-color: rgba(148, 163, 184, 0.28);
+  }
+  .autosync-pill.running {
+    background: rgba(56, 189, 248, 0.2);
+    color: #7dd3fc;
+    border-color: rgba(56, 189, 248, 0.45);
+  }
+  @keyframes spinSync {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+  .spin-sync {
+    display: inline-block;
+    animation: spinSync 1.1s linear infinite;
+  }
 </style>
 <!-- Firebase Realtime Database & Auth SDK (v9 compat) -->
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
@@ -2407,13 +2504,13 @@
 
     <div class="nav-item" id="nav-youtube-hub" onclick="openYouTubeHub()">
       <div class="nav-item-left">
-        <span class="nav-icon">📺</span>
+        <span class="nav-icon" id="ytSidebarIcon">📺</span>
         <div class="nav-text-col">
           <span class="nav-name">Đồng Bộ YouTube</span>
-          <span class="nav-sub">Đăng nhập & kéo playlist</span>
+          <span class="nav-sub" id="ytSidebarSub">Tự động • mỗi 30 phút</span>
         </div>
       </div>
-      <span class="nav-badge" id="ytSidebarBadge" style="background:rgba(239,68,68,0.2); color:#fca5a5; border-color:rgba(239,68,68,0.4);">YT API</span>
+      <span class="nav-badge" id="ytSidebarBadge" style="background:rgba(239,68,68,0.2); color:#fca5a5; border-color:rgba(239,68,68,0.4);">AUTO</span>
     </div>
 
     <div class="nav-item" onclick="openCurrentRepoSync()">
@@ -2730,6 +2827,36 @@
       <!-- Auth Panel -->
       <div class="yt-auth-card" id="ytAuthCard">
         <!-- Rendered dynamically by renderYouTubeAuthUI() -->
+      </div>
+
+      <!-- Auto-Sync Control Bar (Background Automatic Sync + Manual Trigger) -->
+      <div class="yt-autosync-bar" id="ytAutoSyncBar">
+        <div class="yt-autosync-left">
+          <label class="hyu-switch" title="Bật/tắt chế độ tự động đồng bộ nền">
+            <input type="checkbox" id="autoSyncToggle" checked onchange="toggleAutoSyncEnabled(this.checked)">
+            <span class="hyu-switch-slider"></span>
+          </label>
+          <div>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <strong style="color:#fff; font-size:0.88rem;">Tự Động Đồng Bộ YouTube</strong>
+              <span class="autosync-pill" id="autoSyncStatusPill">● Đang bật</span>
+            </div>
+            <div id="autoSyncLastRunText" style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">
+              Tự quét video mới mỗi khi mở web, đăng nhập &amp; định kỳ theo chu kỳ
+            </div>
+          </div>
+        </div>
+        <div class="yt-autosync-right">
+          <select id="autoSyncIntervalSelect" onchange="changeAutoSyncInterval(this.value)" style="background:rgba(15,23,42,0.9); border:1px solid rgba(255,255,255,0.16); color:#fff; border-radius:8px; padding:6px 10px; font-size:0.78rem; font-weight:700; outline:none; cursor:pointer;">
+            <option value="15">⏱ Mỗi 15 phút</option>
+            <option value="30" selected>⏱ Mỗi 30 phút</option>
+            <option value="60">⏱ Mỗi 1 giờ</option>
+            <option value="240">⏱ Mỗi 4 giờ</option>
+          </select>
+          <button type="button" class="btn-action-hero highlight" style="padding:7px 13px; font-size:0.78rem;" onclick="syncAllLinkedReposFromYouTube()">
+            🚀 Đồng Bộ Ngay
+          </button>
+        </div>
       </div>
 
       <!-- Playlists Browser (Visible when signed in) -->
@@ -3149,6 +3276,17 @@ function listenToCloudRepos() {
       repoMetaOverrides = metaVal.overrides;
       try { localStorage.setItem('hyu_repo_meta_overrides', JSON.stringify(repoMetaOverrides)); } catch(e){}
       changed = true;
+    }
+    if (metaVal.autoSyncConfig && typeof metaVal.autoSyncConfig === 'object') {
+      if (typeof metaVal.autoSyncConfig.enabled === 'boolean') {
+        autoSyncEnabled = metaVal.autoSyncConfig.enabled;
+        try { localStorage.setItem('hyu_auto_sync_enabled', String(autoSyncEnabled)); } catch(e){}
+      }
+      if (metaVal.autoSyncConfig.intervalMin) {
+        autoSyncIntervalMin = parseInt(metaVal.autoSyncConfig.intervalMin, 10) || 30;
+        try { localStorage.setItem('hyu_auto_sync_interval', String(autoSyncIntervalMin)); } catch(e){}
+      }
+      updateAutoSyncUI();
     }
     if (changed) {
       rebuildRepoMeta();
@@ -5144,6 +5282,9 @@ async function signInWithGoogleYouTube() {
     renderYouTubeAuthUI();
     showToast('🎉 Đăng nhập Google & YouTube thành công!', '📺');
     await loadMyYouTubePlaylists(true);
+    if (autoSyncEnabled) {
+      runBackgroundAutoSync('login');
+    }
     return true;
   } catch (err) {
     console.error('Google Sign-In error:', err);
@@ -5185,7 +5326,7 @@ async function ensureYouTubeAccessToken(interactive = true) {
   return ok ? ytAccessToken : '';
 }
 
-async function ytApiFetch(endpoint, params = {}, token = '') {
+async function ytApiFetch(endpoint, params = {}, token = '', silent = false) {
   const url = new URL('https://www.googleapis.com/youtube/v3/' + endpoint);
   for (let k in params) {
     if (params[k] !== undefined && params[k] !== null && params[k] !== '') {
@@ -5209,13 +5350,22 @@ async function ytApiFetch(endpoint, params = {}, token = '') {
       saveYouTubeToken('');
       renderYouTubeAuthUI();
       updateSidebarAccountCard();
-      throw new Error('Phiên đăng nhập YouTube đã hết hạn (401). Hãy bấm "Kết Nối Lại YouTube" rồi thử lại!');
+      const err = new Error('Phiên đăng nhập YouTube đã hết hạn (401). Hãy bấm "Kết Nối Lại YouTube" rồi thử lại!');
+      err.httpStatus = 401;
+      throw err;
     }
     if (res.status === 403 && (reason === 'accessNotConfigured' || reason === 'forbidden' || msg.toLowerCase().includes('not been used') || msg.toLowerCase().includes('permission denied'))) {
-      showYtSetupError('YouTube Data API v3 chưa được bật trong Google Cloud project huy-truyen (xem Bước 1 bên dưới).');
-      throw new Error('Chưa bật YouTube Data API v3 trên Google Cloud project huy-truyen.');
+      if (!silent) {
+        showYtSetupError('YouTube Data API v3 chưa được bật trong Google Cloud project huy-truyen (xem Bước 1 bên dưới).');
+      }
+      const err = new Error('Chưa bật YouTube Data API v3 trên Google Cloud project huy-truyen.');
+      err.httpStatus = 403;
+      err.reason = 'api_disabled';
+      throw err;
     }
-    throw new Error(msg);
+    const err = new Error(msg);
+    err.httpStatus = res.status;
+    throw err;
   }
   return json;
 }
@@ -5454,7 +5604,7 @@ function updateYtProgress(visible, title, percent, detail = '') {
   if (det) det.innerText = detail || '';
 }
 
-async function fetchAllPlaylistVideosFromYouTube(playlistId, onProgress, isShortHint = false, token = '') {
+async function fetchAllPlaylistVideosFromYouTube(playlistId, onProgress, isShortHint = false, token = '', silent = false) {
   const rawItems = [];
   const seen = new Set();
   let pageToken = '';
@@ -5469,7 +5619,7 @@ async function fetchAllPlaylistVideosFromYouTube(playlistId, onProgress, isShort
       playlistId,
       maxResults: '50',
       pageToken
-    }, token);
+    }, token, silent);
     if (!totalEst && data.pageInfo && data.pageInfo.totalResults) {
       totalEst = data.pageInfo.totalResults;
     }
@@ -5505,7 +5655,7 @@ async function fetchAllPlaylistVideosFromYouTube(playlistId, onProgress, isShort
       const vData = await ytApiFetch('videos', {
         part: 'contentDetails,snippet',
         id: ids
-      }, token);
+      }, token, silent);
       (vData.items || []).forEach(v => {
         durationMap[v.id] = parseIsoDuration(v.contentDetails?.duration || '');
         if (v.snippet?.channelTitle) channelMap[v.id] = v.snippet.channelTitle;
@@ -5543,6 +5693,275 @@ async function fetchAllPlaylistVideosFromYouTube(playlistId, onProgress, isShort
   });
 }
 
+// ================== AUTO-SYNC ENGINE (BACKGROUND AUTOMATIC SYNC) ==================
+let autoSyncEnabled = localStorage.getItem('hyu_auto_sync_enabled') !== 'false';
+let autoSyncIntervalMin = parseInt(localStorage.getItem('hyu_auto_sync_interval') || '30', 10) || 30;
+let lastAutoSyncAt = parseInt(localStorage.getItem('hyu_last_auto_sync_at') || '0', 10) || 0;
+let isAutoSyncRunning = false;
+let autoSyncTimerHandle = null;
+
+function formatRelativeSyncTime(ts) {
+  if (!ts) return 'Chưa chạy lần nào';
+  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  const d = new Date(ts);
+  const hhmm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  if (diffSec < 60) return `Vừa xong (${hhmm})`;
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin} phút trước (${hhmm})`;
+  const diffHr = Math.floor(diffMin / 60);
+  return `${diffHr} giờ trước (${hhmm})`;
+}
+
+function updateAutoSyncUI() {
+  const toggleEl = document.getElementById('autoSyncToggle');
+  const intervalEl = document.getElementById('autoSyncIntervalSelect');
+  const pillEl = document.getElementById('autoSyncStatusPill');
+  const lastEl = document.getElementById('autoSyncLastRunText');
+  const sbSub = document.getElementById('ytSidebarSub');
+  const sbIcon = document.getElementById('ytSidebarIcon');
+
+  if (toggleEl) toggleEl.checked = autoSyncEnabled;
+  if (intervalEl) intervalEl.value = String(autoSyncIntervalMin);
+
+  if (pillEl) {
+    pillEl.classList.remove('off', 'running');
+    if (isAutoSyncRunning) {
+      pillEl.classList.add('running');
+      pillEl.innerText = '⏳ Đang tự đồng bộ...';
+    } else if (autoSyncEnabled) {
+      pillEl.innerText = '● Đang bật';
+    } else {
+      pillEl.classList.add('off');
+      pillEl.innerText = '○ Đang tắt';
+    }
+  }
+
+  if (lastEl) {
+    const intervalText = autoSyncIntervalMin >= 60 ? `${autoSyncIntervalMin / 60} giờ` : `${autoSyncIntervalMin} phút`;
+    lastEl.innerText = isAutoSyncRunning
+      ? 'Đang âm thầm quét các kho đã liên kết YouTube...'
+      : (autoSyncEnabled
+          ? `Lần cuối: ${formatRelativeSyncTime(lastAutoSyncAt)} • Chu kỳ mỗi ${intervalText}`
+          : `Đang tắt tự động (vẫn bấm nút Đồng Bộ thủ công bình thường)`);
+  }
+
+  if (sbSub) {
+    const intervalShort = autoSyncIntervalMin >= 60 ? `${autoSyncIntervalMin / 60}h` : `${autoSyncIntervalMin}p`;
+    if (isAutoSyncRunning) {
+      sbSub.innerText = '⏳ Đang tự đồng bộ...';
+    } else if (autoSyncEnabled) {
+      sbSub.innerText = `Tự động • mỗi ${intervalShort}`;
+    } else {
+      sbSub.innerText = 'Đồng bộ thủ công';
+    }
+  }
+  if (sbIcon) {
+    sbIcon.classList.toggle('spin-sync', isAutoSyncRunning);
+  }
+}
+
+function toggleAutoSyncEnabled(enabled) {
+  autoSyncEnabled = Boolean(enabled);
+  try { localStorage.setItem('hyu_auto_sync_enabled', String(autoSyncEnabled)); } catch(e) {}
+  if (cloudDb) {
+    cloudDb.ref('meta/autoSyncConfig').set({ enabled: autoSyncEnabled, intervalMin: autoSyncIntervalMin }).catch(() => {});
+  }
+  updateAutoSyncUI();
+  showToast(autoSyncEnabled ? '🔄 Đã BẬT tự động đồng bộ YouTube!' : '⏸️ Đã tắt tự động đồng bộ (vẫn dùng nút thủ công được)', autoSyncEnabled ? '🔄' : '⏸️');
+  if (autoSyncEnabled) {
+    runBackgroundAutoSync('toggle');
+  }
+}
+
+function changeAutoSyncInterval(val) {
+  autoSyncIntervalMin = parseInt(val, 10) || 30;
+  try { localStorage.setItem('hyu_auto_sync_interval', String(autoSyncIntervalMin)); } catch(e) {}
+  if (cloudDb) {
+    cloudDb.ref('meta/autoSyncConfig').set({ enabled: autoSyncEnabled, intervalMin: autoSyncIntervalMin }).catch(() => {});
+  }
+  updateAutoSyncUI();
+  showToast(`⏱ Đã đặt chu kỳ tự động đồng bộ: mỗi ${autoSyncIntervalMin >= 60 ? (autoSyncIntervalMin / 60) + ' giờ' : autoSyncIntervalMin + ' phút'}`, '⏱');
+}
+
+// Core reusable playlist sync function (used by both automatic background sync & manual buttons)
+async function syncPlaylistCore(playlistId, targetRepoKey, opts = {}) {
+  const { silent = false, playlistTitle = '', token = '', onProgress = null, updateLinkMeta = true } = opts;
+  const pid = extractPlaylistId(playlistId);
+  if (!pid || !repoMeta[targetRepoKey] || repoMeta[targetRepoKey].type !== 'video') {
+    return { crawled: 0, added: 0, updated: 0, total: 0 };
+  }
+  const meta = repoMeta[targetRepoKey];
+
+  const crawled = await fetchAllPlaylistVideosFromYouTube(
+    pid,
+    onProgress,
+    Boolean(meta.isShort),
+    token,
+    silent
+  );
+
+  // Link playlist ID to this repo if manual/explicit
+  if (updateLinkMeta) {
+    if (meta.builtin) {
+      repoMetaOverrides[targetRepoKey] = {
+        ...(repoMetaOverrides[targetRepoKey] || {}),
+        youtubePlaylistId: pid,
+        youtubePlaylistTitle: playlistTitle || meta.youtubePlaylistTitle || pid
+      };
+    } else if (customReposMeta[targetRepoKey]) {
+      customReposMeta[targetRepoKey].youtubePlaylistId = pid;
+      if (playlistTitle) customReposMeta[targetRepoKey].youtubePlaylistTitle = playlistTitle;
+    }
+    saveRepoMetaToStorageAndCloud();
+  }
+
+  // Smart merge: preserve existing curated genres/descs, enrich missing fields, add new videos
+  const curData = getRepoData(targetRepoKey);
+  const existingMap = {};
+  curData.forEach(v => { if (v && v.vid_id) existingMap[v.vid_id] = v; });
+
+  let addedCount = 0;
+  let updatedCount = 0;
+  const seenIds = new Set();
+  const merged = [];
+
+  crawled.forEach(cItem => {
+    seenIds.add(cItem.vid_id);
+    if (existingMap[cItem.vid_id]) {
+      const old = { ...existingMap[cItem.vid_id] };
+      old.title = cItem.title || old.title;
+      if (cItem.seconds > 0 && (!old.seconds || old.duration === '00:00')) {
+        old.seconds = cItem.seconds;
+        old.duration = cItem.duration;
+        updatedCount++;
+      }
+      if (cItem.channel && (!old.channel || old.channel === 'Kênh mới' || old.channel === 'Chưa rõ')) {
+        old.channel = cItem.channel;
+      }
+      merged.push(old);
+    } else {
+      addedCount++;
+      merged.push(cItem);
+    }
+  });
+
+  // Preserve older cached videos that YouTube might temporarily hide
+  curData.forEach(old => {
+    if (old && old.vid_id && !seenIds.has(old.vid_id)) {
+      merged.push(old);
+    }
+  });
+
+  merged.sort((a, b) => (b.seconds || 0) - (a.seconds || 0));
+
+  // In silent background mode, only write if something actually changed!
+  if (!silent || addedCount > 0 || updatedCount > 0) {
+    saveRepoData(targetRepoKey, merged, true);
+  }
+
+  return { crawled: crawled.length, added: addedCount, updated: updatedCount, total: merged.length };
+}
+
+async function runBackgroundAutoSync(reason = 'timer') {
+  if (!autoSyncEnabled || isAutoSyncRunning) return;
+
+  const now = Date.now();
+  const intervalMs = autoSyncIntervalMin * 60 * 1000;
+  const elapsed = now - lastAutoSyncAt;
+
+  if (reason === 'timer' && (document.visibilityState !== 'visible' || elapsed < intervalMs)) return;
+  if (reason === 'startup' && lastAutoSyncAt > 0 && elapsed < intervalMs) return;
+  if (reason === 'tab_focus') {
+    const focusCooldown = hasValidYouTubeToken() ? 5 * 60 * 1000 : intervalMs;
+    if (elapsed < focusCooldown) return;
+  }
+  if (reason === 'login' && elapsed < 30 * 1000) return;
+
+  const linkedKeys = getContentRepoKeys().filter(k => repoMeta[k].type === 'video' && repoMeta[k].youtubePlaylistId);
+  if (linkedKeys.length === 0) return;
+
+  const token = hasValidYouTubeToken() ? ytAccessToken : '';
+  isAutoSyncRunning = true;
+  updateAutoSyncUI();
+
+  let totalAdded = 0;
+  let totalUpdated = 0;
+  let syncedReposCount = 0;
+
+  try {
+    for (let key of linkedKeys) {
+      const m = repoMeta[key];
+      const pid = extractPlaylistId(m.youtubePlaylistId);
+      if (!pid) continue;
+      // Liked Videos ('LL') requires OAuth token; skip quietly if not logged in
+      if (!token && pid === 'LL') continue;
+
+      try {
+        const res = await syncPlaylistCore(pid, key, {
+          silent: true,
+          token,
+          playlistTitle: m.youtubePlaylistTitle || m.name,
+          updateLinkMeta: false
+        });
+        totalAdded += res.added;
+        totalUpdated += res.updated;
+        syncedReposCount++;
+      } catch (err) {
+        // If YouTube Data API v3 isn't enabled yet, stop early quietly
+        if (err && (err.reason === 'api_disabled' || err.httpStatus === 401)) {
+          break;
+        }
+        // Otherwise skip individual private/inaccessible playlist quietly
+        console.warn(`[AutoSync] Skipped ${key}:`, err && err.message);
+      }
+    }
+
+    if (syncedReposCount > 0) {
+      lastAutoSyncAt = Date.now();
+      try { localStorage.setItem('hyu_last_auto_sync_at', String(lastAutoSyncAt)); } catch(e) {}
+    }
+
+    if (totalAdded > 0 || totalUpdated > 0) {
+      updateNavBadges();
+      // Gently refresh view ONLY if user is NOT currently watching a video in the modal
+      const videoModalOpen = document.getElementById('modalVideoOverlay')?.classList.contains('active');
+      if (!videoModalOpen) {
+        if (currentRepo === 'home') renderHomePage();
+        else renderCurrentRepo();
+      }
+      if (totalAdded > 0) {
+        showToast(`🔄 Tự động đồng bộ: +${totalAdded} video mới từ YouTube!`, '📺');
+      }
+    }
+  } finally {
+    isAutoSyncRunning = false;
+    updateAutoSyncUI();
+  }
+}
+
+function initAutoSyncEngine() {
+  updateAutoSyncUI();
+  // Run initial background check 3 seconds after load so UI renders instantly
+  setTimeout(() => {
+    runBackgroundAutoSync('startup');
+  }, 3000);
+
+  // Periodic check every 60 seconds (fires when interval elapsed)
+  if (autoSyncTimerHandle) clearInterval(autoSyncTimerHandle);
+  autoSyncTimerHandle = setInterval(() => {
+    updateAutoSyncUI();
+    runBackgroundAutoSync('timer');
+  }, 60 * 1000);
+
+  // Auto-check when returning from YouTube tab back to this web app
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      updateAutoSyncUI();
+      runBackgroundAutoSync('tab_focus');
+    }
+  });
+}
+
 async function syncPlaylistIntoRepo(playlistId, targetRepoKey, playlistTitle = '') {
   const pid = extractPlaylistId(playlistId);
   if (!pid) {
@@ -5565,67 +5984,17 @@ async function syncPlaylistIntoRepo(playlistId, targetRepoKey, playlistTitle = '
   updateYtProgress(true, `🚀 Đang kết nối YouTube tới "${playlistTitle || pid}"...`, 8, `Đích: ${meta.name}`);
 
   try {
-    const crawled = await fetchAllPlaylistVideosFromYouTube(
-      pid,
-      (t, p, d) => updateYtProgress(true, t, p, d),
-      Boolean(meta.isShort),
-      token
-    );
-
-    // Link playlist ID to this repo so future 1-click syncs remember it!
-    if (meta.builtin) {
-      repoMetaOverrides[targetRepoKey] = {
-        ...(repoMetaOverrides[targetRepoKey] || {}),
-        youtubePlaylistId: pid,
-        youtubePlaylistTitle: playlistTitle || meta.youtubePlaylistTitle || pid
-      };
-    } else if (customReposMeta[targetRepoKey]) {
-      customReposMeta[targetRepoKey].youtubePlaylistId = pid;
-      if (playlistTitle) customReposMeta[targetRepoKey].youtubePlaylistTitle = playlistTitle;
-    }
-    saveRepoMetaToStorageAndCloud();
-
-    // Smart merge: preserve existing curated genres/descs, enrich missing fields, add new videos
-    const curData = getRepoData(targetRepoKey);
-    const existingMap = {};
-    curData.forEach(v => { if (v && v.vid_id) existingMap[v.vid_id] = v; });
-
-    let addedCount = 0;
-    let updatedCount = 0;
-    const seenIds = new Set();
-    const merged = [];
-
-    crawled.forEach(cItem => {
-      seenIds.add(cItem.vid_id);
-      if (existingMap[cItem.vid_id]) {
-        const old = { ...existingMap[cItem.vid_id] };
-        old.title = cItem.title || old.title;
-        if (cItem.seconds > 0 && (!old.seconds || old.duration === '00:00')) {
-          old.seconds = cItem.seconds;
-          old.duration = cItem.duration;
-          updatedCount++;
-        }
-        if (cItem.channel && (!old.channel || old.channel === 'Kênh mới' || old.channel === 'Chưa rõ')) {
-          old.channel = cItem.channel;
-        }
-        merged.push(old);
-      } else {
-        addedCount++;
-        merged.push(cItem);
-      }
+    const res = await syncPlaylistCore(pid, targetRepoKey, {
+      silent: false,
+      playlistTitle,
+      token,
+      updateLinkMeta: true,
+      onProgress: (t, p, d) => updateYtProgress(true, t, p, d)
     });
 
-    // Preserve older cached videos that YouTube might temporarily hide
-    curData.forEach(old => {
-      if (old && old.vid_id && !seenIds.has(old.vid_id)) {
-        merged.push(old);
-      }
-    });
-
-    merged.sort((a, b) => (b.seconds || 0) - (a.seconds || 0));
-
-    updateYtProgress(true, '☁️ Đang lưu dữ liệu & đồng bộ Cloud...', 98, `Tổng ${merged.length} video`);
-    saveRepoData(targetRepoKey, merged, true);
+    lastAutoSyncAt = Date.now();
+    try { localStorage.setItem('hyu_last_auto_sync_at', String(lastAutoSyncAt)); } catch(e) {}
+    updateAutoSyncUI();
 
     if (currentRepo === targetRepoKey) {
       switchRepo(targetRepoKey);
@@ -5641,11 +6010,11 @@ async function syncPlaylistIntoRepo(playlistId, targetRepoKey, playlistTitle = '
       resBox.style.display = 'block';
       resBox.innerHTML = `
         🎉 <strong>Đồng bộ YouTube hoàn tất cho "${escapeHtml(meta.name)}"!</strong><br>
-        • Quét từ YouTube: <strong>${crawled.length}</strong> video • Mới thêm: <strong style="color:#34d399;">+${addedCount}</strong>${updatedCount ? ` • Bổ sung thời lượng: <strong>${updatedCount}</strong>` : ''}<br>
-        • Tổng hiện tại trong kho: <strong>${merged.length} video</strong> ${cloudPermissionError ? '(Đã lưu trên máy — mở Rule Firebase để đồng bộ đa thiết bị)' : '☁️ Đã đồng bộ Cloud!'}
+        • Quét từ YouTube: <strong>${res.crawled}</strong> video • Mới thêm: <strong style="color:#34d399;">+${res.added}</strong>${res.updated ? ` • Bổ sung thời lượng: <strong>${res.updated}</strong>` : ''}<br>
+        • Tổng hiện tại trong kho: <strong>${res.total} video</strong> ${cloudPermissionError ? '(Đã lưu trên máy — mở Rule Firebase để đồng bộ đa thiết bị)' : '☁️ Đã đồng bộ Cloud!'}
       `;
     }
-    showToast(`🎉 +${addedCount} video mới vào ${meta.name}!`, '📺');
+    showToast(`🎉 +${res.added} video mới vào ${meta.name}!`, '📺');
   } catch (err) {
     console.error('YouTube sync error:', err);
     updateYtProgress(false);
@@ -5824,6 +6193,7 @@ function openYouTubeHub(initialTab = 'yt-direct', targetRepoKey = null) {
   const preferred = targetRepoKey || (repoMeta[currentRepo]?.type === 'video' ? currentRepo : 'manhua_review');
   populateYtTargetRepoSelect(preferred);
   renderYouTubeAuthUI();
+  updateAutoSyncUI();
   updateYtProgress(false);
 
   const resBox = document.getElementById('syncVideoResultBox');
@@ -6345,6 +6715,7 @@ updateNavBadges();
 switchRepo(currentRepo);
 listenToCloudRepos();
 initFirebaseAuthListener();
+initAutoSyncEngine();
 </script>
 </body>
 </html>
