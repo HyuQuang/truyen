@@ -1772,9 +1772,596 @@
     width: 20px;
     height: 20px;
   }
+
+  /* ================== DYNAMIC REPOS & YOUTUBE DIRECT SYNC STYLES ================== */
+  .nav-group-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 10px 6px;
+  }
+  .nav-group-header .nav-group-label {
+    padding: 0;
+  }
+  .nav-quick-add-btn {
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    color: var(--primary);
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+    font-size: 0.95rem;
+    font-weight: 800;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+  }
+  .nav-quick-add-btn:hover {
+    background: var(--primary);
+    color: #06080e;
+    transform: scale(1.08);
+  }
+  .nav-item-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .nav-edit-btn {
+    display: none;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: var(--text-secondary);
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    font-size: 0.72rem;
+    cursor: pointer;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+  }
+  .nav-item:hover .nav-edit-btn {
+    display: inline-flex;
+  }
+  .nav-edit-btn:hover {
+    background: var(--primary);
+    color: #06080e;
+    border-color: var(--primary);
+  }
+  .nav-text-col {
+    min-width: 0;
+    flex: 1;
+  }
+  .nav-name, .nav-sub {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .btn-add-repo-sidebar {
+    width: 100%;
+    margin-top: 4px;
+    padding: 10px 14px;
+    border-radius: var(--radius-md);
+    background: rgba(56, 189, 248, 0.06);
+    border: 1px dashed rgba(56, 189, 248, 0.35);
+    color: var(--primary);
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: all 0.2s ease;
+  }
+  .btn-add-repo-sidebar:hover {
+    background: rgba(56, 189, 248, 0.16);
+    border-style: solid;
+    border-color: var(--primary);
+    transform: translateY(-1px);
+  }
+  .sidebar-account-card {
+    background: linear-gradient(135deg, rgba(239, 68, 68, 0.12), rgba(56, 189, 248, 0.08));
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: var(--radius-sm);
+    padding: 9px 11px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .sidebar-account-card:hover {
+    border-color: rgba(56, 189, 248, 0.45);
+    background: linear-gradient(135deg, rgba(239, 68, 68, 0.18), rgba(56, 189, 248, 0.14));
+  }
+  .sidebar-account-avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: rgba(255, 255, 255, 0.1);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    flex-shrink: 0;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+  }
+  .sidebar-account-info {
+    min-width: 0;
+    flex: 1;
+  }
+  .sidebar-account-name {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #fff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sidebar-account-sub {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Linked playlist pill in repo hero */
+  .linked-playlist-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(239, 68, 68, 0.12);
+    border: 1px solid rgba(239, 68, 68, 0.32);
+    color: #fca5a5;
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 5px 12px;
+    border-radius: var(--radius-full);
+    margin-top: 8px;
+  }
+  .btn-action-hero.yt-sync-btn {
+    background: linear-gradient(135deg, rgba(220, 38, 38, 0.28), rgba(239, 68, 68, 0.16));
+    border-color: rgba(239, 68, 68, 0.45);
+    color: #fecaca;
+  }
+  .btn-action-hero.yt-sync-btn:hover {
+    background: linear-gradient(135deg, #dc2626, #ef4444);
+    color: #fff;
+    border-color: #ef4444;
+    box-shadow: 0 6px 20px rgba(239, 68, 68, 0.35);
+  }
+
+  /* Add New Portal Card on Homepage */
+  .portal-card-add {
+    background: rgba(56, 189, 248, 0.04);
+    border: 2px dashed rgba(56, 189, 248, 0.32);
+    border-radius: var(--radius-lg);
+    padding: 28px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 12px;
+    cursor: pointer;
+    transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    min-height: 210px;
+  }
+  .portal-card-add:hover {
+    background: rgba(56, 189, 248, 0.1);
+    border-color: var(--primary);
+    transform: translateY(-6px);
+    box-shadow: 0 16px 36px -10px rgba(0, 0, 0, 0.8), 0 0 24px -5px rgba(56, 189, 248, 0.3);
+  }
+  .portal-card-add-icon {
+    width: 56px;
+    height: 56px;
+    border-radius: 16px;
+    background: rgba(56, 189, 248, 0.14);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.7rem;
+  }
+
+  /* Modal Tabs */
+  .modal-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 18px;
+    border-bottom: 1px solid var(--border-subtle);
+    padding-bottom: 12px;
+    flex-wrap: wrap;
+  }
+  .modal-tab-btn {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-secondary);
+    padding: 9px 15px;
+    border-radius: 10px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    transition: all 0.2s;
+  }
+  .modal-tab-btn:hover {
+    background: rgba(255, 255, 255, 0.09);
+    color: #fff;
+  }
+  .modal-tab-btn.active {
+    background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(129, 140, 248, 0.18));
+    border-color: rgba(56, 189, 248, 0.55);
+    color: #fff;
+    box-shadow: 0 4px 16px rgba(56, 189, 248, 0.2);
+  }
+  .modal-tab-panel {
+    display: none;
+  }
+  .modal-tab-panel.active {
+    display: block;
+    animation: fadeInPortal 0.2s ease;
+  }
+
+  /* Google / YouTube Auth Card */
+  .yt-auth-card {
+    background: linear-gradient(135deg, rgba(15, 23, 42, 0.9), rgba(30, 41, 59, 0.55));
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 16px;
+    padding: 18px 20px;
+    margin-bottom: 16px;
+  }
+  .btn-google-signin {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    background: #ffffff;
+    color: #0f172a;
+    border: none;
+    border-radius: 12px;
+    padding: 12px 22px;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 0.92rem;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 6px 20px rgba(255, 255, 255, 0.15);
+    transition: all 0.2s;
+  }
+  .btn-google-signin:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 26px rgba(255, 255, 255, 0.25);
+    background: #f8fafc;
+  }
+  .yt-user-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .yt-user-profile {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .yt-user-profile img {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 2px solid var(--primary);
+    object-fit: cover;
+  }
+  .yt-token-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: var(--radius-full);
+    background: rgba(16, 185, 129, 0.15);
+    color: #34d399;
+    border: 1px solid rgba(16, 185, 129, 0.35);
+  }
+  .yt-token-pill.expired {
+    background: rgba(245, 158, 11, 0.15);
+    color: #fbbf24;
+    border-color: rgba(245, 158, 11, 0.35);
+  }
+
+  /* YouTube Playlists Grid */
+  .yt-playlists-toolbar {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+  }
+  .yt-playlists-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    gap: 12px;
+    max-height: 360px;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+  @media (max-width: 600px) {
+    .yt-playlists-grid { grid-template-columns: 1fr; }
+  }
+  .yt-pl-card {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 13px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    transition: all 0.2s;
+  }
+  .yt-pl-card:hover {
+    border-color: rgba(56, 189, 248, 0.4);
+    background: rgba(255, 255, 255, 0.055);
+  }
+  .yt-pl-top {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+  .yt-pl-thumb {
+    width: 96px;
+    height: 56px;
+    border-radius: 8px;
+    object-fit: cover;
+    background: #070a13;
+    flex-shrink: 0;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .yt-pl-info {
+    flex: 1;
+    min-width: 0;
+  }
+  .yt-pl-title {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: #fff;
+    line-height: 1.3;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin-bottom: 5px;
+  }
+  .yt-pl-meta {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+    font-size: 0.74rem;
+    color: var(--text-muted);
+  }
+  .yt-privacy-badge {
+    padding: 2px 7px;
+    border-radius: 6px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    background: rgba(255, 255, 255, 0.07);
+    color: var(--text-secondary);
+  }
+  .yt-privacy-badge.private {
+    background: rgba(244, 63, 94, 0.16);
+    color: #fda4af;
+  }
+  .yt-privacy-badge.unlisted {
+    background: rgba(245, 158, 11, 0.16);
+    color: #fcd34d;
+  }
+  .yt-privacy-badge.public {
+    background: rgba(16, 185, 129, 0.16);
+    color: #6ee7b7;
+  }
+  .yt-linked-tag {
+    padding: 2px 7px;
+    border-radius: 6px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    background: rgba(56, 189, 248, 0.15);
+    color: #7dd3fc;
+  }
+  .yt-pl-actions {
+    display: flex;
+    gap: 8px;
+  }
+  .yt-pl-btn {
+    flex: 1;
+    padding: 7px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border-subtle);
+    background: rgba(255, 255, 255, 0.05);
+    color: #fff;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: center;
+  }
+  .yt-pl-btn:hover {
+    background: rgba(56, 189, 248, 0.2);
+    border-color: var(--primary);
+  }
+  .yt-pl-btn.primary {
+    background: linear-gradient(135deg, rgba(14, 165, 233, 0.28), rgba(56, 189, 248, 0.18));
+    border-color: rgba(56, 189, 248, 0.45);
+    color: #e0f2fe;
+  }
+  .yt-pl-btn.primary:hover {
+    background: var(--primary);
+    color: #06080e;
+  }
+
+  /* Live Progress Bar */
+  .yt-progress-panel {
+    display: none;
+    background: rgba(56, 189, 248, 0.08);
+    border: 1px solid rgba(56, 189, 248, 0.32);
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-top: 14px;
+    font-size: 0.85rem;
+  }
+  .yt-progress-bar-wrap {
+    width: 100%;
+    height: 7px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+    margin: 10px 0 6px;
+  }
+  .yt-progress-bar-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 99px;
+    background: linear-gradient(90deg, #38bdf8, #818cf8, #10b981);
+    transition: width 0.3s ease;
+  }
+
+  /* Setup Guide Box */
+  .yt-setup-guide {
+    background: rgba(245, 158, 11, 0.07);
+    border: 1px solid rgba(245, 158, 11, 0.28);
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-top: 14px;
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+    line-height: 1.6;
+  }
+  .yt-setup-guide a {
+    color: #38bdf8;
+    font-weight: 700;
+    text-decoration: underline;
+  }
+  .yt-setup-guide code {
+    background: rgba(0, 0, 0, 0.45);
+    padding: 2px 6px;
+    border-radius: 5px;
+    color: #fbbf24;
+    font-size: 0.78rem;
+  }
+
+  /* Repo Manager Form */
+  .repo-type-selector {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .repo-type-card {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1.5px solid var(--border-subtle);
+    border-radius: 12px;
+    padding: 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .repo-type-card:hover {
+    background: rgba(255, 255, 255, 0.06);
+  }
+  .repo-type-card.active {
+    background: rgba(56, 189, 248, 0.14);
+    border-color: var(--primary);
+    box-shadow: 0 0 18px rgba(56, 189, 248, 0.22);
+  }
+  .repo-form-group {
+    margin-bottom: 14px;
+  }
+  .repo-form-label {
+    display: block;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--primary);
+    margin-bottom: 6px;
+  }
+  .repo-form-input {
+    width: 100%;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--border-subtle);
+    border-radius: 10px;
+    padding: 10px 13px;
+    color: #fff;
+    font-size: 0.9rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .repo-form-input:focus {
+    border-color: var(--primary);
+  }
+  .color-swatch-grid {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 6px;
+  }
+  .color-swatch-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    cursor: pointer;
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+  .color-swatch-btn:hover { transform: scale(1.14); }
+  .color-swatch-btn.active {
+    border-color: #ffffff;
+    transform: scale(1.16);
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.2);
+  }
+  .yt-inline-picker {
+    display: none;
+    margin-top: 10px;
+    background: #070a13;
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    border-radius: 10px;
+    max-height: 200px;
+    overflow-y: auto;
+    padding: 6px;
+  }
+  .yt-inline-picker.open { display: block; }
+  .yt-inline-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+    transition: background 0.15s;
+  }
+  .yt-inline-item:hover {
+    background: rgba(56, 189, 248, 0.16);
+    color: #fff;
+  }
 </style>
-<!-- Firebase Realtime Database SDK (v9 compat) -->
+<!-- Firebase Realtime Database & Auth SDK (v9 compat) -->
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 </head>
 <body>
@@ -1804,70 +2391,31 @@
       <span class="nav-badge" id="badge-home" style="background:#38bdf8; color:#06080e;">PORTAL</span>
     </div>
 
-    <div class="nav-group-label">CÁC KHO NỘI DUNG</div>
-
-    <!-- Kho 1: Manhua Review -->
-    <div class="nav-item" id="nav-manhua_review" onclick="switchRepo('manhua_review')">
-      <div class="nav-item-left">
-        <span class="nav-icon">🎬</span>
-        <div class="nav-text-col">
-          <span class="nav-name">Kho Manhua Review</span>
-          <span class="nav-sub">Full bộ review siêu dài</span>
-        </div>
-      </div>
-      <span class="nav-badge" id="badge-manhua_review">844</span>
+    <div class="nav-group-header">
+      <div class="nav-group-label">CÁC KHO NỘI DUNG</div>
+      <button class="nav-quick-add-btn" onclick="openRepoManagerModal()" title="Thêm kho nội dung mới">+</button>
     </div>
 
-    <!-- Kho 2: Manhua Short -->
-    <div class="nav-item" id="nav-manhua_short" onclick="switchRepo('manhua_short')">
-      <div class="nav-item-left">
-        <span class="nav-icon">⚡</span>
-        <div class="nav-text-col">
-          <span class="nav-name">Kho Manhua Short</span>
-          <span class="nav-sub">Recap & highlight nhanh</span>
-        </div>
-      </div>
-      <span class="nav-badge" id="badge-manhua_short">0</span>
-    </div>
+    <!-- Dynamic Repositories List (Builtin + Custom) -->
+    <div id="dynamicRepoNavList"></div>
 
-    <!-- Kho 3: GGGGG -->
-    <div class="nav-item" id="nav-ggggg" onclick="switchRepo('ggggg')">
-      <div class="nav-item-left">
-        <span class="nav-icon">🔥</span>
-        <div class="nav-text-col">
-          <span class="nav-name">Kho GGGGG</span>
-          <span class="nav-sub">Series tuyển tập đặc biệt</span>
-        </div>
-      </div>
-      <span class="nav-badge" id="badge-ggggg">0</span>
-    </div>
-
-    <!-- Kho 4: gggg short -->
-    <div class="nav-item" id="nav-gggg_short" onclick="switchRepo('gggg_short')">
-      <div class="nav-item-left">
-        <span class="nav-icon">📱</span>
-        <div class="nav-text-col">
-          <span class="nav-name">Kho gggg short</span>
-          <span class="nav-sub">Clip ngắn & shorts</span>
-        </div>
-      </div>
-      <span class="nav-badge" id="badge-gggg_short">0</span>
-    </div>
-
-    <!-- Kho 5: Truyện Tranh Web -->
-    <div class="nav-item" id="nav-truyen_tranh" onclick="switchRepo('truyen_tranh')">
-      <div class="nav-item-left">
-        <span class="nav-icon">📚</span>
-        <div class="nav-text-col">
-          <span class="nav-name">Kho Lọc Truyện Tranh</span>
-          <span class="nav-sub">Web Comics, Chap & Status</span>
-        </div>
-      </div>
-      <span class="nav-badge" id="badge-truyen_tranh" style="background:#10b981; color:#06080e;">HOT</span>
-    </div>
+    <button class="btn-add-repo-sidebar" onclick="openRepoManagerModal()">
+      <span>➕</span> Thêm Kho Mới
+    </button>
 
     <div class="nav-group-label" style="margin-top:14px;">CÔNG CỤ HỆ THỐNG</div>
-    
+
+    <div class="nav-item" id="nav-youtube-hub" onclick="openYouTubeHub()">
+      <div class="nav-item-left">
+        <span class="nav-icon">📺</span>
+        <div class="nav-text-col">
+          <span class="nav-name">Đồng Bộ YouTube</span>
+          <span class="nav-sub">Đăng nhập & kéo playlist</span>
+        </div>
+      </div>
+      <span class="nav-badge" id="ytSidebarBadge" style="background:rgba(239,68,68,0.2); color:#fca5a5; border-color:rgba(239,68,68,0.4);">YT API</span>
+    </div>
+
     <div class="nav-item" onclick="openCurrentRepoSync()">
       <div class="nav-item-left">
         <span class="nav-icon">📥</span>
@@ -1886,7 +2434,7 @@
           <span class="nav-sub">Tải index.html đầy đủ</span>
         </div>
       </div>
-      <span class="nav-badge" style="background:#38bdf8; color:#06080e;">2.2K+</span>
+      <span class="nav-badge" id="exportTotalBadge" style="background:#38bdf8; color:#06080e;">2.2K+</span>
     </div>
 
     <div class="nav-item" id="nav-favorites" onclick="toggleOnlyFavorites()">
@@ -1902,9 +2450,16 @@
   </div>
 
   <div class="sidebar-footer">
-    <div class="storage-status-card" onclick="exportUpdatedIndexHtml()" style="cursor:pointer;" title="Bấm để tải file index.html mới nhất">
-      <span><span class="status-indicator"></span>Dữ liệu Web (2,253 mục)</span>
-      <strong style="color:var(--primary);">Đã gộp sẵn</strong>
+    <div class="sidebar-account-card" id="sidebarAccountCard" onclick="openYouTubeHub()" title="Đăng nhập Google để lấy video YouTube & đồng bộ Cloud">
+      <div class="sidebar-account-avatar" id="sidebarAccountAvatar">👤</div>
+      <div class="sidebar-account-info">
+        <div class="sidebar-account-name" id="sidebarAccountName">Kết nối YouTube</div>
+        <div class="sidebar-account-sub" id="sidebarAccountSub">Bấm đăng nhập Google</div>
+      </div>
+    </div>
+    <div class="storage-status-card" onclick="openYouTubeHub('setup')" style="cursor:pointer;" title="Trạng thái kết nối Firebase Cloud">
+      <span><span class="status-indicator" id="cloudStatusIndicator"></span><span id="sidebarTotalCountText">Dữ liệu Web</span></span>
+      <strong id="cloudStatusText" style="color:var(--primary);">Đang kết nối...</strong>
     </div>
   </div>
 </aside>
@@ -1915,7 +2470,7 @@
   <div class="mobile-nav-bar">
     <button class="btn-mobile-menu" onclick="toggleMobileSidebar()">☰ Kho Nội Dung</button>
     <div style="font-weight: 800; font-size: 0.95rem; color:var(--primary);">HYU MULTIVERSE</div>
-    <button class="btn-mobile-menu" onclick="openCurrentRepoSync()">📥</button>
+    <button class="btn-mobile-menu" onclick="openYouTubeHub()" title="Đồng bộ YouTube">📺</button>
   </div>
 
   <div class="content-container">
@@ -1924,14 +2479,21 @@
       <div class="repo-title-col">
         <h1 id="repoTitleDisplay">Kho Manhua Review</h1>
         <p id="repoDescDisplay">844+ Bộ Video Review Manhua / Manhwa Trọn Bộ Siêu Dài Tập. Tự động sắp xếp thời lượng và phân loại thông minh.</p>
+        <div id="repoLinkedPlaylistBar" style="display:none;"></div>
       </div>
 
       <div class="hero-quick-actions">
+        <button class="btn-action-hero yt-sync-btn" id="heroYtQuickSyncBtn" style="display:none;" onclick="quickSyncCurrentRepoFromYouTube()">
+          <span>🔄</span> Đồng Bộ YouTube
+        </button>
         <button class="btn-action-hero highlight" onclick="openCurrentRepoSync()">
           <span>📥</span> Cập Nhật Dữ Liệu
         </button>
+        <button class="btn-action-hero" id="heroEditRepoBtn" onclick="openRepoManagerModal(currentRepo)">
+          <span>⚙️</span> Cài Đặt Kho
+        </button>
         <button class="btn-action-hero" onclick="exportDataBackup()">
-          <span>💾</span> Sao Lưu Dữ Liệu
+          <span>💾</span> Sao Lưu
         </button>
       </div>
     </div>
@@ -2128,28 +2690,116 @@
   </div>
 </div>
 
-<!-- ================== MODAL SYNC VIDEO (F12) ================== -->
+<!-- ================== MODAL YOUTUBE HUB & SYNC VIDEO ================== -->
 <div class="modal-overlay" id="syncVideoModalOverlay" onclick="closeSyncVideoModal(event)">
-  <div class="sync-modal-container" onclick="event.stopPropagation()">
+  <div class="sync-modal-container" style="max-width:880px;" onclick="event.stopPropagation()">
     <button class="modal-close" onclick="closeSyncVideoModal()">✕</button>
 
-    <div style="font-family:'Plus Jakarta Sans',sans-serif; font-size:1.4rem; font-weight:800; color:#fff; margin-bottom:6px;">
-      📥 Cập Nhật & Ghép Nối Video (F12)
-    </div>
-    <div style="color:var(--text-secondary); font-size:0.9rem; margin-bottom:16px;">
-      Đang cập nhật vào: <strong style="color:var(--primary);" id="syncVideoRepoName">Kho Manhua Review</strong>
+    <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:14px; flex-wrap:wrap; margin-bottom:14px; padding-right:36px;">
+      <div>
+        <div style="font-family:'Plus Jakarta Sans',sans-serif; font-size:1.4rem; font-weight:800; color:#fff; margin-bottom:4px;">
+          📺 Trung Tâm Đồng Bộ YouTube &amp; Video
+        </div>
+        <div style="color:var(--text-secondary); font-size:0.86rem;">
+          Đăng nhập Google để lấy thẳng toàn bộ Playlist YouTube (công khai, không công khai, riêng tư &amp; video đã thích) vào bất kỳ kho nào!
+        </div>
+      </div>
+
+      <div style="display:flex; align-items:center; gap:8px;">
+        <span style="font-size:0.78rem; color:var(--text-muted); font-weight:700;">Kho đích:</span>
+        <select id="ytTargetRepoSelect" onchange="handleYtTargetRepoChange(this.value)" style="background:rgba(15,23,42,0.95); border:1px solid rgba(56,189,248,0.4); color:#fff; border-radius:8px; padding:7px 12px; font-size:0.84rem; font-weight:700; outline:none; cursor:pointer; max-width:220px;">
+        </select>
+      </div>
     </div>
 
-    <div style="background:rgba(255,255,255,0.03); border:1px solid var(--border-subtle); border-radius:12px; padding:16px; margin-bottom:16px;">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; font-weight:700; color:var(--primary);">
-        <span>Bước 1: Lấy danh sách từ YouTube Playlist bằng F12</span>
-        <button class="btn-action-hero" style="padding:4px 10px; font-size:0.78rem;" onclick="copyF12Snippet()">📋 Copy Mã F12</button>
+    <!-- Modal Tabs -->
+    <div class="modal-tabs">
+      <button class="modal-tab-btn active" id="tabBtn-yt-direct" onclick="switchSyncVideoTab('yt-direct')">
+        <span>📺</span> YouTube Của Tôi (Đăng Nhập)
+      </button>
+      <button class="modal-tab-btn" id="tabBtn-yt-link" onclick="switchSyncVideoTab('yt-link')">
+        <span>🔗</span> Kéo Từ Link Playlist
+      </button>
+      <button class="modal-tab-btn" id="tabBtn-yt-f12" onclick="switchSyncVideoTab('yt-f12')">
+        <span>📋</span> Nhập Thủ Công (F12 / Xem Sau)
+      </button>
+    </div>
+
+    <!-- TAB 1: YOUTUBE DIRECT LOGIN & PLAYLIST BROWSER -->
+    <div class="modal-tab-panel active" id="tabPanel-yt-direct">
+      <!-- Auth Panel -->
+      <div class="yt-auth-card" id="ytAuthCard">
+        <!-- Rendered dynamically by renderYouTubeAuthUI() -->
       </div>
-      <div style="font-size:0.85rem; color:var(--text-secondary); line-height:1.5; margin-bottom:10px;">
-        1. Mở playlist trên YouTube ➔ Cuộn xuống đáy để tải hết video.<br>
-        2. Bấm <strong>F12</strong> (Console) ➔ Dán mã vào rồi ấn <strong>Enter</strong>.
+
+      <!-- Playlists Browser (Visible when signed in) -->
+      <div id="ytPlaylistsSection" style="display:none;">
+        <div class="yt-playlists-toolbar">
+          <div style="display:flex; align-items:center; gap:8px; flex:1; min-width:220px;">
+            <input type="text" id="ytPlaylistSearchInput" class="repo-form-input" style="padding:8px 12px; font-size:0.84rem;" placeholder="🔍 Lọc nhanh danh sách phát YouTube của bạn..." oninput="renderYouTubePlaylistsList()">
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn-action-hero" style="padding:7px 12px; font-size:0.8rem;" onclick="loadMyYouTubePlaylists(true)">🔄 Tải lại</button>
+            <button class="btn-action-hero highlight" style="padding:7px 14px; font-size:0.8rem;" onclick="syncAllLinkedReposFromYouTube()">🚀 Đồng Bộ Tất Cả Kho Đã Gắn</button>
+          </div>
+        </div>
+
+        <div id="ytPlaylistsStatus" style="font-size:0.82rem; color:var(--text-muted); margin-bottom:10px;"></div>
+        <div class="yt-playlists-grid" id="ytPlaylistsGrid"></div>
       </div>
-      <div class="code-snippet-box">
+
+      <!-- Collapsible Setup Guide (Auto-opens on API/Auth config error) -->
+      <div class="yt-setup-guide" id="ytSetupGuideBox" style="display:none;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <strong style="color:#fbbf24; font-size:0.88rem;">⚙️ Cấu Hình 1 Lần Duy Nhất Trên Google / Firebase (`huy-truyen`)</strong>
+          <button type="button" onclick="toggleYtSetupGuide(false)" style="background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:0.85rem;">Ẩn ✕</button>
+        </div>
+        <div id="ytSetupErrorBanner" style="display:none; background:rgba(239,68,68,0.16); border:1px solid rgba(239,68,68,0.4); color:#fecaca; padding:9px 12px; border-radius:8px; margin-bottom:10px; font-size:0.82rem;"></div>
+        <ol style="padding-left:18px; display:flex; flex-direction:column; gap:6px;">
+          <li>
+            <strong>Bật YouTube Data API v3:</strong> Mở <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com?project=huy-truyen" target="_blank">Google Cloud YouTube API (project huy-truyen)</a> ➔ Bấm <strong>Enable (Bật)</strong>.
+          </li>
+          <li>
+            <strong>Bật Đăng Nhập Google + Domain Web:</strong> Mở <a href="https://console.firebase.google.com/project/huy-truyen/authentication/providers" target="_blank">Firebase Auth Providers</a> ➔ Bật <strong>Google</strong>; sau đó vào <a href="https://console.firebase.google.com/project/huy-truyen/authentication/settings" target="_blank">Auth Settings → Authorized domains</a> ➔ Thêm <code>hyuquang.github.io</code>.
+          </li>
+          <li>
+            <strong>Mở Quyền Cloud Realtime Database (để không bao giờ hết hạn 30 ngày):</strong> Mở <a href="https://console.firebase.google.com/project/huy-truyen/database/huy-truyen-default-rtdb/rules" target="_blank">Firebase RTDB Rules</a> ➔ Dán rule sau rồi bấm <strong>Publish</strong>:
+            <div style="display:flex; gap:8px; align-items:center; margin-top:5px;">
+              <code id="fbRulesSnippet" style="display:block; flex:1; padding:6px 10px; white-space:pre-wrap;">{ "rules": { ".read": true, ".write": "auth != null" } }</code>
+              <button type="button" class="btn-action-hero" style="padding:5px 10px; font-size:0.75rem;" onclick="copyFirebaseRulesSnippet()">📋 Copy</button>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </div>
+
+    <!-- TAB 2: PASTE ANY YOUTUBE PLAYLIST URL / ID -->
+    <div class="modal-tab-panel" id="tabPanel-yt-link">
+      <div style="background:rgba(255,255,255,0.03); border:1px solid var(--border-subtle); border-radius:12px; padding:16px;">
+        <div style="font-weight:700; color:var(--primary); margin-bottom:6px;">🔗 Dán Link hoặc ID Danh Sách Phát YouTube</div>
+        <div style="font-size:0.83rem; color:var(--text-secondary); margin-bottom:12px;">
+          Hỗ trợ link dạng <code>https://www.youtube.com/playlist?list=PL...</code>, link video kèm <code>&amp;list=...</code>, hoặc <code>LL</code> (Video đã thích). Playlist riêng tư cần đăng nhập ở Tab 1 trước.
+        </div>
+        <input type="text" id="ytDirectPlaylistInput" class="repo-form-input" style="margin-bottom:12px;" placeholder="Dán link YouTube Playlist vào đây (ví dụ: https://www.youtube.com/playlist?list=PL...)">
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button class="btn-action-hero highlight" style="flex:1; justify-content:center; padding:11px;" onclick="syncFromPastedPlaylistLink(false)">⚡ Kéo Vào Kho Đang Chọn</button>
+          <button class="btn-action-hero" style="flex:1; justify-content:center; padding:11px;" onclick="syncFromPastedPlaylistLink(true)">➕ Tạo Thành Kho Mới &amp; Kéo Ngay</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: MANUAL F12 CONSOLE IMPORT -->
+    <div class="modal-tab-panel" id="tabPanel-yt-f12">
+      <div style="background:rgba(255,255,255,0.03); border:1px solid var(--border-subtle); border-radius:12px; padding:16px; margin-bottom:14px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; font-weight:700; color:var(--primary);">
+          <span>Bước 1: Lấy danh sách bằng F12 (Hữu ích cho mục "Xem sau / Watch Later")</span>
+          <button class="btn-action-hero" style="padding:4px 10px; font-size:0.78rem;" onclick="copyF12Snippet()">📋 Copy Mã F12</button>
+        </div>
+        <div style="font-size:0.83rem; color:var(--text-secondary); line-height:1.5; margin-bottom:10px;">
+          1. Mở playlist (hoặc mục Xem sau) trên YouTube ➔ Cuộn xuống đáy để tải hết video.<br>
+          2. Bấm <strong>F12</strong> (Console) ➔ Dán mã vào rồi ấn <strong>Enter</strong>.
+        </div>
+        <div class="code-snippet-box">
 const list = Array.from(document.querySelectorAll('ytd-playlist-video-renderer')).map(el =&gt; ({
   title: el.querySelector('#video-title')?.textContent?.trim() || '',
   duration: el.querySelector('ytd-thumbnail-overlay-time-status-renderer #text')?.textContent?.trim() || '',
@@ -2157,19 +2807,137 @@ const list = Array.from(document.querySelectorAll('ytd-playlist-video-renderer')
 })).filter(v =&gt; v.title &amp;&amp; v.link);
 copy(JSON.stringify(list));
 alert('Đã copy ' + list.length + ' video!');
+        </div>
+      </div>
+
+      <div style="background:rgba(255,255,255,0.03); border:1px solid var(--border-subtle); border-radius:12px; padding:16px;">
+        <div style="font-weight:700; color:var(--primary); margin-bottom:8px;">Bước 2: Dán dữ liệu vào đây</div>
+        <textarea id="syncVideoTextarea" class="sync-textarea" placeholder="Dán (Ctrl + V) kết quả F12 vào đây..."></textarea>
+
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button class="btn-action-hero highlight" style="flex:1; padding:12px;" onclick="processVideoSync()">⚡ Phân Tích &amp; Ghép Nối Video Mới</button>
+          <button class="btn-action-hero" style="padding:12px;" onclick="resetCurrentVideoRepo()">🔄 Khôi Phục Gốc</button>
+        </div>
       </div>
     </div>
 
-    <div style="background:rgba(255,255,255,0.03); border:1px solid var(--border-subtle); border-radius:12px; padding:16px;">
-      <div style="font-weight:700; color:var(--primary); margin-bottom:8px;">Bước 2: Dán dữ liệu vào đây</div>
-      <textarea id="syncVideoTextarea" class="sync-textarea" placeholder="Dán (Ctrl + V) kết quả F12 vào đây..."></textarea>
-      
-      <div style="display:flex; gap:10px; flex-wrap:wrap;">
-        <button class="btn-action-hero highlight" style="flex:1; padding:12px;" onclick="processVideoSync()">⚡ Phân Tích & Ghép Nối Video Mới</button>
-        <button class="btn-action-hero" style="padding:12px;" onclick="resetCurrentVideoRepo()">🔄 Khôi Phục Gốc</button>
-      </div>
+    <!-- Shared Live Progress & Result Box -->
+    <div id="ytSyncProgressBox" class="yt-progress-panel">
+      <div id="ytSyncProgressText" style="font-weight:700; color:#e0f2fe;">⏳ Đang chuẩn bị...</div>
+      <div class="yt-progress-bar-wrap"><div id="ytSyncProgressFill" class="yt-progress-bar-fill"></div></div>
+      <div id="ytSyncProgressDetail" style="font-size:0.78rem; color:var(--text-secondary);"></div>
+    </div>
 
-      <div id="syncVideoResultBox" style="display:none; background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.3); border-radius:10px; padding:14px; margin-top:14px; font-size:0.86rem;"></div>
+    <div id="syncVideoResultBox" style="display:none; background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.3); border-radius:10px; padding:14px; margin-top:14px; font-size:0.86rem;"></div>
+  </div>
+</div>
+
+<!-- ================== MODAL CREATE / EDIT REPOSITORY ================== -->
+<div class="modal-overlay" id="repoManagerModal" onclick="closeRepoManagerModal(event)">
+  <div class="sync-modal-container" style="max-width:580px;" onclick="event.stopPropagation()">
+    <button class="modal-close" onclick="closeRepoManagerModal()">✕</button>
+
+    <div id="repoManagerModalTitle" style="font-family:'Plus Jakarta Sans',sans-serif; font-size:1.35rem; font-weight:800; color:#fff; margin-bottom:6px;">
+      ➕ Tạo Kho Nội Dung Mới
+    </div>
+    <div id="repoManagerModalSubtitle" style="color:var(--text-secondary); font-size:0.86rem; margin-bottom:18px;">
+      Tạo kho lưu trữ riêng trên web, tự hiện trên thanh bên &amp; Đại Sảnh Trang Chủ và đồng bộ Cloud.
+    </div>
+
+    <!-- Repo Type Toggle -->
+    <div class="repo-form-group" id="repoTypeSelectorGroup">
+      <label class="repo-form-label">Loại kho nội dung:</label>
+      <div class="repo-type-selector">
+        <div class="repo-type-card active" id="repoTypeCard-video" onclick="selectRepoManagerType('video')">
+          <span style="font-size:1.6rem;">🎬</span>
+          <div>
+            <div style="font-weight:800; color:#fff; font-size:0.9rem;">Kho Video YouTube</div>
+            <div style="font-size:0.74rem; color:var(--text-muted);">Review, Shorts, Playlist YT</div>
+          </div>
+        </div>
+        <div class="repo-type-card" id="repoTypeCard-comic" onclick="selectRepoManagerType('comic')">
+          <span style="font-size:1.6rem;">📚</span>
+          <div>
+            <div style="font-weight:800; color:#fff; font-size:0.9rem;">Kho Truyện Tranh</div>
+            <div style="font-size:0.74rem; color:var(--text-muted);">Manhua, Manhwa, Manga</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="repo-form-group">
+      <label class="repo-form-label">Tên kho *</label>
+      <input type="text" id="repoFormName" class="repo-form-input" placeholder="Ví dụ: Kho Anime Vietsub, Kho Review Mạt Thế, Kho Manhwa Đang Đọc...">
+    </div>
+
+    <div class="repo-form-group">
+      <label class="repo-form-label">Phụ đề ngắn (hiển thị trên thanh bên)</label>
+      <input type="text" id="repoFormSub" class="repo-form-input" placeholder="Ví dụ: Tuyển tập full bộ chọn lọc">
+    </div>
+
+    <div class="repo-form-group">
+      <label class="repo-form-label">Mô tả chi tiết</label>
+      <input type="text" id="repoFormDesc" class="repo-form-input" placeholder="Mô tả nội dung của kho này...">
+    </div>
+
+    <!-- Linked YouTube Playlist (Video repos only) -->
+    <div class="repo-form-group" id="repoFormYtGroup">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:8px;">
+        <label class="repo-form-label" style="margin:0;">📺 Liên kết YouTube Playlist (Tùy chọn)</label>
+        <button type="button" class="btn-action-hero" style="padding:4px 10px; font-size:0.74rem;" onclick="toggleInlineYtPlaylistPicker()">📺 Chọn từ YouTube của tôi</button>
+      </div>
+      <input type="text" id="repoFormPlaylist" class="repo-form-input" placeholder="Dán link hoặc ID playlist (vd: https://www.youtube.com/playlist?list=PL...)">
+      <div class="yt-inline-picker" id="repoFormYtPicker"></div>
+      <label id="repoFormAutoSyncLabel" style="display:flex; align-items:center; gap:8px; margin-top:8px; font-size:0.8rem; color:var(--text-secondary); cursor:pointer;">
+        <input type="checkbox" id="repoFormAutoSync" checked style="accent-color:var(--primary); width:15px; height:15px;">
+        <span>Tự động kéo toàn bộ video từ YouTube ngay sau khi lưu (nếu đã gắn playlist)</span>
+      </label>
+    </div>
+
+    <div class="repo-form-group">
+      <label class="repo-form-label">Biểu tượng (Icon)</label>
+      <div class="fav-icon-grid" id="repoIconGrid">
+        <button class="fav-icon-btn active" type="button" onclick="selectRepoIcon(this, '🎬')">🎬</button>
+        <button class="fav-icon-btn" type="button" onclick="selectRepoIcon(this, '⚡')">⚡</button>
+        <button class="fav-icon-btn" type="button" onclick="selectRepoIcon(this, '🔥')">🔥</button>
+        <button class="fav-icon-btn" type="button" onclick="selectRepoIcon(this, '📱')">📱</button>
+        <button class="fav-icon-btn" type="button" onclick="selectRepoIcon(this, '📚')">📚</button>
+        <button class="fav-icon-btn" type="button" onclick="selectRepoIcon(this, '⚔️')">⚔️</button>
+        <button class="fav-icon-btn" type="button" onclick="selectRepoIcon(this, '🐉')">🐉</button>
+        <button class="fav-icon-btn" type="button" onclick="selectRepoIcon(this, '👑')">👑</button>
+        <button class="fav-icon-btn" type="button" onclick="selectRepoIcon(this, '🌌')">🌌</button>
+        <button class="fav-icon-btn" type="button" onclick="selectRepoIcon(this, '🎮')">🎮</button>
+        <button class="fav-icon-btn" type="button" onclick="selectRepoIcon(this, '🎵')">🎵</button>
+        <button class="fav-icon-btn" type="button" onclick="selectRepoIcon(this, '💎')">💎</button>
+        <button class="fav-icon-btn" type="button" onclick="selectRepoIcon(this, '🚀')">🚀</button>
+        <button class="fav-icon-btn" type="button" onclick="selectRepoIcon(this, '🧠')">🧠</button>
+        <button class="fav-icon-btn" type="button" onclick="selectRepoIcon(this, '🎭')">🎭</button>
+        <button class="fav-icon-btn" type="button" onclick="selectRepoIcon(this, '🐾')">🐾</button>
+        <button class="fav-icon-btn" type="button" onclick="selectRepoIcon(this, '🌟')">🌟</button>
+        <button class="fav-icon-btn" type="button" onclick="selectRepoIcon(this, '📁')">📁</button>
+      </div>
+    </div>
+
+    <div class="repo-form-group" style="margin-bottom:20px;">
+      <label class="repo-form-label">Màu chủ đạo</label>
+      <div class="color-swatch-grid" id="repoColorGrid">
+        <button class="color-swatch-btn active" type="button" style="background:#38bdf8;" onclick="selectRepoColor(this, '#38bdf8')"></button>
+        <button class="color-swatch-btn" type="button" style="background:#818cf8;" onclick="selectRepoColor(this, '#818cf8')"></button>
+        <button class="color-swatch-btn" type="button" style="background:#f59e0b;" onclick="selectRepoColor(this, '#f59e0b')"></button>
+        <button class="color-swatch-btn" type="button" style="background:#ec4899;" onclick="selectRepoColor(this, '#ec4899')"></button>
+        <button class="color-swatch-btn" type="button" style="background:#10b981;" onclick="selectRepoColor(this, '#10b981')"></button>
+        <button class="color-swatch-btn" type="button" style="background:#ef4444;" onclick="selectRepoColor(this, '#ef4444')"></button>
+        <button class="color-swatch-btn" type="button" style="background:#a855f7;" onclick="selectRepoColor(this, '#a855f7')"></button>
+        <button class="color-swatch-btn" type="button" style="background:#14b8a6;" onclick="selectRepoColor(this, '#14b8a6')"></button>
+      </div>
+    </div>
+
+    <div style="display:flex; gap:10px; justify-content:space-between; align-items:center; flex-wrap:wrap;">
+      <button id="repoManagerDeleteBtn" class="btn-action-hero" style="display:none; border-color:rgba(239,68,68,0.45); color:#fca5a5; padding:10px 16px;" onclick="deleteEditingRepo()">🗑️ Xóa Kho Này</button>
+      <div style="display:flex; gap:10px; margin-left:auto;">
+        <button class="btn-action-hero" style="padding:10px 18px;" onclick="closeRepoManagerModal()">Hủy</button>
+        <button id="repoManagerSubmitBtn" class="btn-action-hero highlight" style="padding:10px 22px;" onclick="saveRepoManagerForm()">✨ Tạo Kho Ngay</button>
+      </div>
     </div>
   </div>
 </div>
@@ -2180,10 +2948,10 @@ alert('Đã copy ' + list.length + ' video!');
     <button class="modal-close" onclick="closeSyncComicModal()">✕</button>
 
     <div style="font-family:'Plus Jakarta Sans',sans-serif; font-size:1.4rem; font-weight:800; color:#fff; margin-bottom:6px;">
-      📚 Thêm & Cập Nhật Kho Truyện Tranh
+      📚 Thêm &amp; Cập Nhật Kho Truyện Tranh
     </div>
     <div style="color:var(--text-secondary); font-size:0.9rem; margin-bottom:16px;">
-      Hệ thống sẽ <strong>tự động đối chiếu</strong> tên truyện, tự nhận diện thể loại, tự sinh mô tả cốt truyện và ghép vào Kho Truyện Tranh!
+      Đang cập nhật vào: <strong style="color:#34d399;" id="syncComicRepoName">Kho Lọc Truyện Tranh</strong> — tự động tra cứu ảnh bìa gốc &amp; số chap từ AniList!
     </div>
 
     <div style="background:rgba(255,255,255,0.03); border:1px solid var(--border-subtle); border-radius:12px; padding:16px; margin-bottom:16px;">
@@ -2265,7 +3033,22 @@ Ta Thu Nhận Đồ Đệ Đều Là Khí Vận Chi Tử..."></textarea>
 </button>
 
 <script>
-// ================== FIREBASE CLOUD REALTIME DATABASE ==================
+// ================== SAFE HTML ESCAPE HELPERS ==================
+function escapeHtml(str) {
+  if (str === null || str === undefined) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function escapeAttr(str) {
+  return escapeHtml(str);
+}
+
+// ================== FIREBASE CLOUD REALTIME DATABASE & AUTH ==================
 const firebaseConfig = {
   apiKey: "AIzaSyBT3C2_djLg4IniGaIH7pEjF70DJld0buw",
   authDomain: "huy-truyen.firebaseapp.com",
@@ -2277,33 +3060,60 @@ const firebaseConfig = {
 };
 
 let cloudDb = null;
+let cloudAuth = null;
 let cloudDataCache = {};
 let isCloudActive = false;
+let cloudPermissionError = false;
+let currentAuthUser = null;
+let ytAccessToken = sessionStorage.getItem('hyu_yt_token') || '';
+let ytTokenExpiresAt = parseInt(sessionStorage.getItem('hyu_yt_token_exp') || '0', 10);
+let myYouTubePlaylists = [];
+let ytChannelInfo = null;
 
 try {
   if (typeof firebase !== 'undefined') {
     firebase.initializeApp(firebaseConfig);
     cloudDb = firebase.database();
+    if (typeof firebase.auth === 'function') {
+      cloudAuth = firebase.auth();
+    }
     isCloudActive = true;
-    console.log('Firebase Cloud Realtime Database initialized!');
+    console.log('Firebase Cloud Realtime Database & Auth initialized!');
   }
 } catch(err) {
   console.warn('Firebase init error:', err);
 }
 
-function listenToCloudRepos() {
-  if (!cloudDb) return;
+function updateCloudStatusBadge(text, color) {
   const textEl = document.getElementById('cloudStatusText');
   const indEl = document.getElementById('cloudStatusIndicator');
+  if (textEl) {
+    textEl.innerText = text;
+    textEl.style.color = color;
+  }
+  if (indEl) {
+    indEl.style.background = color;
+    indEl.style.boxShadow = '0 0 8px ' + color;
+  }
+}
 
+function listenToCloudRepos() {
+  if (!cloudDb) return;
+
+  cloudDb.ref('.info/connected').off();
   cloudDb.ref('.info/connected').on('value', snap => {
     const isConn = snap.val() === true;
-    if (textEl) textEl.innerText = isConn ? 'Cloud Online' : 'Cloud Offline';
-    if (textEl) textEl.style.color = isConn ? '#10b981' : '#f59e0b';
-    if (indEl) indEl.style.background = isConn ? '#10b981' : '#f59e0b';
+    if (cloudPermissionError) {
+      updateCloudStatusBadge('Cần mở Rule ☁️', '#f59e0b');
+    } else {
+      updateCloudStatusBadge(isConn ? 'Cloud Online' : 'Cloud Offline', isConn ? '#10b981' : '#f59e0b');
+    }
   });
 
+  cloudDb.ref('repos').off();
   cloudDb.ref('repos').on('value', snapshot => {
+    cloudPermissionError = false;
+    updateCloudStatusBadge('Cloud Online', '#10b981');
     const val = snapshot.val();
     if (val) {
       cloudDataCache = val;
@@ -2315,6 +3125,39 @@ function listenToCloudRepos() {
       updateNavBadges();
       renderCurrentRepo();
     }
+  }, err => {
+    console.warn('Firebase repos listener error:', err && err.message);
+    if (err && (err.code === 'PERMISSION_DENIED' || String(err.message).toLowerCase().includes('permission'))) {
+      cloudPermissionError = true;
+      updateCloudStatusBadge('Cần mở Rule ☁️', '#f59e0b');
+      if (currentRepo === 'home') renderHomePage();
+    }
+  });
+
+  // Sync dynamic custom repositories & metadata overrides across devices
+  cloudDb.ref('meta').off();
+  cloudDb.ref('meta').on('value', snapshot => {
+    const metaVal = snapshot.val();
+    if (!metaVal) return;
+    let changed = false;
+    if (metaVal.customRepos && typeof metaVal.customRepos === 'object') {
+      customReposMeta = metaVal.customRepos;
+      try { localStorage.setItem('hyu_custom_repos_meta', JSON.stringify(customReposMeta)); } catch(e){}
+      changed = true;
+    }
+    if (metaVal.overrides && typeof metaVal.overrides === 'object') {
+      repoMetaOverrides = metaVal.overrides;
+      try { localStorage.setItem('hyu_repo_meta_overrides', JSON.stringify(repoMetaOverrides)); } catch(e){}
+      changed = true;
+    }
+    if (changed) {
+      rebuildRepoMeta();
+      renderSidebarRepos();
+      updateNavBadges();
+      renderCurrentRepo();
+    }
+  }, err => {
+    console.warn('Firebase meta listener error:', err && err.message);
   });
 }
 
@@ -2327,38 +3170,137 @@ const defaultStore = {
   truyen_tranh: [{"id": "comic_104494", "title": "Võ Luyện Đỉnh Phong (Martial Peak)", "cover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx104494-xmWuGEwxzbfB.jpg", "chapters": 3790, "last_update": "Hôm nay", "status": "Đang tiến hành", "author": "Mạc Mặc", "genres": ["Tu Tiên", "Huyền Huyễn", "Hành Động"], "rating": 9.9, "views": "85.2M", "desc": "Hành trình từ một đệ tử quét rác tại Lăng Tiêu Các của Dương Khai, nhờ có được Hắc Thư thần bí mà bước lên con đường võ đạo đỉnh phong, chinh phạt tinh không, vấn đỉnh chí tôn thiên hạ.", "read_url": "https://nettruyenrr.com"}, {"id": "comic_116353", "title": "Đại Quản Gia Là Ma Hoàng (The Devil Butler)", "cover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx116353-DYuIigXuPwpZ.jpg", "chapters": 615, "last_update": "Hôm nay", "status": "Đang tiến hành", "author": "Dạ Kiêu", "genres": ["Hệ Thống", "Huyền Huyễn", "Trọng Sinh"], "rating": 9.9, "views": "62.4M", "desc": "Ma Hoàng Trác Nhất Phàm bị đồ đệ phản bội hãm hại, trọng sinh vào thân thể thiếu gia phế vật Lạc gia, dùng thủ đoạn ma đạo tàn nhẫn và trí mưu vô song đưa Lạc gia từ gia tộc rách nát vươn lên thành đệ nhất thế gia.", "read_url": "https://nettruyenrr.com"}, {"id": "comic_108984", "title": "Toàn Chức Pháp Sư (Versatile Mage)", "cover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx108984-rVC5mS3vIp2u.png", "chapters": 1181, "last_update": "Hôm nay", "status": "Đang tiến hành", "author": "Loạn", "genres": ["Phép Thuật", "Hành Động", "Học Đường"], "rating": 9.8, "views": "48.1M", "desc": "Mạc Phàm tỉnh dậy trong một thế giới mà ma pháp thay thế khoa học. Mang trong mình hệ Lôi và hệ Hỏa thức tỉnh song hệ hiếm có, Mạc Phàm từng bước thức tỉnh tất cả các hệ ma pháp, trở thành Toàn Chức Pháp Sư vĩ đại nhất.", "read_url": "https://nettruyenrr.com"}, {"id": "comic_85453", "title": "Đấu Phá Thương Khung (Battle Through the Heavens)", "cover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx85453-LTk6GztEMFaK.jpg", "chapters": 425, "last_update": "Hôm nay", "status": "Đang tiến hành", "author": "Thiên Tằm Thổ Đậu", "genres": ["Tu Tiên", "Huyền Huyễn", "Dị Giới"], "rating": 9.9, "views": "71.9M", "desc": "Thiên tài Tiêu Viêm đột nhiên biến thành phế vật suốt 3 năm, bị gia tộc vị hôn thê tới cửa từ hôn. Trong lúc tuyệt vọng nhất, linh hồn Dược Lão thức tỉnh trong chiếc nhẫn gia truyền, mở ra con đường dị hỏa phần thiên.", "read_url": "https://nettruyenrr.com"}, {"id": "comic_86707", "title": "Yêu Thần Ký (Tales of Demons and Gods)", "cover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx86707-QD3UyAOHUEaT.jpg", "chapters": 480, "last_update": "Hôm nay", "status": "Đang tiến hành", "author": "Ốc Sên Cuồng Bạo", "genres": ["Trọng Sinh", "Huyền Huyễn", "Tu Tiên"], "rating": 9.8, "views": "53.6M", "desc": "Nhiếp Ly - Yêu Linh Sư mạnh nhất trong trận chiến với Thánh Đế và 6 con cự thú đã hy sinh, may mắn trùng sinh về năm 13 tuổi khi Quang Huy Chi Thành chưa bị hủy diệt, mang theo ký ức kiếp trước tu luyện nghịch thiên.", "read_url": "https://nettruyenrr.com"}, {"id": "comic_119257", "title": "Toàn Trí Độc Giả (Omniscient Reader)", "cover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx119257-Pi21aq3ey9GG.jpg", "chapters": 220, "last_update": "Hôm nay", "status": "Đang tiến hành", "author": "Sing Shong", "genres": ["Manhwa", "Hành Động", "Kỳ Ảo"], "rating": 9.9, "views": "39.5M", "desc": "Kim Dokja là người duy nhất đọc đến chương cuối cùng của bộ tiểu thuyết mạng dài kỳ Ba Cách Sống Sót Trong Một Thế Giới Đổ Nát. Khi thế giới đột nhiên biến đổi theo đúng cốt truyện, cậu trở thành người duy nhất biết trước tương lai.", "read_url": "https://nettruyenrr.com"}, {"id": "comic_86848", "title": "Lookism (Vẻ Ngoài Đích Thực)", "cover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx86848-4CSItSclJUvi.jpg", "chapters": 520, "last_update": "Hôm nay", "status": "Đang tiến hành", "author": "Park Tae-joon", "genres": ["Manhwa", "Học Đường", "Hành Động"], "rating": 9.8, "views": "44.8M", "desc": "Park Hyung Suk, một học sinh béo ú bị bắt nạt tàn nhẫn tại trường, đột nhiên một ngày thức dậy thấy mình sở hữu một cơ thể thứ hai: cực kỳ điển trai, cao ráo và mạnh mẽ. Cuộc sống hai thân phận bắt đầu từ đây.", "read_url": "https://nettruyenrr.com"}, {"id": "comic_120980", "title": "Nano Machine (Ma Đạo Khởi Nguyên)", "cover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx120980-RZ9WLd0o9hyo.jpg", "chapters": 225, "last_update": "Hôm nay", "status": "Đang tiến hành", "author": "Jeolmu Hyeon", "genres": ["Manhwa", "Võ Thuật", "Hệ Thống"], "rating": 9.9, "views": "36.2M", "desc": "Cheon Yeo-Woon, đứa con hoang của Ma Giáo luôn bị các gia tộc lớn truy sát ám toán, cận kề cái chết thì được hậu duệ từ tương lai tiêm cấy cỗ máy công nghệ cao Nano Machine vào cơ thể, mở ra con đường Ma Đạo Khởi Nguyên vô địch.", "read_url": "https://nettruyenrr.com"}, {"id": "comic_205184", "title": "Ta Là Tà Đế (Soul Pact: Working for an Evil God to Pay Off My Debt)", "cover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx205184-wAJCW1OBHJmQ.png", "chapters": 470, "last_update": "Hôm nay", "status": "Đang tiến hành", "author": "Thời Đại Mạn Vương", "genres": ["Hệ Thống", "Hài Hước", "Huyền Huyễn"], "rating": 9.8, "views": "32.1M", "desc": "Tạ Diêm xuyên không vào thân xác một thiếu gia tuấn tú nhưng bị coi là đỉnh lô, nhờ hệ thống nguồn gốc chư thiên mà có thể du hành qua vô số thế giới phụ bản, tu luyện tà công đỉnh cấp, xưng bá vạn giới.", "read_url": "https://nettruyenrr.com"}, {"id": "comic_139195", "title": "Thần Sủng Tiến Hóa (Monster Pet Evolution)", "cover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx139195-cM3obrAkGevV.png", "chapters": 409, "last_update": "Hôm nay", "status": "Hoàn thành", "author": "Tửu Khinh Cuồng", "genres": ["Ngự Thú", "Dị Giới", "Tiến Hóa"], "rating": 9.7, "views": "28.4M", "desc": "Cao Bằng thức tỉnh năng lực nhìn thấu bảng thuộc tính và lộ trình tiến hóa của các ngự thú. Từ những sủng thú bình thường, cậu có thể bồi dưỡng chúng tiến hóa thành Thần Thú thượng cổ vô địch thiên hạ.", "read_url": "https://nettruyenrr.com"}, {"id": "comic_101408", "title": "Bách Luyện Thành Thần (Principles of Heavens: Zen’s Cultivation of Immortality)", "cover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx101408-Ym79QPjdXk8F.jpg", "chapters": 1311, "last_update": "Hôm nay", "status": "Hoàn thành", "author": "Ân Tứ Đạo", "genres": ["Tu Tiên", "Huyền Huyễn", "Hành Động"], "rating": 9.8, "views": "67.0M", "desc": "La Chinh từ đại thiếu gia La gia rơi xuống làm nô lệ chịu đòn, tình cờ biến thân thể thành pháp bảo nhờ công pháp thần bí Bách Luyện Thần Binh, từng bước quật khởi tranh đoạt mệnh đồ cứu muội muội.", "read_url": "https://nettruyenrr.com"}, {"id": "comic_108050", "title": "Cổ Chân Nhân (Reverend Insanity)", "cover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/b108050-ZGWnOokjiHG7.jpg", "chapters": 96, "last_update": "Hôm nay", "status": "Đang tiến hành", "author": "Cổ Chân Nhân", "genres": ["Tu Tiên", "Trọng Sinh", "Cực Phẩm"], "rating": 9.9, "views": "42.0M", "desc": "Phương Nguyên - một ma đầu sống 500 năm dùng Xuân Thu Thiền trùng sinh về thời niên thiếu. Không hệ thống, không nhiệt huyết giả tạo, chỉ có tâm cơ thâm sâu, tàn nhẫn và ý chí kiên định truy cầu con đường trường sinh bất tử.", "read_url": "https://nettruyenrr.com"}, {"id": "comic_120288", "title": "Đại Vương Tha Mạng (Spare Me, Great Lord!)", "cover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx120288-fiAovnCtjAFv.png", "chapters": 949, "last_update": "Hôm nay", "status": "Hoàn thành", "author": "Hội Thuyết Thoại Đích Trửu Tử", "genres": ["Hệ Thống", "Hài Hước", "Dị Năng"], "rating": 9.8, "views": "38.5M", "desc": "Lữ Thụ cùng em gái Lữ Tiểu Ngư sống nương tựa vào nhau trong thời đại linh khí khôi phục, sở hữu hệ thống thu thập điểm tiêu cực thông qua việc chọc tức người khác để đổi lấy đan dược và công pháp.", "read_url": "https://nettruyenrr.com"}, {"id": "comic_108420", "title": "Nguyên Tôn (Dragon Prince Yuan)", "cover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx108420-7DFIiAj9huXO.jpg", "chapters": 652, "last_update": "Hôm nay", "status": "Hoàn thành", "author": "Thiên Tằm Thổ Đậu", "genres": ["Huyền Huyễn", "Tu Tiên", "Hành Động"], "rating": 9.8, "views": "45.7M", "desc": "Chu Nguyên sinh ra với Bát Mạch Thánh Long nhưng bị Đại Vũ vương triều cướp đoạt thánh long khí vận, trở thành phế nhân. Được sư phụ Thương Uyên và thiếu nữ thần bí Yêu Yêu tương trợ, Chu Nguyên khai thông kinh mạch, nghịch cảnh trùng sinh.", "read_url": "https://nettruyenrr.com"}, {"id": "comic_105398", "title": "Tôi Thăng Cấp Một Mình (Solo Leveling)", "cover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx105398-b673Vt5ZSuz3.jpg", "chapters": 201, "last_update": "Hôm nay", "status": "Hoàn thành", "author": "Chugong", "genres": ["Manhwa", "Hành Động", "Hệ Thống"], "rating": 10.0, "views": "98.5M", "desc": "Sung Jin-Woo - Thợ săn cấp E yếu nhất nhân loại bị kẹt trong hầm ngục kép nguy hiểm chết người. Trước lúc lâm nguy, cậu nhận được nhiệm vụ bí mật và trở thành người duy nhất có khả năng thăng cấp như nhân vật game.", "read_url": "https://nettruyenrr.com"}, {"id": "comic_86733", "title": "Thần Khốc Huyễn Tưởng (Linh Kiếm Sơn) (Once Upon a time in Spirit Sword Mountain)", "cover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/b86733-4JCuqUKzEwt0.png", "chapters": 867, "last_update": "Hôm nay", "status": "Hoàn thành", "author": "Quốc Vương Bệ Hạ", "genres": ["Tu Tiên", "Hài Hước", "Huyền Huyễn"], "rating": 9.7, "views": "25.3M", "desc": "Vương Lục mang theo tư chất Cửu Châu ngàn năm khó gặp Không Linh Căn gia nhập Linh Kiếm Phái, bái mỹ nữ vô sỉ Vương Vũ làm sư phụ, bắt đầu hành trình tu tiên hài hước vô song.", "read_url": "https://nettruyenrr.com"}, {"id": "comic_136499", "title": "Vạn Cổ Tối Cường Tông (All Hail The Sect Leader)", "cover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx136499-OFtjS1mJXKZ1.jpg", "chapters": 310, "last_update": "Hôm nay", "status": "Đang tiến hành", "author": "Giang Hồ Tái Kiến", "genres": ["Hài Hước", "Hệ Thống", "Tông Môn"], "rating": 9.8, "views": "34.1M", "desc": "Quân Thường Tiếu xuyên không thành chưởng môn Thiết Cốt Phanh Phách Tông sắp phá sản, nhờ có môn phái hệ thống nâng cấp trang bị, vũ khí hiện đại và đệ tử nghịch thiên, đưa môn phái vươn lên thành Vạn Cổ Tối Cường Tông.", "read_url": "https://nettruyenrr.com"}, {"id": "comic_110744", "title": "Trọng Sinh Đô Thị Tu Tiên (Rebirth Of The Urban Immortal Cultivator)", "cover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx110744-eqdQ5RlO8m21.png", "chapters": 910, "last_update": "Hôm nay", "status": "Đang tiến hành", "author": "Thập Lý Kiếm Thần", "genres": ["Đô Thị", "Trọng Sinh", "Tu Tiên"], "rating": 9.7, "views": "52.8M", "desc": "Trần Phàm - Độ Kiếp Kỳ tu tiên giả tung hoành vũ trụ 500 năm thất bại trong thiên kiếp, trùng sinh về thời niên thiếu tại địa cầu. Kiếp này làm lại từ đầu, vả mặt tất cả thế gia vọng tộc, xưng bá đô thị.", "read_url": "https://nettruyenrr.com"}, {"id": "comic_145689", "title": "Chưởng Môn Khiêm Tốn Chút (Stay Low Profile, Sect Chief)", "cover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx145689-ZP2bQbl6VTZO.png", "chapters": 594, "last_update": "Hôm nay", "status": "Hoàn thành", "author": "Cửu Vĩ", "genres": ["Hài Hước", "Huyền Huyễn", "Tông Môn"], "rating": 9.7, "views": "22.6M", "desc": "Kỳ Tinh xuyên không thành chưởng môn trẻ tuổi, nắm giữ bản lĩnh vô địch nhưng tôn chỉ hàng đầu luôn là phải khiêm tốn, điềm đạm, không khoe khoang để tránh rước họa vào thân.", "read_url": "https://nettruyenrr.com"}, {"id": "comic_141171", "title": "Mục Long Sư (Dragon Tamer)", "cover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx141171-BJISIkGjXeyH.jpg", "chapters": 410, "last_update": "Hôm nay", "status": "Đang tiến hành", "author": "Loạn", "genres": ["Ngự Thú", "Huyền Huyễn", "Phiêu Lưu"], "rating": 9.8, "views": "29.9M", "desc": "Chúc Minh Lãng từ một thiếu niên thiên tài bị phế võ công, tình cờ phát hiện mình có thiên phú thuần dưỡng ấu long thần bí, bước lên con đường Mục Long Sư ngạo thị thiên hạ.", "read_url": "https://nettruyenrr.com"}, {"id": "comic_85446", "title": "Đấu La Đại Lục (Soul Land)", "cover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx85446-YmuBl8pnTL9j.jpg", "chapters": 340, "last_update": "Hôm nay", "status": "Đang tiến hành", "author": "Đường Gia Tam Thiếu", "genres": ["Huyền Huyễn", "Hành Động", "Dị Giới"], "rating": 9.9, "views": "82.0M", "desc": "Đường Tam xuyên không tới Đấu La Đại Lục với song sinh Vũ Hồn Lam Ngân Thảo và Hạo Thiên Chùy, bắt đầu truyền kỳ Sử Lai Khắc Thất Quái tung hoành thiên hạ.", "read_url": "https://nettruyenrr.com"}, {"id": "comic_97884", "title": "Tinh Võ Thần Quyết (Astral Sutra)", "cover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/nx97884-s7HZDAqPJNh8.jpg", "chapters": 610, "last_update": "Hôm nay", "status": "Đang tiến hành", "author": "Ốc Sên Cuồng Bạo", "genres": ["Tu Tiên", "Huyền Huyễn", "Hành Động"], "rating": 9.7, "views": "31.5M", "desc": "Diệp Tinh Hà tu luyện Tinh Võ Thần Quyết - môn võ học đã thất truyền giữa lúc Long Vũ Đế Quốc hỗn loạn, mở ra con đường tinh thần chi lực đối kháng thế gia hùng mạnh.", "read_url": "https://nettruyenrr.com"}, {"id": "comic_85143", "title": "Tháp Thiên Thần (Tower of God)", "cover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx85143-23oup3ETbFJk.jpg", "chapters": 630, "last_update": "Hôm nay", "status": "Đang tiến hành", "author": "SIU", "genres": ["Manhwa", "Hành Động", "Phiêu Lưu"], "rating": 9.9, "views": "55.4M", "desc": "Baam - một cậu bé sống cả đời trong bóng tối dưới chân Tháp, quyết định leo lên Tòa Tháp bí ẩn để tìm lại người bạn duy nhất Rachel, đối mặt với những thử thách tàn khốc.", "read_url": "https://nettruyenrr.com"}, {"id": "comic_107520", "title": "Nghịch Thiên Tà Thần (Against the Gods)", "cover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx107520-tJy7HfHsXS5U.png", "chapters": 460, "last_update": "Hôm nay", "status": "Đang tiến hành", "author": "Hỏa Tinh Dẫn Lực", "genres": ["Tu Tiên", "Huyền Huyễn", "Trọng Sinh"], "rating": 9.8, "views": "49.0M", "desc": "Vân Triệt mang theo thần vật Luân Hồi Kính trùng sinh vào thân thể thiếu niên kinh mạch tàn phế Tiêu Triệt, thức tỉnh Tà Thần Huyền Mạch, tu luyện Nghịch Thiên Tà Thần Quyết ngạo thị thiên địa.", "read_url": "https://nettruyenrr.com"}, {"id": "comic_102994", "title": "Phong Khởi Thương Lam (The World of Canglan)", "cover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx102994-j6pWqtXOhmyM.png", "chapters": 350, "last_update": "Hôm nay", "status": "Đang tiến hành", "author": "Cổ Hiên", "genres": ["Tu Tiên", "Hài Hước", "Huyền Huyễn"], "rating": 9.7, "views": "27.8M", "desc": "Phong Luyến Vãn - game thủ kỳ tài vô tình xuyên không vào thế giới tu tiên thực sự, vận dụng tư duy chơi game và hệ thống luyện đan nghịch thiên để xưng bá tu chân giới.", "read_url": "https://nettruyenrr.com"}, {"id": "comic_30013", "title": "Đảo Hải Tặc (One Piece)", "cover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30013-BeslEMqiPhlk.jpg", "chapters": 1120, "last_update": "Hôm nay", "status": "Đang tiến hành", "author": "Eiichiro Oda", "genres": ["Hành Động", "Phiêu Lưu", "Hài Hước"], "rating": 10.0, "views": "120M", "desc": "Monkey D. Luffy cùng băng Mũ Rơm giương buồm ra Đại Hải Trình để tìm kiếm kho báu huyền thoại One Piece và thực hiện ước mơ trở thành Vua Hải Tặc vĩ đại nhất mọi thời đại.", "read_url": "https://nettruyenrr.com"}, {"id": "comic_87216", "title": "Thanh Gươm Diệt Quỷ (Kimetsu no Yaiba) (Demon Slayer: Kimetsu no Yaiba)", "cover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx87216-c9bSNVD10UuD.png", "chapters": 207, "last_update": "Hôm nay", "status": "Hoàn thành", "author": "Koyoharu Gotouge", "genres": ["Hành Động", "Kỳ Ảo", "Siêu Nhiên"], "rating": 9.9, "views": "95.0M", "desc": "Kamado Tanjirou dấn thân vào hành trình gia nhập Sát Quỷ Đội đầy gian nan để tìm cách biến em gái Nezuko trở lại thành người và tiêu diệt Chúa Quỷ Kibutsuji Muzan.", "read_url": "https://nettruyenrr.com"}, {"id": "comic_101517", "title": "Chú Thuật Hồi Chiến (Jujutsu Kaisen)", "cover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx101517-H3TdM3g5ZUe9.jpg", "chapters": 272, "last_update": "Hôm nay", "status": "Hoàn thành", "author": "Gege Akutami", "genres": ["Hành Động", "Siêu Nhiên", "Học Đường"], "rating": 9.9, "views": "88.6M", "desc": "Itadori Yuuji nuốt phải ngón tay chứa lời nguyền của Vua Lời Nguyền Ryomen Sukuna, bước chân vào thế giới của các Chú Thuật Sư tại Trường Chú Thuật Tokyo để chiến đấu.", "read_url": "https://nettruyenrr.com"}]
 };
 
-const repoMeta = {
+const DEFAULT_REPO_META = {
   home: {
     type: 'portal',
     name: 'Đại Sảnh Trang Chủ',
-    desc: 'Cổng Khám Phá Toàn Diện Đa Vũ Trụ Hyu Multiverse & Trung Tâm Điều Khiển Chức Năng.'
+    sub: 'Cổng vũ trụ & tổng quan',
+    icon: '🌌',
+    accent: '#38bdf8',
+    desc: 'Cổng Khám Phá Toàn Diện Đa Vũ Trụ Hyu Multiverse & Trung Tâm Điều Khiển Chức Năng.',
+    builtin: true
   },
   manhua_review: {
     type: 'video',
     name: 'Kho Manhua Review',
-    desc: '844+ Bộ Video Review Manhua / Manhwa Trọn Bộ Siêu Dài Tập. Tự động sắp xếp thời lượng và phân loại thông minh.'
+    sub: 'Full bộ review siêu dài',
+    icon: '🎬',
+    accent: '#38bdf8',
+    unit: 'bộ',
+    youtubePlaylistId: 'PLiRIDCLG9ywgG1ICxbFRo6Jd_oo3_VedK',
+    isShort: false,
+    desc: '844+ Bộ Video Review Manhua / Manhwa Trọn Bộ Siêu Dài Tập. Tự động sắp xếp thời lượng và phân loại thông minh.',
+    builtin: true
   },
   manhua_short: {
     type: 'video',
     name: 'Kho Manhua Short',
-    desc: 'Kho Video Manhua / Manhwa Ngắn, Highlight & Recap Nhanh dưới 30 phút.'
+    sub: 'Recap & highlight nhanh',
+    icon: '⚡',
+    accent: '#818cf8',
+    unit: 'clip',
+    youtubePlaylistId: 'PLSrwH1M5cNVI',
+    isShort: true,
+    desc: 'Kho Video Manhua / Manhwa Ngắn, Highlight & Recap Nhanh dưới 30 phút.',
+    builtin: true
   },
   ggggg: {
     type: 'video',
     name: 'Kho GGGGG',
-    desc: 'Kho Tuyển Tập Đặc Biệt GGGGG Series Dài Tập & Siêu Phẩm Chọn Lọc.'
+    sub: 'Series tuyển tập đặc biệt',
+    icon: '🔥',
+    accent: '#f59e0b',
+    unit: 'video',
+    youtubePlaylistId: 'PLHoJ3mnZpj-M',
+    isShort: false,
+    desc: 'Kho Tuyển Tập Đặc Biệt GGGGG Series Dài Tập & Siêu Phẩm Chọn Lọc.',
+    builtin: true
   },
   gggg_short: {
     type: 'video',
     name: 'Kho gggg short',
-    desc: 'Tuyển tập các video ngắn, clip highlight và shorts của series gggg.'
+    sub: 'Clip ngắn & shorts',
+    icon: '📱',
+    accent: '#ec4899',
+    unit: 'shorts',
+    youtubePlaylistId: 'PLcTLFRFPWUHQ',
+    isShort: true,
+    desc: 'Tuyển tập các video ngắn, clip highlight và shorts của series gggg.',
+    builtin: true
   },
   truyen_tranh: {
     type: 'comic',
-    name: 'Kho Lọc List Truyện Tranh',
-    desc: 'Tổng hợp danh sách truyện tranh từ các trang đọc truyện (NetTruyen, MangaDex...). Hiển thị số chap, tình trạng, ngày update mới nhất và bộ lọc đa năng.'
+    name: 'Kho Lọc Truyện Tranh',
+    sub: 'Web Comics, Chap & Status',
+    icon: '📚',
+    accent: '#10b981',
+    unit: 'truyện',
+    desc: 'Tổng hợp danh sách truyện tranh từ các trang đọc truyện (NetTruyen, MangaDex...). Hiển thị số chap, tình trạng, ngày update mới nhất và bộ lọc đa năng.',
+    builtin: true
   }
 };
+
+// Dynamic custom repositories & metadata overrides (synced via localStorage + Firebase Cloud)
+let customReposMeta = {};
+let repoMetaOverrides = {};
+try {
+  const savedCustom = localStorage.getItem('hyu_custom_repos_meta');
+  if (savedCustom) customReposMeta = JSON.parse(savedCustom) || {};
+} catch(e) { customReposMeta = {}; }
+try {
+  const savedOverrides = localStorage.getItem('hyu_repo_meta_overrides');
+  if (savedOverrides) repoMetaOverrides = JSON.parse(savedOverrides) || {};
+} catch(e) { repoMetaOverrides = {}; }
+
+const repoMeta = {};
+
+function rebuildRepoMeta() {
+  for (let k in repoMeta) delete repoMeta[k];
+  for (let k in DEFAULT_REPO_META) {
+    repoMeta[k] = {
+      ...DEFAULT_REPO_META[k],
+      ...(repoMetaOverrides[k] || {}),
+      builtin: true
+    };
+  }
+  for (let k in customReposMeta) {
+    if (!customReposMeta[k] || k === 'home' || DEFAULT_REPO_META[k]) continue;
+    repoMeta[k] = {
+      type: 'video',
+      icon: '🎬',
+      accent: '#38bdf8',
+      sub: 'Kho tự tạo',
+      unit: customReposMeta[k].type === 'comic' ? 'truyện' : 'video',
+      ...customReposMeta[k],
+      builtin: false
+    };
+  }
+}
+
+function getContentRepoKeys() {
+  return Object.keys(repoMeta).filter(k => k !== 'home');
+}
+
+function saveRepoMetaToStorageAndCloud() {
+  try {
+    localStorage.setItem('hyu_custom_repos_meta', JSON.stringify(customReposMeta));
+    localStorage.setItem('hyu_repo_meta_overrides', JSON.stringify(repoMetaOverrides));
+  } catch(e) {}
+  rebuildRepoMeta();
+  renderSidebarRepos();
+  updateNavBadges();
+
+  if (cloudDb) {
+    cloudDb.ref('meta/customRepos').set(customReposMeta).catch(err => {
+      console.warn('Cloud save customRepos failed:', err && err.message);
+    });
+    cloudDb.ref('meta/overrides').set(repoMetaOverrides).catch(err => {
+      console.warn('Cloud save overrides failed:', err && err.message);
+    });
+  }
+}
+
+rebuildRepoMeta();
 
 // Current active states
 let currentRepo = localStorage.getItem('hyu_active_repo') || 'home';
@@ -2681,20 +3623,6 @@ if (localStorage.getItem('hyu_app_ver') !== APP_STORAGE_VERSION) {
   localStorage.setItem('hyu_app_ver', APP_STORAGE_VERSION);
 }
 
-function resetComicsRepo() {
-  if (confirm('Khôi phục danh sách Truyện Tranh về 28+ bộ chính gốc với ảnh bìa AniList chuẩn?')) {
-    localStorage.removeItem('hyu_repo_truyen_tranh');
-    setupRepoControls();
-    renderCurrentRepo();
-    updateNavBadges();
-    const resBox = document.getElementById('syncComicResultBox');
-    if (resBox) {
-      resBox.style.display = 'block';
-      resBox.innerHTML = '✅ Đã khôi phục thành công 28+ siêu phẩm chính thức từ AniList!';
-    }
-  }
-}
-
 function getRepoData(repoKey) {
   if (cloudDataCache && Array.isArray(cloudDataCache[repoKey]) && cloudDataCache[repoKey].length > 0) {
     return cloudDataCache[repoKey];
@@ -2704,13 +3632,13 @@ function getRepoData(repoKey) {
     const saved = localStorage.getItem('hyu_repo_' + repoKey);
     if (saved) {
       const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      if (Array.isArray(parsed) && (parsed.length > 0 || !defaultStore[repoKey])) return parsed;
     }
   } catch(e) {}
   return [...def];
 }
 
-function saveRepoData(repoKey, data) {
+function saveRepoData(repoKey, data, silentToast = false) {
   if (!cloudDataCache) cloudDataCache = {};
   cloudDataCache[repoKey] = data;
   try {
@@ -2720,34 +3648,79 @@ function saveRepoData(repoKey, data) {
 
   if (cloudDb) {
     cloudDb.ref('repos/' + repoKey).set(data).then(() => {
-      showToast('☁️ Đã đồng bộ trực tiếp lên Cloud Database!', '☁️');
+      cloudPermissionError = false;
+      updateCloudStatusBadge('Cloud Online', '#10b981');
+      if (!silentToast) showToast('☁️ Đã đồng bộ trực tiếp lên Cloud Database!', '☁️');
     }).catch(err => {
-      console.error('Firebase save error:', err);
-      showToast('⚠️ Lỗi lưu Cloud: ' + err.message, '⚠️');
+      console.warn('Firebase save error:', err && err.message);
+      if (err && (err.code === 'PERMISSION_DENIED' || String(err.message).toLowerCase().includes('permission'))) {
+        cloudPermissionError = true;
+        updateCloudStatusBadge('Cần mở Rule ☁️', '#f59e0b');
+        if (!silentToast) showToast('💾 Đã lưu trên máy! (Mở Rule Firebase để đồng bộ Cloud)', '💾');
+      } else if (!silentToast) {
+        showToast('⚠️ Đã lưu trên máy (Cloud tạm lỗi)', '⚠️');
+      }
     });
   }
 }
 
-function updateNavBadges() {
-  for (let key in repoMeta) {
-    if (key === 'home') continue;
+function renderSidebarRepos() {
+  const container = document.getElementById('dynamicRepoNavList');
+  if (!container) return;
+  const keys = getContentRepoKeys();
+  container.innerHTML = keys.map(key => {
+    const m = repoMeta[key];
     const data = getRepoData(key);
+    const isActive = (!showOnlyFav && currentRepo === key);
+    const badgeText = m.type === 'comic' ? (data.length + ' truyện') : data.length;
+    const badgeStyle = m.type === 'comic' ? 'background:#10b981; color:#06080e;' : '';
+    const ytDot = (m.type === 'video' && m.youtubePlaylistId) ? ' title="Đã liên kết YouTube Playlist"' : '';
+    return `
+      <div class="nav-item ${isActive ? 'active' : ''}" id="nav-${escapeAttr(key)}" onclick="switchRepo('${escapeAttr(key)}')"${ytDot}>
+        <div class="nav-item-left" style="min-width:0; flex:1;">
+          <span class="nav-icon">${escapeHtml(m.icon || (m.type === 'comic' ? '📚' : '🎬'))}</span>
+          <div class="nav-text-col">
+            <span class="nav-name">${escapeHtml(m.name)}</span>
+            <span class="nav-sub">${escapeHtml(m.sub || (m.type === 'comic' ? 'Kho truyện tranh' : 'Kho video YouTube'))}</span>
+          </div>
+        </div>
+        <div class="nav-item-right">
+          <button class="nav-edit-btn" title="Cài đặt / Sửa kho" onclick="event.stopPropagation(); openRepoManagerModal('${escapeAttr(key)}')">⚙️</button>
+          <span class="nav-badge" id="badge-${escapeAttr(key)}" style="${badgeStyle}">${badgeText}</span>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function updateNavBadges() {
+  let totalAll = 0;
+  for (let key of getContentRepoKeys()) {
+    const data = getRepoData(key);
+    totalAll += data.length;
     const badge = document.getElementById('badge-' + key);
     if (badge) {
-      if (key === 'truyen_tranh') {
+      if (repoMeta[key] && repoMeta[key].type === 'comic') {
         badge.innerText = data.length + ' truyện';
       } else {
         badge.innerText = data.length;
       }
     }
   }
-  document.getElementById('favSidebarBadge').innerText = favorites.size;
+  const favBadge = document.getElementById('favSidebarBadge');
+  if (favBadge) favBadge.innerText = favorites.size;
+  const totalText = document.getElementById('sidebarTotalCountText');
+  if (totalText) totalText.innerText = `Dữ liệu (${totalAll.toLocaleString('vi-VN')} mục)`;
+  const expBadge = document.getElementById('exportTotalBadge');
+  if (expBadge) expBadge.innerText = totalAll >= 1000 ? (totalAll / 1000).toFixed(1) + 'K' : String(totalAll);
 }
 
 // ================== HOMEPAGE / DASHBOARD RENDERER ==================
 function renderHomePage() {
   const displayArea = document.getElementById('contentDisplayArea');
   if (!displayArea) return;
+
+  const repoKeys = getContentRepoKeys();
 
   // Aggregate stats across all repositories
   let totalItems = 0;
@@ -2756,8 +3729,7 @@ function renderHomePage() {
   let totalVideos = 0;
   const repoCounts = {};
 
-  for (let key in repoMeta) {
-    if (key === 'home') continue;
+  for (let key of repoKeys) {
     const data = getRepoData(key);
     repoCounts[key] = data.length;
     totalItems += data.length;
@@ -2782,6 +3754,42 @@ function renderHomePage() {
   const spotlight2 = manhuaData.find(v => v.vid_id === 'UJ-0yTG4Cfo') || manhuaData[1] || {};
   const spotlightComic = comicData.find(c => (c.title || '').toLowerCase().includes('ma hoàng')) || comicData[0] || {};
 
+  // Build dynamic Dimension Portal cards for ALL builtin + custom repos
+  const portalCardsHtml = repoKeys.map(key => {
+    const m = repoMeta[key];
+    const count = repoCounts[key] || 0;
+    const unit = m.unit || (m.type === 'comic' ? 'truyện' : 'video');
+    const accent = m.accent || (m.type === 'comic' ? '#10b981' : '#38bdf8');
+    const ytBadge = (m.type === 'video' && m.youtubePlaylistId)
+      ? `<span style="font-size:0.68rem; color:#fca5a5; background:rgba(239,68,68,0.14); border:1px solid rgba(239,68,68,0.3); padding:2px 7px; border-radius:99px; white-space:nowrap;">📺 YT</span>`
+      : '';
+    return `
+      <div class="portal-card" style="--portal-accent:${escapeAttr(accent)};" onclick="switchRepo('${escapeAttr(key)}')">
+        <div>
+          <div class="portal-card-top">
+            <div class="portal-card-icon">${escapeHtml(m.icon || '🎬')}</div>
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
+              ${ytBadge}
+              <span class="portal-card-count">${count.toLocaleString('vi-VN')} ${escapeHtml(unit)}</span>
+            </div>
+          </div>
+          <h3 class="portal-card-name" style="margin-top:14px;">${escapeHtml(m.name)}</h3>
+          <p class="portal-card-desc">${escapeHtml(m.desc || m.sub || 'Kho lưu trữ nội dung cá nhân.')}</p>
+        </div>
+        <div class="portal-card-btn">
+          <span>Bước Vào Kho</span>
+          <div style="display:flex; align-items:center; gap:10px;">
+            <span title="Cài đặt kho" style="opacity:0.7; font-size:0.85rem;" onclick="event.stopPropagation(); openRepoManagerModal('${escapeAttr(key)}')">⚙️</span>
+            <span>➔</span>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  const ytStatusLabel = currentAuthUser ? 'YouTube Ready 📺' : (cloudPermissionError ? 'Local Mode 💾' : 'Online ☁️');
+  const ytStatusColor = currentAuthUser ? '#10b981' : (cloudPermissionError ? '#f59e0b' : '#10b981');
+
   displayArea.innerHTML = `
     <div class="home-portal-container">
       <!-- HERO WELCOME BANNER -->
@@ -2803,118 +3811,48 @@ function renderHomePage() {
             <div class="metric-label">Tổng Thời Lượng Phát</div>
           </div>
           <div class="metric-card">
-            <div class="metric-value">5 Chiều</div>
+            <div class="metric-value">${repoKeys.length} Chiều</div>
             <div class="metric-label">Kho Nội Dung Riêng</div>
           </div>
-          <div class="metric-card">
-            <div class="metric-value" style="color:#10b981;">Online ☁️</div>
-            <div class="metric-label">Cloud Realtime Sync</div>
+          <div class="metric-card" style="cursor:pointer;" onclick="openYouTubeHub()">
+            <div class="metric-value" style="color:${ytStatusColor};">${ytStatusLabel}</div>
+            <div class="metric-label">YouTube &amp; Cloud Sync</div>
           </div>
         </div>
 
         <!-- ACTION BUTTONS -->
         <div class="portal-hero-actions">
-          <button class="btn-portal-primary" onclick="document.getElementById('portalGatewaysSection').scrollIntoView({behavior:'smooth'})">
-            <span>🚀</span> Khám Phá 5 Chiều Kho
+          <button class="btn-portal-primary" onclick="openYouTubeHub()">
+            <span>📺</span> ${currentAuthUser ? 'Đồng Bộ Từ YouTube' : 'Đăng Nhập & Kéo Từ YouTube'}
+          </button>
+          <button class="btn-portal-secondary" onclick="openRepoManagerModal()">
+            <span>➕</span> Thêm Kho Mới
           </button>
           <button class="btn-portal-secondary" onclick="toggleOnlyFavorites()">
-            <span>❤️</span> Tủ Sách Của Tôi (${favorites.size})
-          </button>
-          <button class="btn-portal-secondary" onclick="openCurrentRepoSync()">
-            <span>📥</span> Cập Nhật Dữ Liệu
+            <span>❤️</span> Tủ Sách (${favorites.size})
           </button>
         </div>
       </div>
 
-      <!-- SECTION 1: 5 PORTAL DIMENSION GATEWAYS -->
+      <!-- SECTION 1: DYNAMIC PORTAL DIMENSION GATEWAYS -->
       <div class="portal-gateways-section" id="portalGatewaysSection">
         <div class="portal-section-header">
           <div>
             <h2><span>🌌</span> Các Chiều Không Gian Lưu Trữ (Dimension Portals)</h2>
-            <p>Nhấp vào bất kỳ kho nào để bước vào chiều không gian nội dung tương ứng</p>
+            <p>Nhấp vào bất kỳ kho nào để bước vào hoặc tự tạo thêm kho lưu trữ không giới hạn</p>
           </div>
-          <div style="font-size:0.85rem; color:var(--text-muted); font-weight:700;">5 KHO TÁCH BIỆT</div>
+          <div style="display:flex; align-items:center; gap:10px;">
+            <span style="font-size:0.85rem; color:var(--text-muted); font-weight:700;">${repoKeys.length} KHO TÁCH BIỆT</span>
+            <button class="btn-action-hero highlight" style="padding:7px 14px; font-size:0.8rem;" onclick="openRepoManagerModal()">➕ Thêm Kho</button>
+          </div>
         </div>
 
         <div class="portals-grid">
-          <!-- Portal 1: Manhua Review -->
-          <div class="portal-card" style="--portal-accent:#38bdf8;" onclick="switchRepo('manhua_review')">
-            <div>
-              <div class="portal-card-top">
-                <div class="portal-card-icon">🎬</div>
-                <span class="portal-card-count">${(repoCounts['manhua_review'] || 0).toLocaleString('vi-VN')} bộ</span>
-              </div>
-              <h3 class="portal-card-name" style="margin-top:14px;">Kho Manhua Review</h3>
-              <p class="portal-card-desc">Thiên đường review trọn bộ siêu dài tập. Các video từ 30 giờ đến gần 150 giờ được tự động phân loại và sắp xếp thời lượng.</p>
-            </div>
-            <div class="portal-card-btn">
-              <span>Bước Vào Kho</span>
-              <span>➔</span>
-            </div>
-          </div>
-
-          <!-- Portal 2: Manhua Short -->
-          <div class="portal-card" style="--portal-accent:#818cf8;" onclick="switchRepo('manhua_short')">
-            <div>
-              <div class="portal-card-top">
-                <div class="portal-card-icon">⚡</div>
-                <span class="portal-card-count">${(repoCounts['manhua_short'] || 0).toLocaleString('vi-VN')} clip</span>
-              </div>
-              <h3 class="portal-card-name" style="margin-top:14px;">Kho Manhua Short</h3>
-              <p class="portal-card-desc">Tổng hợp những clip recap nhanh dưới 30 phút, tóm tắt diễn biến trọng tâm và các pha hành động mãn nhãn nhất.</p>
-            </div>
-            <div class="portal-card-btn">
-              <span>Bước Vào Kho</span>
-              <span>➔</span>
-            </div>
-          </div>
-
-          <!-- Portal 3: GGGGG Series -->
-          <div class="portal-card" style="--portal-accent:#f59e0b;" onclick="switchRepo('ggggg')">
-            <div>
-              <div class="portal-card-top">
-                <div class="portal-card-icon">🔥</div>
-                <span class="portal-card-count">${(repoCounts['ggggg'] || 0).toLocaleString('vi-VN')} video</span>
-              </div>
-              <h3 class="portal-card-name" style="margin-top:14px;">Kho GGGGG</h3>
-              <p class="portal-card-desc">Series tuyển tập đặc biệt GGGGG với những bộ truyện tuyển chọn có chiều sâu, kịch tính và thu hút người xem.</p>
-            </div>
-            <div class="portal-card-btn">
-              <span>Bước Vào Kho</span>
-              <span>➔</span>
-            </div>
-          </div>
-
-          <!-- Portal 4: gggg short -->
-          <div class="portal-card" style="--portal-accent:#ec4899;" onclick="switchRepo('gggg_short')">
-            <div>
-              <div class="portal-card-top">
-                <div class="portal-card-icon">📱</div>
-                <span class="portal-card-count">${(repoCounts['gggg_short'] || 0).toLocaleString('vi-VN')} shorts</span>
-              </div>
-              <h3 class="portal-card-name" style="margin-top:14px;">Kho gggg short</h3>
-              <p class="portal-card-desc">Kho thước phim ngắn định dạng đứng và clip ngắn giải trí tức thì, tốc độ xem cao, cập nhật liên tục từ YouTube Shorts.</p>
-            </div>
-            <div class="portal-card-btn">
-              <span>Bước Vào Kho</span>
-              <span>➔</span>
-            </div>
-          </div>
-
-          <!-- Portal 5: Truyện Tranh Web -->
-          <div class="portal-card" style="--portal-accent:#10b981;" onclick="switchRepo('truyen_tranh')">
-            <div>
-              <div class="portal-card-top">
-                <div class="portal-card-icon">📚</div>
-                <span class="portal-card-count">${(repoCounts['truyen_tranh'] || 0).toLocaleString('vi-VN')} truyện</span>
-              </div>
-              <h3 class="portal-card-name" style="margin-top:14px;">Kho Truyện Tranh</h3>
-              <p class="portal-card-desc">Hệ thống danh sách truyện tranh với ảnh bìa gốc chất lượng cao từ AniList/MangaDex, theo dõi số chap, tác giả và link đọc ngay.</p>
-            </div>
-            <div class="portal-card-btn">
-              <span>Bước Vào Kho</span>
-              <span>➔</span>
-            </div>
+          ${portalCardsHtml}
+          <div class="portal-card-add" onclick="openRepoManagerModal()">
+            <div class="portal-card-add-icon">➕</div>
+            <div style="font-family:'Plus Jakarta Sans',sans-serif; font-size:1.05rem; font-weight:800; color:#fff;">Tạo Kho Lưu Trữ Mới</div>
+            <div style="font-size:0.82rem; color:var(--text-muted); max-width:220px;">Thêm kho Video YouTube (gắn thẳng Playlist) hoặc kho Truyện Tranh riêng của bạn</div>
           </div>
         </div>
       </div>
@@ -2940,10 +3878,10 @@ function renderHomePage() {
             </div>
             <div class="card-body">
               <div class="meta-top">
-                <span class="channel-badge">📺 ${spotlight1.channel || 'Tài Nguyễn Review'}</span>
+                <span class="channel-badge">📺 ${escapeHtml(spotlight1.channel || 'Tài Nguyễn Review')}</span>
                 <span class="genre-badge">TU CHÂN GIỚI</span>
               </div>
-              <h3 class="card-title">${spotlight1.title || '120 Giờ | Võ Luyện Đỉnh Phong | 01-2257'}</h3>
+              <h3 class="card-title">${escapeHtml(spotlight1.title || '120 Giờ | Võ Luyện Đỉnh Phong | 01-2257')}</h3>
               <div class="card-footer">
                 <span class="detail-hint">▶ Xem Trực Tiếp Trên Web</span>
                 <span class="btn-read-now" style="color:var(--primary); border-color:var(--primary);">Mở Phim</span>
@@ -2961,10 +3899,10 @@ function renderHomePage() {
             </div>
             <div class="card-body">
               <div class="meta-top">
-                <span class="channel-badge">📺 ${spotlight2.channel || 'Hhn Romcom'}</span>
+                <span class="channel-badge">📺 ${escapeHtml(spotlight2.channel || 'Hhn Romcom')}</span>
                 <span class="genre-badge">ĐÔ THỊ HÀNH ĐỘNG</span>
               </div>
-              <h3 class="card-title">${spotlight2.title || 'SIÊU PHẨM 96H - LOOKISM | Hoán Đổi Diệu Kỳ'}</h3>
+              <h3 class="card-title">${escapeHtml(spotlight2.title || 'SIÊU PHẨM 96H - LOOKISM | Hoán Đổi Diệu Kỳ')}</h3>
               <div class="card-footer">
                 <span class="detail-hint">▶ Xem Trực Tiếp Trên Web</span>
                 <span class="btn-read-now" style="color:var(--primary); border-color:var(--primary);">Mở Phim</span>
@@ -2985,7 +3923,7 @@ function renderHomePage() {
                 <span class="channel-badge" style="color:#10b981; border-color:rgba(16,185,129,0.3);">⭐ Đánh Giá ${spotlightComic.rating || 9.9}</span>
                 <span class="genre-badge">TRỌNG SINH MA ĐẠO</span>
               </div>
-              <h3 class="card-title">${spotlightComic.title || 'Đại Quản Gia Là Ma Hoàng'}</h3>
+              <h3 class="card-title">${escapeHtml(spotlightComic.title || 'Đại Quản Gia Là Ma Hoàng')}</h3>
               <div class="card-footer">
                 <span class="detail-hint" style="color:#34d399;">📖 Xem Thông Tin & Đọc Truyện</span>
                 <span class="btn-read-now">Chi Tiết</span>
@@ -3005,11 +3943,19 @@ function renderHomePage() {
         </div>
 
         <div class="capabilities-grid">
-          <div class="capability-box">
-            <div class="capability-icon-col">⏱</div>
+          <div class="capability-box" style="cursor:pointer;" onclick="openYouTubeHub()">
+            <div class="capability-icon-col">📺</div>
             <div class="capability-info">
-              <h4>Lọc Thời Lượng Tức Thì</h4>
-              <p>Phân nhóm tự động các video theo thời lượng: Siêu dài trên 50 tiếng, 30h-50h, hoặc dưới 30 phút chỉ với 1 click.</p>
+              <h4>Kéo Thẳng Playlist Từ YouTube</h4>
+              <p>Đăng nhập Google 1 chạm để quét toàn bộ Playlist YouTube (cả riêng tư &amp; video đã thích) lấy đủ thời lượng &amp; tên kênh.</p>
+            </div>
+          </div>
+
+          <div class="capability-box" style="cursor:pointer;" onclick="openRepoManagerModal()">
+            <div class="capability-icon-col">➕</div>
+            <div class="capability-info">
+              <h4>Tạo Kho Lưu Trữ Không Giới Hạn</h4>
+              <p>Tự tạo thêm kho Video YouTube hoặc Truyện Tranh với icon, màu sắc và liên kết playlist riêng, đồng bộ mọi thiết bị.</p>
             </div>
           </div>
 
@@ -3017,7 +3963,7 @@ function renderHomePage() {
             <div class="capability-icon-col">🎬</div>
             <div class="capability-info">
               <h4>Trình Chiếu Cinema Mode</h4>
-              <p>Xem video YouTube trực tiếp trên giao diện website không chuyển hướng, kèm tóm tắt nội dung và không dính quảng cáo.</p>
+              <p>Xem video YouTube trực tiếp trên giao diện website không chuyển hướng, kèm tóm tắt nội dung và bộ lọc thời lượng tức thì.</p>
             </div>
           </div>
 
@@ -3028,14 +3974,6 @@ function renderHomePage() {
               <p>Hệ thống tự động nhận diện và gán tác phẩm vào các tủ riêng: Tu Tiên, Cao Võ, Mạt Thế, Ngự Thú, hoặc tự tạo mục mới.</p>
             </div>
           </div>
-
-          <div class="capability-box">
-            <div class="capability-icon-col">☁️</div>
-            <div class="capability-info">
-              <h4>Đồng Bộ Đám Mây Realtime</h4>
-              <p>Tất cả dữ liệu được lưu trữ trên Firebase Realtime Database và tự động crawler đồng bộ định kỳ 4 tiếng/lần từ YouTube.</p>
-            </div>
-          </div>
         </div>
       </div>
     </div>
@@ -3044,6 +3982,7 @@ function renderHomePage() {
 
 // Switch repository
 function switchRepo(repoKey) {
+  if (!repoMeta[repoKey]) repoKey = 'home';
   currentRepo = repoKey;
   localStorage.setItem('hyu_active_repo', repoKey);
 
@@ -3057,10 +3996,39 @@ function switchRepo(repoKey) {
   const activeMTab = document.getElementById('mTab-' + repoKey);
   if (activeMTab) activeMTab.classList.add('active');
 
-  // Update Hero Titles
+  // Update Hero Titles & Linked Playlist Pill
   const meta = repoMeta[repoKey] || repoMeta['home'];
   if (document.getElementById('repoTitleDisplay')) document.getElementById('repoTitleDisplay').innerText = meta.name;
-  if (document.getElementById('repoDescDisplay')) document.getElementById('repoDescDisplay').innerText = meta.desc;
+  if (document.getElementById('repoDescDisplay')) document.getElementById('repoDescDisplay').innerText = meta.desc || '';
+
+  const linkedBar = document.getElementById('repoLinkedPlaylistBar');
+  const ytQuickBtn = document.getElementById('heroYtQuickSyncBtn');
+  if (meta.type === 'video') {
+    if (ytQuickBtn) ytQuickBtn.style.display = 'inline-flex';
+    if (linkedBar) {
+      if (meta.youtubePlaylistId) {
+        const plUrl = meta.youtubePlaylistId === 'LL'
+          ? 'https://www.youtube.com/playlist?list=LL'
+          : `https://www.youtube.com/playlist?list=${encodeURIComponent(meta.youtubePlaylistId)}`;
+        linkedBar.style.display = 'block';
+        linkedBar.innerHTML = `
+          <span class="linked-playlist-pill">
+            <span>📺 Đã liên kết YouTube:</span>
+            <a href="${plUrl}" target="_blank" style="color:#fff; text-decoration:underline;">${escapeHtml(meta.youtubePlaylistTitle || meta.youtubePlaylistId)}</a>
+          </span>
+        `;
+      } else {
+        linkedBar.style.display = 'none';
+        linkedBar.innerHTML = '';
+      }
+    }
+  } else {
+    if (ytQuickBtn) ytQuickBtn.style.display = 'none';
+    if (linkedBar) {
+      linkedBar.style.display = 'none';
+      linkedBar.innerHTML = '';
+    }
+  }
 
   // Reset filters
   currentSearch = '';
@@ -3638,7 +4606,7 @@ function toggleFavVideo(e, vidId) {
 
 function toggleFavComic(e, comicId) {
   if (e) e.stopPropagation();
-  let cObj = getRepoData('truyen_tranh').find(item => item.id === comicId);
+  let cObj = getRepoData(currentRepo).find(item => item.id === comicId);
   if (!cObj) {
     cObj = getAllReposData().find(item => item.id === comicId);
   }
@@ -3726,16 +4694,1168 @@ function toggleFavFilter(btn) {
   renderCurrentRepo();
 }
 
+// ================== DYNAMIC REPO MANAGER (CREATE / EDIT / DELETE) ==================
+let editingRepoKey = null;
+let selectedRepoType = 'video';
+let selectedRepoIcon = '🎬';
+let selectedRepoColor = '#38bdf8';
+
+function openRepoManagerModal(editKey = null) {
+  if (editKey === 'home') editKey = null;
+  editingRepoKey = (editKey && repoMeta[editKey]) ? editKey : null;
+
+  const titleEl = document.getElementById('repoManagerModalTitle');
+  const subEl = document.getElementById('repoManagerModalSubtitle');
+  const submitBtn = document.getElementById('repoManagerSubmitBtn');
+  const deleteBtn = document.getElementById('repoManagerDeleteBtn');
+  const typeGroup = document.getElementById('repoTypeSelectorGroup');
+  const autoSyncLabel = document.getElementById('repoFormAutoSyncLabel');
+  const picker = document.getElementById('repoFormYtPicker');
+  if (picker) picker.classList.remove('open');
+
+  if (editingRepoKey) {
+    const m = repoMeta[editingRepoKey];
+    titleEl.innerText = '⚙️ Cài Đặt Kho: ' + m.name;
+    subEl.innerText = m.builtin
+      ? 'Chỉnh sửa tên hiển thị, biểu tượng, màu sắc hoặc liên kết YouTube Playlist cho kho này.'
+      : 'Chỉnh sửa thông tin, liên kết YouTube Playlist hoặc xóa kho tự tạo này.';
+    submitBtn.innerText = '💾 Lưu Thay Đổi';
+    deleteBtn.style.display = m.builtin ? 'none' : 'inline-flex';
+    typeGroup.style.display = 'none';
+
+    selectRepoManagerType(m.type === 'comic' ? 'comic' : 'video');
+    document.getElementById('repoFormName').value = m.name || '';
+    document.getElementById('repoFormSub').value = m.sub || '';
+    document.getElementById('repoFormDesc').value = m.desc || '';
+    document.getElementById('repoFormPlaylist').value = m.youtubePlaylistId || '';
+    document.getElementById('repoFormAutoSync').checked = false;
+    if (autoSyncLabel) autoSyncLabel.style.display = m.type === 'video' ? 'flex' : 'none';
+
+    selectedRepoIcon = m.icon || (m.type === 'comic' ? '📚' : '🎬');
+    selectedRepoColor = m.accent || '#38bdf8';
+  } else {
+    titleEl.innerText = '➕ Tạo Kho Nội Dung Mới';
+    subEl.innerText = 'Tạo kho lưu trữ riêng trên web, tự hiện trên thanh bên & Đại Sảnh Trang Chủ và đồng bộ Cloud.';
+    submitBtn.innerText = '✨ Tạo Kho Ngay';
+    deleteBtn.style.display = 'none';
+    typeGroup.style.display = 'block';
+
+    selectRepoManagerType('video');
+    document.getElementById('repoFormName').value = '';
+    document.getElementById('repoFormSub').value = '';
+    document.getElementById('repoFormDesc').value = '';
+    document.getElementById('repoFormPlaylist').value = '';
+    document.getElementById('repoFormAutoSync').checked = true;
+    if (autoSyncLabel) autoSyncLabel.style.display = 'flex';
+
+    selectedRepoIcon = '🎬';
+    selectedRepoColor = '#38bdf8';
+  }
+
+  // Sync icon & color picker highlights
+  document.querySelectorAll('#repoIconGrid .fav-icon-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.textContent.trim() === selectedRepoIcon);
+  });
+  document.querySelectorAll('#repoColorGrid .color-swatch-btn').forEach(btn => {
+    const bg = btn.getAttribute('onclick') || '';
+    btn.classList.toggle('active', bg.includes(selectedRepoColor));
+  });
+
+  document.getElementById('repoManagerModal').classList.add('active');
+  document.body.style.overflow = 'hidden';
+  setTimeout(() => {
+    const inp = document.getElementById('repoFormName');
+    if (inp) inp.focus();
+  }, 80);
+}
+
+function closeRepoManagerModal(e) {
+  const modal = document.getElementById('repoManagerModal');
+  if (modal) modal.classList.remove('active');
+  document.body.style.overflow = '';
+}
+
+function selectRepoManagerType(type) {
+  selectedRepoType = type;
+  const vCard = document.getElementById('repoTypeCard-video');
+  const cCard = document.getElementById('repoTypeCard-comic');
+  const ytGroup = document.getElementById('repoFormYtGroup');
+  if (vCard) vCard.classList.toggle('active', type === 'video');
+  if (cCard) cCard.classList.toggle('active', type === 'comic');
+  if (ytGroup) ytGroup.style.display = type === 'video' ? 'block' : 'none';
+}
+
+function selectRepoIcon(btn, icon) {
+  selectedRepoIcon = icon;
+  document.querySelectorAll('#repoIconGrid .fav-icon-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function selectRepoColor(btn, color) {
+  selectedRepoColor = color;
+  document.querySelectorAll('#repoColorGrid .color-swatch-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+async function toggleInlineYtPlaylistPicker() {
+  const picker = document.getElementById('repoFormYtPicker');
+  if (!picker) return;
+  if (picker.classList.contains('open')) {
+    picker.classList.remove('open');
+    return;
+  }
+  picker.classList.add('open');
+
+  if (!hasValidYouTubeToken()) {
+    picker.innerHTML = `
+      <div style="padding:12px; text-align:center;">
+        <div style="font-size:0.82rem; color:var(--text-secondary); margin-bottom:10px;">
+          Đăng nhập Google/YouTube để hiển thị toàn bộ Playlist (công khai &amp; riêng tư) của bạn:
+        </div>
+        <button type="button" class="btn-google-signin" style="padding:8px 16px; font-size:0.82rem;" onclick="signInAndOpenInlinePicker()">
+          🔐 Đăng Nhập Google &amp; Tải Playlist
+        </button>
+      </div>
+    `;
+    return;
+  }
+
+  if (myYouTubePlaylists.length === 0) {
+    picker.innerHTML = `<div style="padding:12px; color:var(--primary); font-size:0.82rem;">⏳ Đang tải danh sách phát từ YouTube...</div>`;
+    await loadMyYouTubePlaylists(false);
+  }
+  renderInlineYtPlaylistPicker();
+}
+
+async function signInAndOpenInlinePicker() {
+  const ok = await signInWithGoogleYouTube();
+  if (ok) {
+    await loadMyYouTubePlaylists(true);
+    renderInlineYtPlaylistPicker();
+  }
+}
+
+function renderInlineYtPlaylistPicker() {
+  const picker = document.getElementById('repoFormYtPicker');
+  if (!picker) return;
+  if (myYouTubePlaylists.length === 0) {
+    picker.innerHTML = `<div style="padding:10px; font-size:0.8rem; color:var(--text-muted);">Không tìm thấy danh sách phát nào trong tài khoản này.</div>`;
+    return;
+  }
+  picker.innerHTML = myYouTubePlaylists.map(pl => {
+    const privIcon = pl.privacy === 'private' ? '🔒' : (pl.privacy === 'unlisted' ? '🔗' : '🌐');
+    return `
+      <div class="yt-inline-item" onclick="pickInlineYtPlaylist('${escapeAttr(pl.id)}')">
+        <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${privIcon} ${escapeHtml(pl.title)}</span>
+        <span style="font-size:0.74rem; color:var(--primary); flex-shrink:0;">${pl.itemCount || 0} video</span>
+      </div>
+    `;
+  }).join('');
+}
+
+function pickInlineYtPlaylist(plId) {
+  const pl = myYouTubePlaylists.find(p => p.id === plId);
+  const input = document.getElementById('repoFormPlaylist');
+  if (input) input.value = plId;
+  const nameInput = document.getElementById('repoFormName');
+  if (pl && nameInput && !nameInput.value.trim()) {
+    nameInput.value = pl.title;
+  }
+  const picker = document.getElementById('repoFormYtPicker');
+  if (picker) picker.classList.remove('open');
+  showToast('📺 Đã chọn playlist: ' + (pl ? pl.title : plId), '📺');
+}
+
+async function saveRepoManagerForm() {
+  const name = document.getElementById('repoFormName').value.trim();
+  if (!name) {
+    alert('Vui lòng nhập tên kho!');
+    return;
+  }
+  const sub = document.getElementById('repoFormSub').value.trim() || (selectedRepoType === 'comic' ? 'Kho truyện tranh tự tạo' : 'Kho video YouTube tự tạo');
+  const desc = document.getElementById('repoFormDesc').value.trim() || sub;
+  const rawPl = document.getElementById('repoFormPlaylist').value.trim();
+  const playlistId = selectedRepoType === 'video' ? extractPlaylistId(rawPl) : '';
+  const matchedPl = myYouTubePlaylists.find(p => p.id === playlistId);
+  const autoSync = document.getElementById('repoFormAutoSync').checked;
+
+  let targetKey = editingRepoKey;
+
+  if (editingRepoKey) {
+    const existing = repoMeta[editingRepoKey];
+    const patch = {
+      name,
+      sub,
+      desc,
+      icon: selectedRepoIcon,
+      accent: selectedRepoColor,
+      youtubePlaylistId: existing.type === 'video' ? playlistId : '',
+      youtubePlaylistTitle: matchedPl ? matchedPl.title : (existing.youtubePlaylistId === playlistId ? (existing.youtubePlaylistTitle || '') : '')
+    };
+    if (existing.builtin) {
+      repoMetaOverrides[editingRepoKey] = { ...(repoMetaOverrides[editingRepoKey] || {}), ...patch };
+    } else {
+      customReposMeta[editingRepoKey] = { ...(customReposMeta[editingRepoKey] || {}), ...patch };
+    }
+    saveRepoMetaToStorageAndCloud();
+    closeRepoManagerModal();
+    showToast(`✅ Đã cập nhật kho "${name}"`, selectedRepoIcon);
+    switchRepo(editingRepoKey);
+  } else {
+    targetKey = 'custom_' + Date.now();
+    customReposMeta[targetKey] = {
+      type: selectedRepoType,
+      name,
+      sub,
+      desc,
+      icon: selectedRepoIcon,
+      accent: selectedRepoColor,
+      unit: selectedRepoType === 'comic' ? 'truyện' : 'video',
+      youtubePlaylistId: playlistId,
+      youtubePlaylistTitle: matchedPl ? matchedPl.title : '',
+      isShort: /short|clip|ngắn/i.test(name),
+      createdAt: Date.now()
+    };
+    saveRepoMetaToStorageAndCloud();
+    saveRepoData(targetKey, [], true);
+    closeRepoManagerModal();
+    showToast(`🎉 Đã tạo kho mới "${name}"!`, selectedRepoIcon);
+    switchRepo(targetKey);
+  }
+
+  if (autoSync && playlistId && repoMeta[targetKey]?.type === 'video') {
+    openYouTubeHub('yt-direct', targetKey);
+    await syncPlaylistIntoRepo(playlistId, targetKey, matchedPl ? matchedPl.title : name);
+  }
+}
+
+function deleteEditingRepo() {
+  if (!editingRepoKey || !repoMeta[editingRepoKey] || repoMeta[editingRepoKey].builtin) return;
+  const m = repoMeta[editingRepoKey];
+  const count = getRepoData(editingRepoKey).length;
+  if (!confirm(`Bạn có chắc muốn XÓA kho "${m.name}" (${count} mục)? Hành động này không thể hoàn tác.`)) return;
+
+  const keyToDelete = editingRepoKey;
+  delete customReposMeta[keyToDelete];
+  delete cloudDataCache[keyToDelete];
+  try { localStorage.removeItem('hyu_repo_' + keyToDelete); } catch(e) {}
+  if (cloudDb) {
+    cloudDb.ref('repos/' + keyToDelete).remove().catch(() => {});
+  }
+
+  saveRepoMetaToStorageAndCloud();
+  closeRepoManagerModal();
+  showToast(`🗑️ Đã xóa kho "${m.name}"`, '🗑️');
+  if (currentRepo === keyToDelete) {
+    switchRepo('home');
+  } else {
+    renderCurrentRepo();
+  }
+}
+
+// ================== GOOGLE AUTH & YOUTUBE DATA API V3 ENGINE ==================
+let activeSyncTargetRepo = 'manhua_review';
+
+function hasValidYouTubeToken() {
+  return Boolean(ytAccessToken && Date.now() < ytTokenExpiresAt);
+}
+
+function saveYouTubeToken(token) {
+  ytAccessToken = token || '';
+  // Google OAuth access tokens expire after ~60 mins; refresh safely after 50 mins
+  ytTokenExpiresAt = token ? (Date.now() + 50 * 60 * 1000) : 0;
+  try {
+    if (token) {
+      sessionStorage.setItem('hyu_yt_token', token);
+      sessionStorage.setItem('hyu_yt_token_exp', String(ytTokenExpiresAt));
+    } else {
+      sessionStorage.removeItem('hyu_yt_token');
+      sessionStorage.removeItem('hyu_yt_token_exp');
+    }
+  } catch(e) {}
+}
+
+function initFirebaseAuthListener() {
+  if (!cloudAuth) {
+    renderYouTubeAuthUI();
+    updateSidebarAccountCard();
+    return;
+  }
+  cloudAuth.onAuthStateChanged(user => {
+    currentAuthUser = user || null;
+    updateSidebarAccountCard();
+    renderYouTubeAuthUI();
+    if (user) {
+      // Re-attach Cloud listeners using the newly authenticated Firebase session!
+      listenToCloudRepos();
+      if (hasValidYouTubeToken() && myYouTubePlaylists.length === 0) {
+        loadMyYouTubePlaylists(false);
+      }
+    }
+    if (currentRepo === 'home') renderHomePage();
+  });
+}
+
+function updateSidebarAccountCard() {
+  const avatarEl = document.getElementById('sidebarAccountAvatar');
+  const nameEl = document.getElementById('sidebarAccountName');
+  const subEl = document.getElementById('sidebarAccountSub');
+  const ytBadge = document.getElementById('ytSidebarBadge');
+
+  if (currentAuthUser) {
+    if (avatarEl) {
+      if (currentAuthUser.photoURL) {
+        avatarEl.innerHTML = `<img src="${escapeAttr(currentAuthUser.photoURL)}" style="width:100%; height:100%; border-radius:50%; object-fit:cover;" alt="Avatar">`;
+      } else {
+        avatarEl.innerText = '✅';
+      }
+    }
+    if (nameEl) nameEl.innerText = currentAuthUser.displayName || 'Tài khoản Google';
+    if (subEl) subEl.innerText = hasValidYouTubeToken() ? '📺 YouTube đã kết nối' : (currentAuthUser.email || 'Bấm để gia hạn YouTube');
+    if (ytBadge) {
+      ytBadge.innerText = hasValidYouTubeToken() ? 'LIVE' : 'AUTH';
+      ytBadge.style.background = hasValidYouTubeToken() ? '#10b981' : '#f59e0b';
+      ytBadge.style.color = '#06080e';
+      ytBadge.style.borderColor = 'transparent';
+    }
+  } else {
+    if (avatarEl) avatarEl.innerText = '👤';
+    if (nameEl) nameEl.innerText = 'Kết nối YouTube';
+    if (subEl) subEl.innerText = 'Bấm đăng nhập Google';
+    if (ytBadge) {
+      ytBadge.innerText = 'LOGIN';
+      ytBadge.style.background = 'rgba(239,68,68,0.2)';
+      ytBadge.style.color = '#fca5a5';
+      ytBadge.style.borderColor = 'rgba(239,68,68,0.4)';
+    }
+  }
+}
+
+function renderYouTubeAuthUI() {
+  const card = document.getElementById('ytAuthCard');
+  const plSec = document.getElementById('ytPlaylistsSection');
+  if (!card) return;
+
+  const googleLogoSvg = `<svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>`;
+
+  if (!currentAuthUser) {
+    if (plSec) plSec.style.display = 'none';
+    card.innerHTML = `
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;">
+        <div style="flex:1; min-width:240px;">
+          <div style="font-family:'Plus Jakarta Sans',sans-serif; font-size:1.05rem; font-weight:800; color:#fff; margin-bottom:4px;">
+            🔐 Đăng Nhập Tài Khoản YouTube (Google)
+          </div>
+          <div style="font-size:0.83rem; color:var(--text-secondary); line-height:1.5;">
+            Cấp quyền chỉ-đọc (<code>youtube.readonly</code>) để web tự động liệt kê tất cả Playlist (kể cả <strong>Riêng tư</strong> &amp; <strong>Video đã thích</strong>) và kéo 100% video về kho.
+          </div>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:8px; align-items:flex-end;">
+          <button type="button" class="btn-google-signin" onclick="signInWithGoogleYouTube()">
+            ${googleLogoSvg}
+            <span>Đăng Nhập Bằng Google</span>
+          </button>
+          <button type="button" onclick="toggleYtSetupGuide()" style="background:none; border:none; color:#fbbf24; font-size:0.76rem; font-weight:700; cursor:pointer; text-decoration:underline;">
+            ⚙️ Xem hướng dẫn bật Google/YouTube API (1 lần)
+          </button>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  const tokenOk = hasValidYouTubeToken();
+  if (plSec) plSec.style.display = tokenOk ? 'block' : 'none';
+
+  card.innerHTML = `
+    <div class="yt-user-row">
+      <div class="yt-user-profile">
+        <img src="${escapeAttr(currentAuthUser.photoURL || 'https://www.gstatic.com/images/branding/product/1x/avatar_circle_blue_512dp.png')}" alt="Avatar">
+        <div>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <strong style="color:#fff; font-size:0.95rem;">${escapeHtml(currentAuthUser.displayName || 'Người dùng YouTube')}</strong>
+            <span class="yt-token-pill ${tokenOk ? '' : 'expired'}">
+              ${tokenOk ? '● YouTube API Đang Mở' : '⚠ Cần gia hạn phiên YouTube'}
+            </span>
+          </div>
+          <div style="font-size:0.78rem; color:var(--text-muted); margin-top:2px;">
+            ${escapeHtml(currentAuthUser.email || '')}${ytChannelInfo ? ' • Kênh: ' + escapeHtml(ytChannelInfo.title) : ''}
+          </div>
+        </div>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        ${!tokenOk ? `<button type="button" class="btn-google-signin" style="padding:8px 14px; font-size:0.8rem;" onclick="signInWithGoogleYouTube()">${googleLogoSvg} <span>Kết Nối Lại YouTube</span></button>` : ''}
+        <button type="button" class="btn-action-hero" style="padding:7px 12px; font-size:0.78rem;" onclick="toggleYtSetupGuide()">⚙️ Cấu hình</button>
+        <button type="button" class="btn-action-hero" style="padding:7px 12px; font-size:0.78rem; border-color:rgba(239,68,68,0.35); color:#fca5a5;" onclick="signOutGoogleYouTube()">Đăng xuất</button>
+      </div>
+    </div>
+  `;
+}
+
+function toggleYtSetupGuide(forceState) {
+  const box = document.getElementById('ytSetupGuideBox');
+  if (!box) return;
+  const shouldShow = typeof forceState === 'boolean' ? forceState : (box.style.display === 'none');
+  box.style.display = shouldShow ? 'block' : 'none';
+}
+
+function showYtSetupError(msg) {
+  toggleYtSetupGuide(true);
+  const banner = document.getElementById('ytSetupErrorBanner');
+  if (banner) {
+    banner.style.display = 'block';
+    banner.innerHTML = '⚠️ <strong>Chi tiết lỗi:</strong> ' + escapeHtml(msg);
+  }
+}
+
+function copyFirebaseRulesSnippet() {
+  const text = `{ "rules": { ".read": true, ".write": "auth != null" } }`;
+  navigator.clipboard.writeText(text).then(() => {
+    showToast('📋 Đã copy Firebase Rules!', '📋');
+  }).catch(() => {
+    alert(text);
+  });
+}
+
+async function signInWithGoogleYouTube() {
+  if (!cloudAuth) {
+    showYtSetupError('Không tải được Firebase Auth SDK. Hãy kiểm tra kết nối mạng và tải lại trang.');
+    return false;
+  }
+  const errBanner = document.getElementById('ytSetupErrorBanner');
+  if (errBanner) errBanner.style.display = 'none';
+
+  try {
+    const provider = new firebase.auth.GoogleAuthProvider();
+    provider.addScope('https://www.googleapis.com/auth/youtube.readonly');
+    const customParams = { prompt: currentAuthUser ? 'consent' : 'select_account' };
+    if (currentAuthUser && currentAuthUser.email) {
+      customParams.login_hint = currentAuthUser.email;
+    }
+    provider.setCustomParameters(customParams);
+
+    const result = await cloudAuth.signInWithPopup(provider);
+    currentAuthUser = result.user;
+    const token = result.credential && result.credential.accessToken;
+    if (token) {
+      saveYouTubeToken(token);
+    }
+    updateSidebarAccountCard();
+    renderYouTubeAuthUI();
+    showToast('🎉 Đăng nhập Google & YouTube thành công!', '📺');
+    await loadMyYouTubePlaylists(true);
+    return true;
+  } catch (err) {
+    console.error('Google Sign-In error:', err);
+    const code = err && err.code ? err.code : '';
+    if (code === 'auth/popup-closed-by-user') {
+      showToast('Đã hủy cửa sổ đăng nhập Google', 'ℹ️');
+      return false;
+    }
+    if (code === 'auth/operation-not-allowed') {
+      showYtSetupError('Bạn chưa bật nhà cung cấp Google trong Firebase Authentication (xem Bước 2 bên dưới).');
+    } else if (code === 'auth/unauthorized-domain') {
+      showYtSetupError(`Domain "${window.location.hostname || 'local'}" chưa có trong Authorized domains của Firebase Auth (xem Bước 2 bên dưới).`);
+    } else if (code === 'auth/popup-blocked') {
+      showYtSetupError('Trình duyệt đang chặn cửa sổ Popup đăng nhập. Hãy cho phép Popup cho trang này rồi bấm đăng nhập lại.');
+    } else {
+      showYtSetupError(err.message || 'Không thể đăng nhập Google.');
+    }
+    return false;
+  }
+}
+
+async function signOutGoogleYouTube() {
+  saveYouTubeToken('');
+  myYouTubePlaylists = [];
+  ytChannelInfo = null;
+  if (cloudAuth) {
+    try { await cloudAuth.signOut(); } catch(e) {}
+  }
+  currentAuthUser = null;
+  updateSidebarAccountCard();
+  renderYouTubeAuthUI();
+  showToast('👋 Đã đăng xuất tài khoản Google', '👋');
+}
+
+async function ensureYouTubeAccessToken(interactive = true) {
+  if (hasValidYouTubeToken()) return ytAccessToken;
+  if (!interactive) return '';
+  const ok = await signInWithGoogleYouTube();
+  return ok ? ytAccessToken : '';
+}
+
+async function ytApiFetch(endpoint, params = {}, token = '') {
+  const url = new URL('https://www.googleapis.com/youtube/v3/' + endpoint);
+  for (let k in params) {
+    if (params[k] !== undefined && params[k] !== null && params[k] !== '') {
+      url.searchParams.set(k, params[k]);
+    }
+  }
+  const headers = { 'Accept': 'application/json' };
+  if (token) {
+    headers['Authorization'] = 'Bearer ' + token;
+  } else {
+    url.searchParams.set('key', firebaseConfig.apiKey);
+  }
+
+  const res = await fetch(url.toString(), { headers });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const apiErr = json.error || {};
+    const reason = (apiErr.errors && apiErr.errors[0] && apiErr.errors[0].reason) || apiErr.status || '';
+    const msg = apiErr.message || `HTTP ${res.status}`;
+    if (res.status === 401) {
+      saveYouTubeToken('');
+      renderYouTubeAuthUI();
+      updateSidebarAccountCard();
+      throw new Error('Phiên đăng nhập YouTube đã hết hạn (401). Hãy bấm "Kết Nối Lại YouTube" rồi thử lại!');
+    }
+    if (res.status === 403 && (reason === 'accessNotConfigured' || reason === 'forbidden' || msg.toLowerCase().includes('not been used') || msg.toLowerCase().includes('permission denied'))) {
+      showYtSetupError('YouTube Data API v3 chưa được bật trong Google Cloud project huy-truyen (xem Bước 1 bên dưới).');
+      throw new Error('Chưa bật YouTube Data API v3 trên Google Cloud project huy-truyen.');
+    }
+    throw new Error(msg);
+  }
+  return json;
+}
+
+async function loadMyYouTubePlaylists(forceRefresh = false) {
+  const statusEl = document.getElementById('ytPlaylistsStatus');
+  const gridEl = document.getElementById('ytPlaylistsGrid');
+  if (!forceRefresh && myYouTubePlaylists.length > 0) {
+    renderYouTubePlaylistsList();
+    return myYouTubePlaylists;
+  }
+
+  const token = await ensureYouTubeAccessToken(true);
+  if (!token) return [];
+
+  if (statusEl) statusEl.innerHTML = `<span style="color:var(--primary);">⏳ Đang tải toàn bộ danh sách phát từ tài khoản YouTube của bạn...</span>`;
+  if (gridEl) gridEl.innerHTML = '';
+
+  try {
+    // 1. Fetch user channel & Liked Videos ID
+    let likesPlaylistId = 'LL';
+    try {
+      const chRes = await ytApiFetch('channels', { part: 'snippet,contentDetails', mine: 'true' }, token);
+      if (chRes.items && chRes.items.length > 0) {
+        const ch = chRes.items[0];
+        ytChannelInfo = { title: ch.snippet?.title || '', id: ch.id };
+        likesPlaylistId = ch.contentDetails?.relatedPlaylists?.likes || 'LL';
+      }
+    } catch (e) {
+      console.warn('Channel lookup warning:', e.message);
+    }
+
+    // 2. Paginate ALL user playlists (public, unlisted, AND private!)
+    const playlists = [];
+    let pageToken = '';
+    let pageGuard = 0;
+    do {
+      const plRes = await ytApiFetch('playlists', {
+        part: 'snippet,contentDetails,status',
+        mine: 'true',
+        maxResults: '50',
+        pageToken
+      }, token);
+      (plRes.items || []).forEach(it => {
+        playlists.push({
+          id: it.id,
+          title: it.snippet?.title || 'Danh sách phát',
+          description: it.snippet?.description || '',
+          thumb: it.snippet?.thumbnails?.medium?.url || it.snippet?.thumbnails?.default?.url || '',
+          itemCount: it.contentDetails?.itemCount ?? 0,
+          privacy: it.status?.privacyStatus || 'public'
+        });
+      });
+      pageToken = plRes.nextPageToken || '';
+      pageGuard++;
+    } while (pageToken && pageGuard < 20);
+
+    // 3. Prepend Liked Videos ("Video đã thích")
+    let likedCount = '';
+    try {
+      const llRes = await ytApiFetch('playlistItems', { part: 'id', playlistId: likesPlaylistId, maxResults: '1' }, token);
+      if (llRes.pageInfo && typeof llRes.pageInfo.totalResults === 'number') {
+        likedCount = llRes.pageInfo.totalResults;
+      }
+    } catch(e) {}
+
+    playlists.unshift({
+      id: likesPlaylistId,
+      title: '❤️ Video Đã Thích (Liked Videos)',
+      description: 'Toàn bộ các video bạn đã bấm Thích trên YouTube',
+      thumb: '',
+      itemCount: likedCount || 'All',
+      privacy: 'private',
+      isSpecial: true
+    });
+
+    myYouTubePlaylists = playlists;
+    renderYouTubeAuthUI();
+    renderYouTubePlaylistsList();
+    if (statusEl) {
+      statusEl.innerHTML = `✅ Tìm thấy <strong>${playlists.length}</strong> mục lưu trữ / danh sách phát trong tài khoản YouTube của bạn (bao gồm cả mục Riêng tư).`;
+    }
+    return playlists;
+  } catch (err) {
+    if (statusEl) {
+      statusEl.innerHTML = `<span style="color:#fca5a5;">❌ ${escapeHtml(err.message)}</span>`;
+    }
+    return [];
+  }
+}
+
+function renderYouTubePlaylistsList() {
+  const grid = document.getElementById('ytPlaylistsGrid');
+  if (!grid) return;
+
+  const q = (document.getElementById('ytPlaylistSearchInput')?.value || '').toLowerCase().trim();
+  const filtered = myYouTubePlaylists.filter(p => !q || p.title.toLowerCase().includes(q) || p.id.toLowerCase().includes(q));
+
+  if (filtered.length === 0) {
+    grid.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:26px; color:var(--text-muted); font-size:0.86rem;">Không tìm thấy playlist nào khớp với từ khóa "${escapeHtml(q)}".</div>`;
+    return;
+  }
+
+  // Build map of playlistId -> linked repo name
+  const linkedMap = {};
+  for (let k of getContentRepoKeys()) {
+    const pid = repoMeta[k].youtubePlaylistId;
+    if (pid) linkedMap[pid] = repoMeta[k].name;
+  }
+
+  const targetName = (repoMeta[activeSyncTargetRepo] && repoMeta[activeSyncTargetRepo].name) || 'Kho đang chọn';
+
+  grid.innerHTML = filtered.map(pl => {
+    const privLabel = pl.privacy === 'private' ? '🔒 Riêng tư' : (pl.privacy === 'unlisted' ? '🔗 Không công khai' : '🌐 Công khai');
+    const linkedRepoName = linkedMap[pl.id];
+    const thumbHtml = pl.thumb
+      ? `<img class="yt-pl-thumb" src="${escapeAttr(pl.thumb)}" alt="" loading="lazy">`
+      : `<div class="yt-pl-thumb" style="display:flex; align-items:center; justify-content:center; font-size:1.5rem; background:linear-gradient(135deg,#dc2626,#7c3aed);">${pl.isSpecial ? '❤️' : '📺'}</div>`;
+
+    return `
+      <div class="yt-pl-card">
+        <div class="yt-pl-top">
+          ${thumbHtml}
+          <div class="yt-pl-info">
+            <div class="yt-pl-title" title="${escapeAttr(pl.title)}">${escapeHtml(pl.title)}</div>
+            <div class="yt-pl-meta">
+              <span class="yt-privacy-badge ${escapeAttr(pl.privacy)}">${privLabel}</span>
+              <span>🎬 ${pl.itemCount} video</span>
+              ${linkedRepoName ? `<span class="yt-linked-tag">✅ ${escapeHtml(linkedRepoName)}</span>` : ''}
+            </div>
+          </div>
+        </div>
+        <div class="yt-pl-actions">
+          <button type="button" class="yt-pl-btn primary" onclick="syncPlaylistIntoRepo('${escapeAttr(pl.id)}', activeSyncTargetRepo, '${escapeAttr(pl.title)}')">
+            📥 Kéo vào "${escapeHtml(targetName.slice(0, 18))}"
+          </button>
+          <button type="button" class="yt-pl-btn" onclick="createRepoFromYouTubePlaylist('${escapeAttr(pl.id)}')">
+            ➕ Tạo Kho Mới
+          </button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+// Parse YouTube ISO-8601 duration including multi-day videos (e.g. P6DT1H57M26S -> 145:57:26)
+function parseIsoDuration(iso) {
+  if (!iso || typeof iso !== 'string') return 0;
+  const m = iso.match(/^P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/);
+  if (!m) return 0;
+  const weeks = parseInt(m[1] || '0', 10);
+  const days = parseInt(m[2] || '0', 10);
+  const hours = parseInt(m[3] || '0', 10);
+  const mins = parseInt(m[4] || '0', 10);
+  const secs = parseInt(m[5] || '0', 10);
+  return (((weeks * 7 + days) * 24 + hours) * 3600) + (mins * 60) + secs;
+}
+
+function formatDurationSec(sec) {
+  if (!sec || sec <= 0) return '00:00';
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+function extractPlaylistId(input) {
+  if (!input) return '';
+  const trimmed = input.trim();
+  const m = trimmed.match(/[?&]list=([a-zA-Z0-9_-]+)/);
+  if (m) return m[1];
+  if (/^[a-zA-Z0-9_-]{2,}$/.test(trimmed)) return trimmed;
+  return '';
+}
+
+function autoClassifyVideo(title, isShort = false) {
+  const t = (title || '').toLowerCase();
+  if (isShort) {
+    return {
+      genre: 'Shorts / Highlight',
+      desc: 'Clip highlight & recap nhanh được đồng bộ trực tiếp từ YouTube.'
+    };
+  }
+  if (/ngự thú|sủng thú|ngự long|nuôi rồng|thuần thú|pet/.test(t)) {
+    return {
+      genre: 'Ngự Thú / Sủng Vật',
+      desc: 'Main thức tỉnh thiên phú khế ước đặc biệt, bồi dưỡng linh sủng tiến hóa thành thần thú thượng cổ.'
+    };
+  }
+  if (/tu tiên|tiên tôn|tiên đế|lão tổ|luyện khí|đan thần|tu vi|trúc cơ/.test(t)) {
+    return {
+      genre: 'Tiên Hiệp / Tu Chân',
+      desc: 'Bối cảnh tu chân tranh đoạt thiên địa linh khí, đột phá cảnh giới thần tốc chém yêu trừ ma.'
+    };
+  }
+  if (/mạt thế|zombie|tận thế|virus|đóng băng|thiên tai/.test(t)) {
+    return {
+      genre: 'Mạt Thế Sinh Tồn',
+      desc: 'Thế giới rơi vào thảm họa tận thế, nhân vật chính thức tỉnh dị năng và lập căn cứ sinh tồn.'
+    };
+  }
+  if (/học viện|pháp sư|ma pháp/.test(t)) {
+    return {
+      genre: 'Học Viện Ma Pháp',
+      desc: 'Thế giới ma pháp đỉnh cao, nhân vật chính sở hữu hệ ma pháp hiếm có liên tục out trình.'
+    };
+  }
+  if (/sát thủ|lính đánh thuê|báo thù|đặc vụ|giang hồ/.test(t)) {
+    return {
+      genre: 'Đô Thị Hành Động',
+      desc: 'Thân thủ kinh hoàng giữa lòng đô thị, từng bước trừ gian diệt ác và bảo vệ người thân.'
+    };
+  }
+  if (/kiếm thần|kiếm thánh|võ lâm|võ thần|chiến thần/.test(t)) {
+    return {
+      genre: 'Võ Hiệp Kiếm Đạo',
+      desc: 'Hành trình ngộ kiếm đạo tuyệt đỉnh thiên hạ, tung hoành tứ hải bát hoang.'
+    };
+  }
+  return {
+    genre: 'Huyền Huyễn / Review',
+    desc: 'Video tuyển chọn được đồng bộ trực tiếp từ danh sách phát YouTube.'
+  };
+}
+
+function updateYtProgress(visible, title, percent, detail = '') {
+  const box = document.getElementById('ytSyncProgressBox');
+  const txt = document.getElementById('ytSyncProgressText');
+  const fill = document.getElementById('ytSyncProgressFill');
+  const det = document.getElementById('ytSyncProgressDetail');
+  if (!box) return;
+  box.style.display = visible ? 'block' : 'none';
+  if (txt) txt.innerText = title || '';
+  if (fill) fill.style.width = Math.max(0, Math.min(100, percent || 0)) + '%';
+  if (det) det.innerText = detail || '';
+}
+
+async function fetchAllPlaylistVideosFromYouTube(playlistId, onProgress, isShortHint = false, token = '') {
+  const rawItems = [];
+  const seen = new Set();
+  let pageToken = '';
+  let pageNum = 0;
+  let totalEst = 0;
+
+  // Step 1: Paginate playlistItems
+  do {
+    pageNum++;
+    const data = await ytApiFetch('playlistItems', {
+      part: 'snippet,contentDetails',
+      playlistId,
+      maxResults: '50',
+      pageToken
+    }, token);
+    if (!totalEst && data.pageInfo && data.pageInfo.totalResults) {
+      totalEst = data.pageInfo.totalResults;
+    }
+    (data.items || []).forEach(it => {
+      const vidId = it.contentDetails?.videoId || it.snippet?.resourceId?.videoId;
+      const title = (it.snippet?.title || '').trim();
+      if (!vidId || seen.has(vidId)) return;
+      if (!title || title === 'Private video' || title === 'Deleted video') return;
+      seen.add(vidId);
+      rawItems.push({
+        vid_id: vidId,
+        title: title.slice(0, 180),
+        channel: it.snippet?.videoOwnerChannelTitle || it.snippet?.channelTitle || 'YouTube'
+      });
+    });
+
+    if (onProgress) {
+      const pct = totalEst > 0 ? Math.min(55, Math.round((rawItems.length / totalEst) * 55)) : Math.min(55, pageNum * 12);
+      onProgress(`📥 Đang quét danh sách phát (trang ${pageNum})...`, pct, `Đã đọc ${rawItems.length}${totalEst ? ' / ' + totalEst : ''} video`);
+    }
+
+    pageToken = data.nextPageToken || '';
+  } while (pageToken && pageNum < 100);
+
+  // Step 2: Batch fetch exact durations & owner channels via /videos (50 IDs per request)
+  const durationMap = {};
+  const channelMap = {};
+  const chunkSize = 50;
+  for (let i = 0; i < rawItems.length; i += chunkSize) {
+    const chunk = rawItems.slice(i, i + chunkSize);
+    const ids = chunk.map(x => x.vid_id).join(',');
+    try {
+      const vData = await ytApiFetch('videos', {
+        part: 'contentDetails,snippet',
+        id: ids
+      }, token);
+      (vData.items || []).forEach(v => {
+        durationMap[v.id] = parseIsoDuration(v.contentDetails?.duration || '');
+        if (v.snippet?.channelTitle) channelMap[v.id] = v.snippet.channelTitle;
+      });
+    } catch (e) {
+      console.warn('Batch videos metadata warning:', e.message);
+    }
+
+    if (onProgress) {
+      const done = Math.min(rawItems.length, i + chunkSize);
+      const pct = 55 + Math.round((done / Math.max(1, rawItems.length)) * 40);
+      onProgress(`⏱ Đang lấy thời lượng & kênh chi tiết...`, pct, `${done} / ${rawItems.length} video`);
+    }
+  }
+
+  // Step 3: Normalize to Hyu Multiverse video schema
+  return rawItems.map(item => {
+    const sec = durationMap[item.vid_id] || 0;
+    const isShort = isShortHint || (sec > 0 && sec <= 65) || /#shorts/i.test(item.title);
+    const durStr = sec > 0 ? formatDurationSec(sec) : (isShort ? '0:45' : '10:00');
+    const cls = autoClassifyVideo(item.title, isShort);
+    const ch = channelMap[item.vid_id] || item.channel || 'YouTube';
+    return {
+      title: item.title,
+      duration: durStr,
+      seconds: sec,
+      vid_id: item.vid_id,
+      channel: ch,
+      link: isShort ? `https://www.youtube.com/shorts/${item.vid_id}` : `https://www.youtube.com/watch?v=${item.vid_id}`,
+      thumb: `https://img.youtube.com/vi/${item.vid_id}/mqdefault.jpg`,
+      thumb_high: `https://img.youtube.com/vi/${item.vid_id}/hqdefault.jpg`,
+      genre: cls.genre,
+      desc: cls.desc
+    };
+  });
+}
+
+async function syncPlaylistIntoRepo(playlistId, targetRepoKey, playlistTitle = '') {
+  const pid = extractPlaylistId(playlistId);
+  if (!pid) {
+    alert('Playlist ID không hợp lệ!');
+    return;
+  }
+  if (!targetRepoKey || !repoMeta[targetRepoKey] || repoMeta[targetRepoKey].type !== 'video') {
+    targetRepoKey = getContentRepoKeys().find(k => repoMeta[k].type === 'video') || 'manhua_review';
+  }
+  const meta = repoMeta[targetRepoKey];
+  const resBox = document.getElementById('syncVideoResultBox');
+  if (resBox) resBox.style.display = 'none';
+
+  // Use OAuth token if available (required for Private & Liked playlists)
+  let token = hasValidYouTubeToken() ? ytAccessToken : '';
+  if (!token && (pid === 'LL' || currentAuthUser)) {
+    token = await ensureYouTubeAccessToken(true);
+  }
+
+  updateYtProgress(true, `🚀 Đang kết nối YouTube tới "${playlistTitle || pid}"...`, 8, `Đích: ${meta.name}`);
+
+  try {
+    const crawled = await fetchAllPlaylistVideosFromYouTube(
+      pid,
+      (t, p, d) => updateYtProgress(true, t, p, d),
+      Boolean(meta.isShort),
+      token
+    );
+
+    // Link playlist ID to this repo so future 1-click syncs remember it!
+    if (meta.builtin) {
+      repoMetaOverrides[targetRepoKey] = {
+        ...(repoMetaOverrides[targetRepoKey] || {}),
+        youtubePlaylistId: pid,
+        youtubePlaylistTitle: playlistTitle || meta.youtubePlaylistTitle || pid
+      };
+    } else if (customReposMeta[targetRepoKey]) {
+      customReposMeta[targetRepoKey].youtubePlaylistId = pid;
+      if (playlistTitle) customReposMeta[targetRepoKey].youtubePlaylistTitle = playlistTitle;
+    }
+    saveRepoMetaToStorageAndCloud();
+
+    // Smart merge: preserve existing curated genres/descs, enrich missing fields, add new videos
+    const curData = getRepoData(targetRepoKey);
+    const existingMap = {};
+    curData.forEach(v => { if (v && v.vid_id) existingMap[v.vid_id] = v; });
+
+    let addedCount = 0;
+    let updatedCount = 0;
+    const seenIds = new Set();
+    const merged = [];
+
+    crawled.forEach(cItem => {
+      seenIds.add(cItem.vid_id);
+      if (existingMap[cItem.vid_id]) {
+        const old = { ...existingMap[cItem.vid_id] };
+        old.title = cItem.title || old.title;
+        if (cItem.seconds > 0 && (!old.seconds || old.duration === '00:00')) {
+          old.seconds = cItem.seconds;
+          old.duration = cItem.duration;
+          updatedCount++;
+        }
+        if (cItem.channel && (!old.channel || old.channel === 'Kênh mới' || old.channel === 'Chưa rõ')) {
+          old.channel = cItem.channel;
+        }
+        merged.push(old);
+      } else {
+        addedCount++;
+        merged.push(cItem);
+      }
+    });
+
+    // Preserve older cached videos that YouTube might temporarily hide
+    curData.forEach(old => {
+      if (old && old.vid_id && !seenIds.has(old.vid_id)) {
+        merged.push(old);
+      }
+    });
+
+    merged.sort((a, b) => (b.seconds || 0) - (a.seconds || 0));
+
+    updateYtProgress(true, '☁️ Đang lưu dữ liệu & đồng bộ Cloud...', 98, `Tổng ${merged.length} video`);
+    saveRepoData(targetRepoKey, merged, true);
+
+    if (currentRepo === targetRepoKey) {
+      switchRepo(targetRepoKey);
+    } else {
+      updateNavBadges();
+      if (currentRepo === 'home') renderHomePage();
+    }
+    renderYouTubePlaylistsList();
+
+    setTimeout(() => updateYtProgress(false), 600);
+
+    if (resBox) {
+      resBox.style.display = 'block';
+      resBox.innerHTML = `
+        🎉 <strong>Đồng bộ YouTube hoàn tất cho "${escapeHtml(meta.name)}"!</strong><br>
+        • Quét từ YouTube: <strong>${crawled.length}</strong> video • Mới thêm: <strong style="color:#34d399;">+${addedCount}</strong>${updatedCount ? ` • Bổ sung thời lượng: <strong>${updatedCount}</strong>` : ''}<br>
+        • Tổng hiện tại trong kho: <strong>${merged.length} video</strong> ${cloudPermissionError ? '(Đã lưu trên máy — mở Rule Firebase để đồng bộ đa thiết bị)' : '☁️ Đã đồng bộ Cloud!'}
+      `;
+    }
+    showToast(`🎉 +${addedCount} video mới vào ${meta.name}!`, '📺');
+  } catch (err) {
+    console.error('YouTube sync error:', err);
+    updateYtProgress(false);
+    if (resBox) {
+      resBox.style.display = 'block';
+      resBox.innerHTML = `<span style="color:#fca5a5;">❌ Lỗi đồng bộ YouTube: ${escapeHtml(err.message)}</span>`;
+    }
+  }
+}
+
+async function createRepoFromYouTubePlaylist(playlistId) {
+  const pl = myYouTubePlaylists.find(p => p.id === playlistId);
+  const name = pl ? pl.title.replace(/^❤️\s*/, '') : ('Playlist ' + playlistId.slice(0, 10));
+  const isShort = /short|clip|ngắn/i.test(name);
+  const colors = ['#38bdf8', '#818cf8', '#f59e0b', '#ec4899', '#10b981', '#a855f7', '#14b8a6'];
+  const icons = isShort ? ['⚡', '📱', '🔥'] : ['🎬', '📺', '⚔️', '🐉', '🌟'];
+  const idx = getContentRepoKeys().length;
+
+  const newKey = 'custom_' + Date.now();
+  customReposMeta[newKey] = {
+    type: 'video',
+    name: name,
+    sub: 'Đồng bộ từ YouTube',
+    desc: (pl && pl.description) ? pl.description.slice(0, 180) : `Kho video tự động đồng bộ từ YouTube Playlist "${name}".`,
+    icon: pl && pl.isSpecial ? '❤️' : icons[idx % icons.length],
+    accent: colors[idx % colors.length],
+    unit: isShort ? 'clip' : 'video',
+    youtubePlaylistId: playlistId,
+    youtubePlaylistTitle: pl ? pl.title : name,
+    isShort,
+    createdAt: Date.now()
+  };
+
+  saveRepoMetaToStorageAndCloud();
+  saveRepoData(newKey, [], true);
+  activeSyncTargetRepo = newKey;
+  populateYtTargetRepoSelect(newKey);
+  showToast(`✨ Đã tạo kho "${name}", đang kéo video...`, '📺');
+
+  await syncPlaylistIntoRepo(playlistId, newKey, pl ? pl.title : name);
+  switchRepo(newKey);
+}
+
+async function syncAllLinkedReposFromYouTube() {
+  const linkedKeys = getContentRepoKeys().filter(k => repoMeta[k].type === 'video' && repoMeta[k].youtubePlaylistId);
+  if (linkedKeys.length === 0) {
+    alert('Chưa có kho nào được gắn YouTube Playlist!');
+    return;
+  }
+  const token = await ensureYouTubeAccessToken(true);
+  if (!token) return;
+
+  let done = 0;
+  for (let key of linkedKeys) {
+    done++;
+    const m = repoMeta[key];
+    updateYtProgress(true, `🚀 [${done}/${linkedKeys.length}] Đang đồng bộ "${m.name}"...`, Math.round((done / linkedKeys.length) * 100), m.youtubePlaylistId);
+    await syncPlaylistIntoRepo(m.youtubePlaylistId, key, m.youtubePlaylistTitle || m.name);
+  }
+  showToast(`✅ Đã đồng bộ xong ${linkedKeys.length} kho từ YouTube!`, '🚀');
+}
+
+async function syncFromPastedPlaylistLink(createNew = false) {
+  const raw = (document.getElementById('ytDirectPlaylistInput')?.value || '').trim();
+  const pid = extractPlaylistId(raw);
+  if (!pid) {
+    alert('Vui lòng dán đúng link hoặc ID danh sách phát YouTube (ví dụ: https://www.youtube.com/playlist?list=PL...)!');
+    return;
+  }
+
+  let token = hasValidYouTubeToken() ? ytAccessToken : '';
+  if (!token && pid === 'LL') {
+    token = await ensureYouTubeAccessToken(true);
+    if (!token) return;
+  }
+
+  // Try to fetch playlist title first
+  let plTitle = '';
+  let plDesc = '';
+  try {
+    const info = await ytApiFetch('playlists', { part: 'snippet', id: pid }, token);
+    if (info.items && info.items.length > 0) {
+      plTitle = info.items[0].snippet?.title || '';
+      plDesc = info.items[0].snippet?.description || '';
+    }
+  } catch (e) {
+    if (!token) {
+      // Might be a private playlist — prompt Google login!
+      const ok = await signInWithGoogleYouTube();
+      if (!ok) return;
+      token = ytAccessToken;
+      try {
+        const info2 = await ytApiFetch('playlists', { part: 'snippet', id: pid }, token);
+        if (info2.items && info2.items.length > 0) {
+          plTitle = info2.items[0].snippet?.title || '';
+          plDesc = info2.items[0].snippet?.description || '';
+        }
+      } catch(e2) {}
+    }
+  }
+
+  if (createNew) {
+    const name = plTitle || prompt('Đặt tên cho Kho mới từ Playlist này:', 'Kho YouTube Mới');
+    if (!name || !name.trim()) return;
+    const isShort = /short|clip|ngắn/i.test(name);
+    const newKey = 'custom_' + Date.now();
+    customReposMeta[newKey] = {
+      type: 'video',
+      name: name.trim(),
+      sub: 'Đồng bộ từ YouTube',
+      desc: plDesc ? plDesc.slice(0, 180) : `Kho video kéo thẳng từ YouTube Playlist.`,
+      icon: isShort ? '⚡' : '📺',
+      accent: '#38bdf8',
+      unit: isShort ? 'clip' : 'video',
+      youtubePlaylistId: pid,
+      youtubePlaylistTitle: plTitle || name.trim(),
+      isShort,
+      createdAt: Date.now()
+    };
+    saveRepoMetaToStorageAndCloud();
+    saveRepoData(newKey, [], true);
+    activeSyncTargetRepo = newKey;
+    populateYtTargetRepoSelect(newKey);
+    await syncPlaylistIntoRepo(pid, newKey, plTitle || name.trim());
+    switchRepo(newKey);
+  } else {
+    await syncPlaylistIntoRepo(pid, activeSyncTargetRepo, plTitle);
+  }
+}
+
+async function quickSyncCurrentRepoFromYouTube() {
+  const meta = repoMeta[currentRepo];
+  if (!meta || meta.type !== 'video') {
+    openYouTubeHub();
+    return;
+  }
+  if (meta.youtubePlaylistId && hasValidYouTubeToken()) {
+    openYouTubeHub('yt-direct', currentRepo);
+    await syncPlaylistIntoRepo(meta.youtubePlaylistId, currentRepo, meta.youtubePlaylistTitle || meta.name);
+  } else {
+    openYouTubeHub('yt-direct', currentRepo);
+  }
+}
+
 // ================== SYNC ROUTING ==================
+function populateYtTargetRepoSelect(preferredKey) {
+  const sel = document.getElementById('ytTargetRepoSelect');
+  if (!sel) return;
+  const videoKeys = getContentRepoKeys().filter(k => repoMeta[k].type === 'video');
+  if (preferredKey && repoMeta[preferredKey] && repoMeta[preferredKey].type === 'video') {
+    activeSyncTargetRepo = preferredKey;
+  } else if (!repoMeta[activeSyncTargetRepo] || repoMeta[activeSyncTargetRepo].type !== 'video') {
+    activeSyncTargetRepo = videoKeys[0] || 'manhua_review';
+  }
+  sel.innerHTML = videoKeys.map(k => {
+    const m = repoMeta[k];
+    return `<option value="${escapeAttr(k)}" ${k === activeSyncTargetRepo ? 'selected' : ''}>${escapeHtml(m.icon || '🎬')} ${escapeHtml(m.name)}</option>`;
+  }).join('');
+}
+
+function handleYtTargetRepoChange(repoKey) {
+  activeSyncTargetRepo = repoKey;
+  renderYouTubePlaylistsList();
+}
+
+function switchSyncVideoTab(tabId) {
+  ['yt-direct', 'yt-link', 'yt-f12'].forEach(t => {
+    const btn = document.getElementById('tabBtn-' + t);
+    const panel = document.getElementById('tabPanel-' + t);
+    if (btn) btn.classList.toggle('active', t === tabId);
+    if (panel) panel.classList.toggle('active', t === tabId);
+  });
+}
+
+function openYouTubeHub(initialTab = 'yt-direct', targetRepoKey = null) {
+  const preferred = targetRepoKey || (repoMeta[currentRepo]?.type === 'video' ? currentRepo : 'manhua_review');
+  populateYtTargetRepoSelect(preferred);
+  renderYouTubeAuthUI();
+  updateYtProgress(false);
+
+  const resBox = document.getElementById('syncVideoResultBox');
+  if (resBox) resBox.style.display = 'none';
+
+  if (initialTab === 'setup') {
+    switchSyncVideoTab('yt-direct');
+    toggleYtSetupGuide(true);
+  } else {
+    switchSyncVideoTab(initialTab || 'yt-direct');
+  }
+
+  document.getElementById('syncVideoModalOverlay').classList.add('active');
+  document.body.style.overflow = 'hidden';
+
+  if (hasValidYouTubeToken() && myYouTubePlaylists.length === 0) {
+    loadMyYouTubePlaylists(false);
+  } else if (myYouTubePlaylists.length > 0) {
+    renderYouTubePlaylistsList();
+  }
+}
+
 function openCurrentRepoSync() {
   const meta = repoMeta[currentRepo];
-  if (meta.type === 'video') {
-    document.getElementById('syncVideoRepoName').innerText = meta.name;
-    document.getElementById('syncVideoModalOverlay').classList.add('active');
+  if (!meta || meta.type === 'portal' || meta.type === 'video') {
+    openYouTubeHub('yt-direct', meta && meta.type === 'video' ? currentRepo : 'manhua_review');
   } else {
+    const nameEl = document.getElementById('syncComicRepoName');
+    if (nameEl) nameEl.innerText = meta.name;
     document.getElementById('syncComicModalOverlay').classList.add('active');
+    document.body.style.overflow = 'hidden';
   }
-  document.body.style.overflow = 'hidden';
 }
 
 function closeSyncVideoModal() {
@@ -3758,13 +5878,14 @@ copy(JSON.stringify(list));
 alert('Đã copy ' + list.length + ' video!');`;
 
   navigator.clipboard.writeText(code).then(() => {
-    alert('Đã copy mã F12 vào Clipboard!');
+    showToast('📋 Đã copy mã F12 vào Clipboard!', '📋');
   }).catch(() => {
     alert('Hãy bôi đen và copy đoạn mã trong khung nhé!');
   });
 }
 
 function processVideoSync() {
+  const targetKey = activeSyncTargetRepo || (repoMeta[currentRepo]?.type === 'video' ? currentRepo : 'manhua_review');
   const raw = document.getElementById('syncVideoTextarea').value.trim();
   if (!raw) return alert('Vui lòng dán dữ liệu F12!');
 
@@ -3784,48 +5905,50 @@ function processVideoSync() {
 
   if (items.length === 0) return alert('Không tìm thấy danh sách video hợp lệ!');
 
-  const curData = getRepoData(currentRepo);
+  const curData = getRepoData(targetKey);
   const existingIds = new Set(curData.map(v => v.vid_id).filter(Boolean));
   const newItems = [];
   let duplicates = 0;
 
   for (let it of items) {
-    const vidId = (it.link.match(/[?&]v=([a-zA-Z0-9_-]{11})/) || [])[1];
+    const vidId = ((it.link || '').match(/(?:[?&]v=|\/shorts\/|youtu\.be\/)([a-zA-Z0-9_-]{11})/) || [])[1];
     if (vidId && existingIds.has(vidId)) {
       duplicates++;
       continue;
     }
-    const sec = it.duration.split(':').reduce((acc, time) => (60 * acc) + +time, 0);
+    const sec = (it.duration || '0:00').split(':').reduce((acc, time) => (60 * acc) + (+time || 0), 0);
+    const cls = autoClassifyVideo(it.title, Boolean(repoMeta[targetKey]?.isShort));
     newItems.push({
       title: it.title,
-      duration: it.duration,
+      duration: it.duration || formatDurationSec(sec),
       seconds: sec,
       vid_id: vidId || '',
       channel: 'Kênh mới',
       link: it.link,
       thumb: vidId ? `https://img.youtube.com/vi/${vidId}/mqdefault.jpg` : 'https://via.placeholder.com/320x180/1e293b/ffffff?text=Video',
       thumb_high: vidId ? `https://img.youtube.com/vi/${vidId}/hqdefault.jpg` : '',
-      genre: 'Review Tổng Hợp',
-      desc: 'Bộ video review đặc sắc mới được cập nhật vào kho.'
+      genre: cls.genre,
+      desc: cls.desc
     });
     if (vidId) existingIds.add(vidId);
   }
 
+  const resBox = document.getElementById('syncVideoResultBox');
   if (newItems.length === 0) {
-    const resBox = document.getElementById('syncVideoResultBox');
     resBox.style.display = 'block';
     resBox.innerHTML = `ℹ️ Tất cả <strong>${items.length}</strong> video bạn vừa dán đều đã có sẵn trong kho!`;
     return;
   }
 
-  const merged = [...curData, ...newItems].sort((a,b) => b.seconds - a.seconds);
-  saveRepoData(currentRepo, merged);
-  setupRepoControls();
-  renderCurrentRepo();
+  const merged = [...curData, ...newItems].sort((a,b) => (b.seconds || 0) - (a.seconds || 0));
+  saveRepoData(targetKey, merged);
+  if (currentRepo === targetKey) {
+    setupRepoControls();
+    renderCurrentRepo();
+  }
 
-  const resBox = document.getElementById('syncVideoResultBox');
   resBox.style.display = 'block';
-  resBox.innerHTML = `🎉 Đã bổ sung <strong>${newItems.length} video mới</strong> vào kho! Tổng video: <strong>${merged.length}</strong>.`;
+  resBox.innerHTML = `🎉 Đã bổ sung <strong>${newItems.length} video mới</strong> vào "${escapeHtml(repoMeta[targetKey].name)}"! Tổng video: <strong>${merged.length}</strong>.`;
 }
 
 const vnComicAliasMap = {
@@ -3947,11 +6070,12 @@ function generateDynamicBookCoverSvg(title, genre) {
 }
 
 async function processComicSync() {
+  const targetKey = (repoMeta[currentRepo] && repoMeta[currentRepo].type === 'comic') ? currentRepo : 'truyen_tranh';
   const raw = document.getElementById('syncComicTextarea').value.trim();
   if (!raw) return alert('Vui lòng dán danh sách tên truyện!');
 
   const lines = raw.split('\n').map(l => l.trim()).filter(Boolean);
-  const curData = getRepoData('truyen_tranh');
+  const curData = getRepoData(targetKey);
   const existingTitles = new Set(curData.map(c => c.title.toLowerCase().trim()));
   const resBox = document.getElementById('syncComicResultBox');
   resBox.style.display = 'block';
@@ -3968,7 +6092,7 @@ async function processComicSync() {
       continue;
     }
 
-    resBox.innerHTML = `🔍 [${i+1}/${lines.length}] Đang tìm ảnh bìa chính gốc cho: <strong>${cleanTitle}</strong>...`;
+    resBox.innerHTML = `🔍 [${i+1}/${lines.length}] Đang tìm ảnh bìa chính gốc cho: <strong>${escapeHtml(cleanTitle)}</strong>...`;
 
     // Query AniList API
     const media = await fetchComicFromAniList(cleanTitle);
@@ -4026,32 +6150,41 @@ async function processComicSync() {
   }
 
   const merged = [...newComics, ...curData];
-  saveRepoData('truyen_tranh', merged);
-  setupRepoControls();
-  renderCurrentRepo();
+  saveRepoData(targetKey, merged);
+  if (currentRepo === targetKey) {
+    setupRepoControls();
+    renderCurrentRepo();
+  }
 
-  resBox.innerHTML = `🎉 Đã bổ sung <strong>${newComics.length} truyện mới</strong> vào Kho Truyện Tranh!<br>✨ Đã tự động kết nối và tải ảnh bìa chính gốc từ AniList cho <strong>${fetchedCount}</strong> bộ truyện!`;
+  resBox.innerHTML = `🎉 Đã bổ sung <strong>${newComics.length} truyện mới</strong> vào "${escapeHtml(repoMeta[targetKey].name)}"!<br>✨ Đã tự động kết nối và tải ảnh bìa chính gốc từ AniList cho <strong>${fetchedCount}</strong> bộ truyện!`;
 }
 
 function resetCurrentVideoRepo() {
-  if (confirm(`Bạn có chắc muốn khôi phục kho "${repoMeta[currentRepo].name}" về mặc định?`)) {
-    localStorage.removeItem('hyu_repo_' + currentRepo);
-    setupRepoControls();
-    renderCurrentRepo();
+  const targetKey = activeSyncTargetRepo || currentRepo;
+  if (!repoMeta[targetKey]) return;
+  if (confirm(`Bạn có chắc muốn khôi phục kho "${repoMeta[targetKey].name}" về mặc định?`)) {
+    delete cloudDataCache[targetKey];
+    localStorage.removeItem('hyu_repo_' + targetKey);
+    if (currentRepo === targetKey) {
+      setupRepoControls();
+      renderCurrentRepo();
+    }
     updateNavBadges();
     closeSyncVideoModal();
-    alert('Đã khôi phục thành công!');
+    showToast('✅ Đã khôi phục kho về mặc định!', '🔄');
   }
 }
 
 function resetComicsRepo() {
-  if (confirm('Khôi phục Kho Truyện Tranh về danh sách mặc định?')) {
-    localStorage.removeItem('hyu_repo_truyen_tranh');
+  const targetKey = (repoMeta[currentRepo] && repoMeta[currentRepo].type === 'comic') ? currentRepo : 'truyen_tranh';
+  if (confirm(`Khôi phục "${repoMeta[targetKey].name}" về danh sách mặc định?`)) {
+    delete cloudDataCache[targetKey];
+    localStorage.removeItem('hyu_repo_' + targetKey);
     setupRepoControls();
     renderCurrentRepo();
     updateNavBadges();
     closeSyncComicModal();
-    alert('Đã khôi phục Kho Truyện Tranh!');
+    showToast('✅ Đã khôi phục kho truyện tranh!', '🔄');
   }
 }
 
@@ -4135,19 +6268,47 @@ function closeMobileSidebar() {
   document.getElementById('sidebarOverlay').classList.remove('active');
 }
 
-// Export backup
+// Export JSON backup (including custom repositories & overrides)
 function exportDataBackup() {
-  const allData = {};
-  for (let key in repoMeta) {
-    allData[key] = getRepoData(key);
+  const payload = {
+    exportedAt: new Date().toISOString(),
+    customReposMeta,
+    repoMetaOverrides,
+    favorites: Array.from(favorites),
+    repos: {}
+  };
+  for (let key of getContentRepoKeys()) {
+    payload.repos[key] = getRepoData(key);
   }
-  const blob = new Blob([JSON.stringify(allData, null, 2)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
   a.download = `hyu_multiverse_backup_${new Date().toISOString().slice(0,10)}.json`;
   a.click();
   URL.revokeObjectURL(url);
+  showToast('💾 Đã tải bản sao lưu JSON đầy đủ!', '💾');
+}
+
+// Export standalone index.html snapshot with current local/cloud data embedded
+function exportUpdatedIndexHtml() {
+  try {
+    const allData = {};
+    for (let k of getContentRepoKeys()) {
+      allData[k] = getRepoData(k);
+    }
+    const htmlDoc = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+    const blob = new Blob([htmlDoc], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'index.html';
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('💾 Đã xuất file index.html mới nhất!', '💾');
+  } catch (e) {
+    exportDataBackup();
+  }
 }
 
 // Back to top
@@ -4167,19 +6328,23 @@ document.addEventListener('keydown', (e) => {
     closeComicModal();
     closeSyncVideoModal();
     closeSyncComicModal();
+    closeRepoManagerModal();
     closeCreateFavCategoryModal();
     closeMobileSidebar();
   }
   if (e.key === '/' && !['INPUT','TEXTAREA'].includes(document.activeElement.tagName)) {
     e.preventDefault();
-    document.getElementById('searchInput').focus();
+    const s = document.getElementById('searchInput');
+    if (s) s.focus();
   }
 });
 
 // Initialization
+renderSidebarRepos();
 updateNavBadges();
 switchRepo(currentRepo);
 listenToCloudRepos();
+initFirebaseAuthListener();
 </script>
 </body>
 </html>
