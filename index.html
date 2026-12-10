@@ -2455,6 +2455,192 @@
     display: inline-block;
     animation: spinSync 1.1s linear infinite;
   }
+
+  /* ================== DELETE MODE & ITEM/REPO DELETE STYLES ================== */
+  .btn-action-hero.btn-danger-hero {
+    border-color: rgba(239, 68, 68, 0.35);
+    color: #fca5a5;
+  }
+  .btn-action-hero.btn-danger-hero:hover {
+    background: rgba(239, 68, 68, 0.22);
+    border-color: #ef4444;
+    color: #fff;
+  }
+  .nav-del-btn {
+    display: none;
+    background: rgba(239, 68, 68, 0.12);
+    border: 1px solid rgba(239, 68, 68, 0.3);
+    color: #fca5a5;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    font-size: 0.72rem;
+    cursor: pointer;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+  }
+  .nav-item:hover .nav-del-btn {
+    display: inline-flex;
+  }
+  .nav-del-btn:hover {
+    background: #ef4444;
+    color: #fff;
+    border-color: #ef4444;
+  }
+  .btn-delete-mode {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 15px;
+    border-radius: var(--radius-md);
+    background: rgba(239, 68, 68, 0.1);
+    border: 1px solid rgba(239, 68, 68, 0.32);
+    color: #fca5a5;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+  .btn-delete-mode:hover {
+    background: rgba(239, 68, 68, 0.22);
+    border-color: #ef4444;
+    color: #fff;
+  }
+  .btn-delete-mode.active {
+    background: linear-gradient(135deg, #dc2626, #ef4444);
+    border-color: #ef4444;
+    color: #fff;
+    box-shadow: 0 4px 18px rgba(239, 68, 68, 0.4);
+  }
+  .bulk-delete-bar {
+    background: linear-gradient(135deg, rgba(220, 38, 38, 0.16), rgba(15, 23, 42, 0.92));
+    border: 1px solid rgba(239, 68, 68, 0.45);
+    border-radius: var(--radius-lg);
+    padding: 14px 18px;
+    margin-bottom: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    box-shadow: 0 10px 28px rgba(220, 38, 38, 0.18);
+    animation: fadeInFav 0.25s ease;
+  }
+  .bulk-delete-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .card-del-btn {
+    position: absolute;
+    top: 10px;
+    right: 48px;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: rgba(9, 13, 22, 0.82);
+    border: 1px solid rgba(239, 68, 68, 0.4);
+    color: #fca5a5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 0.85rem;
+    z-index: 6;
+    opacity: 0;
+    transition: all 0.2s;
+    backdrop-filter: blur(6px);
+  }
+  .card:hover .card-del-btn,
+  .comic-card:hover .card-del-btn {
+    opacity: 1;
+  }
+  @media (max-width: 900px) {
+    .card-del-btn { opacity: 0.9; }
+  }
+  .card-del-btn:hover {
+    background: #ef4444;
+    border-color: #ef4444;
+    color: #fff;
+    transform: scale(1.1);
+  }
+  .bulk-check-badge {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: rgba(9, 13, 22, 0.88);
+    border: 2px solid rgba(255, 255, 255, 0.5);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.9rem;
+    font-weight: 800;
+    z-index: 8;
+    transition: all 0.15s;
+  }
+  .card.bulk-selected,
+  .comic-card.bulk-selected,
+  .list-item.bulk-selected {
+    border-color: #ef4444 !important;
+    box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.45), 0 12px 26px rgba(220, 38, 38, 0.25) !important;
+    background: rgba(239, 68, 68, 0.08) !important;
+  }
+  .card.bulk-selected .bulk-check-badge,
+  .comic-card.bulk-selected .bulk-check-badge {
+    background: #ef4444;
+    border-color: #ef4444;
+  }
+  .list-del-btn {
+    background: rgba(239, 68, 68, 0.12);
+    border: 1px solid rgba(239, 68, 68, 0.32);
+    color: #fca5a5;
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .list-del-btn:hover {
+    background: #ef4444;
+    color: #fff;
+    border-color: #ef4444;
+  }
+  .restore-hidden-box {
+    background: rgba(56, 189, 248, 0.07);
+    border: 1px dashed rgba(56, 189, 248, 0.35);
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin-bottom: 16px;
+    font-size: 0.8rem;
+  }
+  .restore-hidden-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: rgba(56, 189, 248, 0.15);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    color: #e0f2fe;
+    padding: 4px 10px;
+    border-radius: 99px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    cursor: pointer;
+    margin: 4px 4px 0 0;
+    transition: all 0.2s;
+  }
+  .restore-hidden-chip:hover {
+    background: var(--primary);
+    color: #06080e;
+  }
 </style>
 <!-- Firebase Realtime Database & Auth SDK (v9 compat) -->
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
@@ -2589,6 +2775,9 @@
         <button class="btn-action-hero" id="heroEditRepoBtn" onclick="openRepoManagerModal(currentRepo)">
           <span>⚙️</span> Cài Đặt Kho
         </button>
+        <button class="btn-action-hero btn-danger-hero" id="heroDeleteRepoBtn" onclick="confirmDeleteRepo(currentRepo)">
+          <span>🗑️</span> Xóa Kho
+        </button>
         <button class="btn-action-hero" onclick="exportDataBackup()">
           <span>💾</span> Sao Lưu
         </button>
@@ -2622,10 +2811,15 @@
           <option value="default">Sắp xếp chuẩn</option>
         </select>
 
-        <!-- Hub Action -->
-        <button class="btn-sync-hub" onclick="openCurrentRepoSync()">
-          <span>⚡</span> Thêm mới
-        </button>
+        <!-- Hub Actions -->
+        <div style="display:flex; gap:8px; align-items:center;">
+          <button class="btn-sync-hub" onclick="openCurrentRepoSync()">
+            <span>⚡</span> Thêm mới
+          </button>
+          <button class="btn-delete-mode" id="btnToggleDeleteMode" onclick="toggleBulkDeleteMode()" title="Bật chế độ chọn & xóa nhanh nhiều mục">
+            <span>🗑️</span> Xóa
+          </button>
+        </div>
       </div>
 
       <!-- Filter Tags Row -->
@@ -2655,6 +2849,9 @@
 
     <!-- Favorite Categories Bar (Rendered in Favorites view) -->
     <div id="favCategoriesBarContainer" style="display:none;"></div>
+
+    <!-- Bulk Delete Mode Bar -->
+    <div id="bulkDeleteBarContainer" style="display:none;"></div>
 
     <!-- Display Area -->
     <div id="contentDisplayArea">
@@ -2714,9 +2911,14 @@
 
       <!-- Favorite & Category Row inside Video Modal -->
       <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px; padding:10px 14px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:10px; flex-wrap:wrap;">
-        <button class="btn-action-hero" style="padding:8px 14px; font-size:0.85rem;" onclick="toggleFavoriteVideoCurrent()">
-          <span id="videoModalFavText">❤️ Lưu Vào Tủ Sách</span>
-        </button>
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <button class="btn-action-hero" style="padding:8px 14px; font-size:0.85rem;" onclick="toggleFavoriteVideoCurrent()">
+            <span id="videoModalFavText">❤️ Lưu Vào Tủ Sách</span>
+          </button>
+          <button class="btn-action-hero btn-danger-hero" style="padding:8px 14px; font-size:0.85rem;" onclick="deleteCurrentVideoModalItem()">
+            <span>🗑️ Xóa Khỏi Kho</span>
+          </button>
+        </div>
         <div id="videoModalFavCatRow" style="display:none; align-items:center; gap:8px;">
           <span style="font-size:0.8rem; color:var(--text-muted);">Mục yêu thích:</span>
           <select id="videoModalFavCatSelect" onchange="changeCurrentVideoFavCat(this.value)" style="background:rgba(15,23,42,0.9); border:1px solid rgba(244,63,94,0.4); color:#fff; border-radius:6px; padding:6px 10px; font-size:0.82rem; outline:none; cursor:pointer;">
@@ -2782,6 +2984,9 @@
             <span id="comicModalFavText">❤️ Lưu Vào Tủ Sách</span>
           </button>
         </div>
+        <button class="btn-action-hero btn-danger-hero" style="justify-content:center; padding:10px; margin-top:10px; width:100%;" onclick="deleteCurrentComicModalItem()">
+          <span>🗑️ Xóa Truyện Này Khỏi Kho</span>
+        </button>
       </div>
     </div>
   </div>
@@ -2970,6 +3175,9 @@ alert('Đã copy ' + list.length + ' video!');
     <div id="repoManagerModalSubtitle" style="color:var(--text-secondary); font-size:0.86rem; margin-bottom:18px;">
       Tạo kho lưu trữ riêng trên web, tự hiện trên thanh bên &amp; Đại Sảnh Trang Chủ và đồng bộ Cloud.
     </div>
+
+    <!-- Restore hidden builtin repos if any were deleted -->
+    <div id="restoreHiddenBuiltinsBox" class="restore-hidden-box" style="display:none;"></div>
 
     <!-- Repo Type Toggle -->
     <div class="repo-form-group" id="repoTypeSelectorGroup">
@@ -3277,6 +3485,15 @@ function listenToCloudRepos() {
       try { localStorage.setItem('hyu_repo_meta_overrides', JSON.stringify(repoMetaOverrides)); } catch(e){}
       changed = true;
     }
+    if (Array.isArray(metaVal.hiddenBuiltinRepos)) {
+      hiddenBuiltinRepos = metaVal.hiddenBuiltinRepos;
+      try { localStorage.setItem('hyu_hidden_builtin_repos', JSON.stringify(hiddenBuiltinRepos)); } catch(e){}
+      changed = true;
+    }
+    if (metaVal.deletedItemIds && typeof metaVal.deletedItemIds === 'object') {
+      deletedItemIdsByRepo = metaVal.deletedItemIds;
+      try { localStorage.setItem('hyu_deleted_item_ids', JSON.stringify(deletedItemIdsByRepo)); } catch(e){}
+    }
     if (metaVal.autoSyncConfig && typeof metaVal.autoSyncConfig === 'object') {
       if (typeof metaVal.autoSyncConfig.enabled === 'boolean') {
         autoSyncEnabled = metaVal.autoSyncConfig.enabled;
@@ -3378,9 +3595,11 @@ const DEFAULT_REPO_META = {
   }
 };
 
-// Dynamic custom repositories & metadata overrides (synced via localStorage + Firebase Cloud)
+// Dynamic custom repositories, metadata overrides & delete state (synced via localStorage + Firebase Cloud)
 let customReposMeta = {};
 let repoMetaOverrides = {};
+let hiddenBuiltinRepos = [];
+let deletedItemIdsByRepo = {};
 try {
   const savedCustom = localStorage.getItem('hyu_custom_repos_meta');
   if (savedCustom) customReposMeta = JSON.parse(savedCustom) || {};
@@ -3389,12 +3608,22 @@ try {
   const savedOverrides = localStorage.getItem('hyu_repo_meta_overrides');
   if (savedOverrides) repoMetaOverrides = JSON.parse(savedOverrides) || {};
 } catch(e) { repoMetaOverrides = {}; }
+try {
+  const savedHidden = localStorage.getItem('hyu_hidden_builtin_repos');
+  if (savedHidden) hiddenBuiltinRepos = JSON.parse(savedHidden) || [];
+} catch(e) { hiddenBuiltinRepos = []; }
+try {
+  const savedDel = localStorage.getItem('hyu_deleted_item_ids');
+  if (savedDel) deletedItemIdsByRepo = JSON.parse(savedDel) || {};
+} catch(e) { deletedItemIdsByRepo = {}; }
 
 const repoMeta = {};
 
 function rebuildRepoMeta() {
   for (let k in repoMeta) delete repoMeta[k];
+  const hiddenSet = new Set(Array.isArray(hiddenBuiltinRepos) ? hiddenBuiltinRepos : []);
   for (let k in DEFAULT_REPO_META) {
+    if (k !== 'home' && hiddenSet.has(k)) continue;
     repoMeta[k] = {
       ...DEFAULT_REPO_META[k],
       ...(repoMetaOverrides[k] || {}),
@@ -3423,6 +3652,7 @@ function saveRepoMetaToStorageAndCloud() {
   try {
     localStorage.setItem('hyu_custom_repos_meta', JSON.stringify(customReposMeta));
     localStorage.setItem('hyu_repo_meta_overrides', JSON.stringify(repoMetaOverrides));
+    localStorage.setItem('hyu_hidden_builtin_repos', JSON.stringify(hiddenBuiltinRepos));
   } catch(e) {}
   rebuildRepoMeta();
   renderSidebarRepos();
@@ -3435,6 +3665,18 @@ function saveRepoMetaToStorageAndCloud() {
     cloudDb.ref('meta/overrides').set(repoMetaOverrides).catch(err => {
       console.warn('Cloud save overrides failed:', err && err.message);
     });
+    cloudDb.ref('meta/hiddenBuiltinRepos').set(hiddenBuiltinRepos).catch(err => {
+      console.warn('Cloud save hiddenBuiltinRepos failed:', err && err.message);
+    });
+  }
+}
+
+function saveDeletedItemIdsToStorageAndCloud() {
+  try {
+    localStorage.setItem('hyu_deleted_item_ids', JSON.stringify(deletedItemIdsByRepo));
+  } catch(e) {}
+  if (cloudDb) {
+    cloudDb.ref('meta/deletedItemIds').set(deletedItemIdsByRepo).catch(() => {});
   }
 }
 
@@ -3762,17 +4004,17 @@ if (localStorage.getItem('hyu_app_ver') !== APP_STORAGE_VERSION) {
 }
 
 function getRepoData(repoKey) {
-  if (cloudDataCache && Array.isArray(cloudDataCache[repoKey]) && cloudDataCache[repoKey].length > 0) {
+  if (cloudDataCache && Array.isArray(cloudDataCache[repoKey])) {
     return cloudDataCache[repoKey];
   }
-  const def = defaultStore[repoKey] || [];
   try {
     const saved = localStorage.getItem('hyu_repo_' + repoKey);
-    if (saved) {
+    if (saved !== null) {
       const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed) && (parsed.length > 0 || !defaultStore[repoKey])) return parsed;
+      if (Array.isArray(parsed)) return parsed;
     }
   } catch(e) {}
+  const def = defaultStore[repoKey] || [];
   return [...def];
 }
 
@@ -3792,9 +4034,14 @@ function saveRepoData(repoKey, data, silentToast = false) {
     }).catch(err => {
       console.warn('Firebase save error:', err && err.message);
       if (err && (err.code === 'PERMISSION_DENIED' || String(err.message).toLowerCase().includes('permission'))) {
-        cloudPermissionError = true;
-        updateCloudStatusBadge('Cần mở Rule ☁️', '#f59e0b');
-        if (!silentToast) showToast('💾 Đã lưu trên máy! (Mở Rule Firebase để đồng bộ Cloud)', '💾');
+        if (!currentAuthUser) {
+          updateCloudStatusBadge('Đăng nhập để lưu ☁️', '#f59e0b');
+          if (!silentToast) showToast('💾 Đã lưu trên máy! (Đăng nhập Google để đồng bộ Cloud)', '💾');
+        } else {
+          cloudPermissionError = true;
+          updateCloudStatusBadge('Cần mở Rule ☁️', '#f59e0b');
+          if (!silentToast) showToast('💾 Đã lưu trên máy! (Kiểm tra lại Firebase Rules)', '💾');
+        }
       } else if (!silentToast) {
         showToast('⚠️ Đã lưu trên máy (Cloud tạm lỗi)', '⚠️');
       }
@@ -3824,6 +4071,7 @@ function renderSidebarRepos() {
         </div>
         <div class="nav-item-right">
           <button class="nav-edit-btn" title="Cài đặt / Sửa kho" onclick="event.stopPropagation(); openRepoManagerModal('${escapeAttr(key)}')">⚙️</button>
+          <button class="nav-del-btn" title="Xóa kho này" onclick="event.stopPropagation(); confirmDeleteRepo('${escapeAttr(key)}')">🗑️</button>
           <span class="nav-badge" id="badge-${escapeAttr(key)}" style="${badgeStyle}">${badgeText}</span>
         </div>
       </div>
@@ -3917,7 +4165,8 @@ function renderHomePage() {
         <div class="portal-card-btn">
           <span>Bước Vào Kho</span>
           <div style="display:flex; align-items:center; gap:10px;">
-            <span title="Cài đặt kho" style="opacity:0.7; font-size:0.85rem;" onclick="event.stopPropagation(); openRepoManagerModal('${escapeAttr(key)}')">⚙️</span>
+            <span title="Cài đặt kho" style="opacity:0.75; font-size:0.85rem;" onclick="event.stopPropagation(); openRepoManagerModal('${escapeAttr(key)}')">⚙️</span>
+            <span title="Xóa kho này" style="opacity:0.75; font-size:0.85rem;" onclick="event.stopPropagation(); confirmDeleteRepo('${escapeAttr(key)}')">🗑️</span>
             <span>➔</span>
           </div>
         </div>
@@ -4176,6 +4425,12 @@ function switchRepo(repoKey) {
   currentCategory = 'all';
   currentSort = 'default';
   showOnlyFav = false;
+  bulkDeleteMode = false;
+  selectedDeleteIds.clear();
+  const delModeBtn = document.getElementById('btnToggleDeleteMode');
+  if (delModeBtn) delModeBtn.classList.remove('active');
+  const bulkBar = document.getElementById('bulkDeleteBarContainer');
+  if (bulkBar) { bulkBar.style.display = 'none'; bulkBar.innerHTML = ''; }
 
   const heroBanner = document.querySelector('.repo-hero-banner');
   const statsContainer = document.getElementById('statsBarContainer');
@@ -4408,6 +4663,13 @@ function renderCurrentRepo() {
     }
   }
 
+  // Track currently filtered IDs & render Bulk Delete Mode bar if active
+  lastFilteredItemsForBulk = filtered.map(item => ({
+    id: item.vid_id || item.id,
+    repoKey: item._repoKey || currentRepo
+  }));
+  renderBulkDeleteBar();
+
   // Result info
   if (showOnlyFav) {
     const curCatObj = allCats.find(c => c.id === currentFavCategory);
@@ -4445,6 +4707,8 @@ function renderCurrentRepo() {
   // Create Video Card helper
   function createVideoCard(v, origRank) {
     const isFav = favorites.has(v.vid_id);
+    const isSelectedDel = bulkDeleteMode && selectedDeleteIds.has(v.vid_id);
+    const targetRepoKey = v._repoKey || currentRepo;
     let rankClass = 'normal';
     if (origRank === 1) rankClass = 'top-1';
     else if (origRank === 2) rankClass = 'top-2';
@@ -4452,16 +4716,20 @@ function renderCurrentRepo() {
     const isEpic = (v.seconds || 0) >= 40 * 3600 ? 'epic' : '';
 
     const card = document.createElement('div');
-    card.className = 'card';
-    card.onclick = () => openVideoModal(v, origRank);
+    card.className = 'card' + (isSelectedDel ? ' bulk-selected' : '');
+    card.onclick = () => {
+      if (bulkDeleteMode) toggleSelectForDelete(v.vid_id);
+      else openVideoModal(v, origRank);
+    };
     card.innerHTML = `
       <div class="thumb-wrap">
         <img src="${v.thumb}" alt="Thumbnail" loading="lazy" onerror="this.src='https://via.placeholder.com/320x180/1e293b/ffffff?text=Video'">
         <div class="thumb-gradient"></div>
-        <div class="play-hover-overlay">
-          <div class="play-circle"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div>
-        </div>
-        <span class="rank-badge ${rankClass}">#${origRank}</span>
+        ${bulkDeleteMode
+          ? `<div class="bulk-check-badge">${isSelectedDel ? '✓' : ''}</div>`
+          : `<div class="play-hover-overlay"><div class="play-circle"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div></div><span class="rank-badge ${rankClass}">#${origRank}</span>`
+        }
+        ${!bulkDeleteMode ? `<button class="card-del-btn" title="Xóa video này khỏi kho" onclick="deleteSingleItem(event, '${escapeAttr(v.vid_id)}', '${escapeAttr(targetRepoKey)}')">🗑️</button>` : ''}
         <button class="fav-btn ${isFav ? 'is-fav' : ''}" title="Lưu yêu thích" onclick="toggleFavVideo(event, '${v.vid_id}')">
           ${isFav ? '❤️' : '🤍'}
         </button>
@@ -4469,13 +4737,13 @@ function renderCurrentRepo() {
       </div>
       <div class="card-body">
         <div class="meta-top">
-          <span class="channel-badge">📺 ${v.channel || 'Kênh mới'}</span>
-          <span class="genre-badge">${(v.genre || 'Review').split('/')[0]}</span>
+          <span class="channel-badge">📺 ${escapeHtml(v.channel || 'Kênh mới')}</span>
+          <span class="genre-badge">${escapeHtml((v.genre || 'Review').split('/')[0])}</span>
         </div>
         ${isFav ? buildFavCatBadgeHtml(v.vid_id, v) : ''}
-        <h3 class="card-title">${v.title}</h3>
+        <h3 class="card-title">${escapeHtml(v.title)}</h3>
         <div class="card-footer">
-          <span class="detail-hint">ℹ️ Xem tóm tắt</span>
+          <span class="detail-hint">${bulkDeleteMode ? (isSelectedDel ? '✅ Đã chọn để xóa' : '☐ Bấm để chọn xóa') : 'ℹ️ Xem tóm tắt'}</span>
           <a href="${v.link}" target="_blank" class="yt-button" onclick="event.stopPropagation()">▶ YouTube</a>
         </div>
       </div>
@@ -4486,33 +4754,42 @@ function renderCurrentRepo() {
   // Create Comic Card helper
   function createComicCard(c) {
     const isFav = favorites.has(c.id);
+    const isSelectedDel = bulkDeleteMode && selectedDeleteIds.has(c.id);
+    const targetRepoKey = c._repoKey || currentRepo;
     const isCompleted = c.status === 'Đã hoàn thành';
     const card = document.createElement('div');
-    card.className = 'comic-card';
-    card.onclick = () => openComicModal(c);
-    const genresHtml = (c.genres || []).slice(0, 3).map(g => `<span class="comic-genre-tag">${g}</span>`).join('');
+    card.className = 'comic-card' + (isSelectedDel ? ' bulk-selected' : '');
+    card.onclick = () => {
+      if (bulkDeleteMode) toggleSelectForDelete(c.id);
+      else openComicModal(c);
+    };
+    const genresHtml = (c.genres || []).slice(0, 3).map(g => `<span class="comic-genre-tag">${escapeHtml(g)}</span>`).join('');
 
     card.innerHTML = `
       <div class="comic-poster-box">
-        <img class="comic-poster-img" src="${c.cover}" alt="${c.title}" loading="lazy" onerror="this.src='https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=400&q=80'">
+        <img class="comic-poster-img" src="${c.cover}" alt="${escapeAttr(c.title)}" loading="lazy" onerror="this.src='https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=400&q=80'">
         <div class="comic-gradient"></div>
-        <span class="comic-status-pill ${isCompleted ? 'completed' : ''}">${c.status || 'Đang tiến hành'}</span>
+        ${bulkDeleteMode
+          ? `<div class="bulk-check-badge">${isSelectedDel ? '✓' : ''}</div>`
+          : `<span class="comic-status-pill ${isCompleted ? 'completed' : ''}">${escapeHtml(c.status || 'Đang tiến hành')}</span>`
+        }
+        ${!bulkDeleteMode ? `<button class="card-del-btn" title="Xóa truyện này khỏi kho" onclick="deleteSingleItem(event, '${escapeAttr(c.id)}', '${escapeAttr(targetRepoKey)}')">🗑️</button>` : ''}
         <button class="fav-btn ${isFav ? 'is-fav' : ''}" style="top:10px; right:10px;" title="Lưu tủ sách" onclick="toggleFavComic(event, '${c.id}')">
           ${isFav ? '❤️' : '🤍'}
         </button>
         <span class="comic-chap-badge">📖 ${(c.chapters || 0).toLocaleString()} chap</span>
-        <span class="comic-update-time">⏱ ${c.last_update || 'Mới'}</span>
+        <span class="comic-update-time">⏱ ${escapeHtml(c.last_update || 'Mới')}</span>
       </div>
       <div class="comic-body">
         <div class="comic-meta-row">
           <span class="comic-rating">⭐ ${c.rating || 9.8}</span>
-          <span>👁️ ${c.views || '10M'}</span>
+          <span>👁️ ${escapeHtml(c.views || '10M')}</span>
         </div>
         ${isFav ? buildFavCatBadgeHtml(c.id, c) : ''}
-        <h3 class="comic-title">${c.title}</h3>
+        <h3 class="comic-title">${escapeHtml(c.title)}</h3>
         <div class="comic-genres-pills">${genresHtml}</div>
         <div class="comic-footer">
-          <span style="font-size:0.75rem; color:var(--text-muted);">${c.author || 'Tác giả'}</span>
+          <span style="font-size:0.75rem; color:var(--text-muted);">${bulkDeleteMode ? (isSelectedDel ? '✅ Đã chọn xóa' : '☐ Bấm chọn') : escapeHtml(c.author || 'Tác giả')}</span>
           <a href="${c.read_url || '#'}" target="_blank" class="btn-read-now" onclick="event.stopPropagation()">Đọc ngay</a>
         </div>
       </div>
@@ -4537,20 +4814,25 @@ function renderCurrentRepo() {
       filtered.forEach(v => {
         const origRank = data.indexOf(v) + 1;
         const isFav = favorites.has(v.vid_id);
+        const isSelectedDel = bulkDeleteMode && selectedDeleteIds.has(v.vid_id);
         const item = document.createElement('div');
-        item.className = 'list-item';
-        item.onclick = () => openVideoModal(v, origRank);
+        item.className = 'list-item' + (isSelectedDel ? ' bulk-selected' : '');
+        item.onclick = () => {
+          if (bulkDeleteMode) toggleSelectForDelete(v.vid_id);
+          else openVideoModal(v, origRank);
+        };
         item.innerHTML = `
-          <div class="list-rank">#${origRank}</div>
+          <div class="list-rank">${bulkDeleteMode ? (isSelectedDel ? '✅' : '☐') : ('#' + origRank)}</div>
           <div class="list-thumb"><img src="${v.thumb}" alt="Thumbnail" loading="lazy"></div>
           <div class="list-title">
-            ${v.title}
+            ${escapeHtml(v.title)}
             ${isFav ? buildFavCatBadgeHtml(v.vid_id, v) : ''}
           </div>
-          <div class="list-channel">📺 ${v.channel || 'Kênh mới'}</div>
+          <div class="list-channel">📺 ${escapeHtml(v.channel || 'Kênh mới')}</div>
           <div class="list-time">⏱ ${v.duration}</div>
-          <div class="list-btn-col">
+          <div class="list-btn-col" style="display:flex; gap:6px; align-items:center;">
             <a href="${v.link}" target="_blank" class="yt-button" onclick="event.stopPropagation()">▶ Xem</a>
+            <button class="list-del-btn" title="Xóa video này" onclick="deleteSingleItem(event, '${escapeAttr(v.vid_id)}', '${escapeAttr(currentRepo)}')">🗑️</button>
           </div>
         `;
         list.appendChild(item);
@@ -4851,15 +5133,19 @@ function openRepoManagerModal(editKey = null) {
   const picker = document.getElementById('repoFormYtPicker');
   if (picker) picker.classList.remove('open');
 
+  const restoreBox = document.getElementById('restoreHiddenBuiltinsBox');
+
   if (editingRepoKey) {
     const m = repoMeta[editingRepoKey];
     titleEl.innerText = '⚙️ Cài Đặt Kho: ' + m.name;
     subEl.innerText = m.builtin
-      ? 'Chỉnh sửa tên hiển thị, biểu tượng, màu sắc hoặc liên kết YouTube Playlist cho kho này.'
+      ? 'Chỉnh sửa tên hiển thị, biểu tượng, màu sắc, liên kết YouTube Playlist hoặc ẩn/xóa kho này.'
       : 'Chỉnh sửa thông tin, liên kết YouTube Playlist hoặc xóa kho tự tạo này.';
     submitBtn.innerText = '💾 Lưu Thay Đổi';
-    deleteBtn.style.display = m.builtin ? 'none' : 'inline-flex';
+    deleteBtn.style.display = 'inline-flex';
+    deleteBtn.innerText = m.builtin ? '🗑️ Xóa / Ẩn Kho Này' : '🗑️ Xóa Kho Này';
     typeGroup.style.display = 'none';
+    if (restoreBox) restoreBox.style.display = 'none';
 
     selectRepoManagerType(m.type === 'comic' ? 'comic' : 'video');
     document.getElementById('repoFormName').value = m.name || '';
@@ -4877,6 +5163,23 @@ function openRepoManagerModal(editKey = null) {
     submitBtn.innerText = '✨ Tạo Kho Ngay';
     deleteBtn.style.display = 'none';
     typeGroup.style.display = 'block';
+
+    // Show hidden builtin repos restore chips if user previously deleted any builtin repo
+    if (restoreBox) {
+      const hiddenList = (hiddenBuiltinRepos || []).filter(k => DEFAULT_REPO_META[k]);
+      if (hiddenList.length > 0) {
+        restoreBox.style.display = 'block';
+        restoreBox.innerHTML = `
+          <div style="font-weight:700; color:var(--primary); margin-bottom:4px;">♻️ Khôi phục kho mặc định đã xóa/ẩn:</div>
+          <div>${hiddenList.map(k => {
+            const bm = DEFAULT_REPO_META[k];
+            return `<button type="button" class="restore-hidden-chip" onclick="restoreHiddenBuiltinRepo('${escapeAttr(k)}')">+ ${escapeHtml(bm.icon)} ${escapeHtml(bm.name)}</button>`;
+          }).join('')}</div>
+        `;
+      } else {
+        restoreBox.style.display = 'none';
+      }
+    }
 
     selectRepoManagerType('video');
     document.getElementById('repoFormName').value = '';
@@ -5067,28 +5370,244 @@ async function saveRepoManagerForm() {
   }
 }
 
-function deleteEditingRepo() {
-  if (!editingRepoKey || !repoMeta[editingRepoKey] || repoMeta[editingRepoKey].builtin) return;
-  const m = repoMeta[editingRepoKey];
-  const count = getRepoData(editingRepoKey).length;
-  if (!confirm(`Bạn có chắc muốn XÓA kho "${m.name}" (${count} mục)? Hành động này không thể hoàn tác.`)) return;
+function confirmDeleteRepo(repoKey) {
+  if (!repoKey || repoKey === 'home' || !repoMeta[repoKey]) return;
+  const m = repoMeta[repoKey];
+  const count = getRepoData(repoKey).length;
 
-  const keyToDelete = editingRepoKey;
-  delete customReposMeta[keyToDelete];
-  delete cloudDataCache[keyToDelete];
-  try { localStorage.removeItem('hyu_repo_' + keyToDelete); } catch(e) {}
-  if (cloudDb) {
-    cloudDb.ref('repos/' + keyToDelete).remove().catch(() => {});
+  if (m.builtin) {
+    if (!confirm(`Bạn muốn XÓA/ẨN kho mặc định "${m.name}" (${count} mục) khỏi giao diện?\n(Bạn luôn có thể khôi phục lại bất cứ lúc nào trong nút "➕ Thêm Kho Mới").`)) return;
+    if (!hiddenBuiltinRepos.includes(repoKey)) {
+      hiddenBuiltinRepos.push(repoKey);
+    }
+  } else {
+    if (!confirm(`Bạn có chắc muốn XÓA vĩnh viễn kho "${m.name}" (${count} mục)? Hành động này không thể hoàn tác.`)) return;
+    delete customReposMeta[repoKey];
+    delete cloudDataCache[repoKey];
+    delete deletedItemIdsByRepo[repoKey];
+    try { localStorage.removeItem('hyu_repo_' + repoKey); } catch(e) {}
+    saveDeletedItemIdsToStorageAndCloud();
+    if (cloudDb) {
+      cloudDb.ref('repos/' + repoKey).remove().catch(() => {});
+    }
   }
 
   saveRepoMetaToStorageAndCloud();
   closeRepoManagerModal();
   showToast(`🗑️ Đã xóa kho "${m.name}"`, '🗑️');
-  if (currentRepo === keyToDelete) {
+  if (currentRepo === repoKey) {
     switchRepo('home');
   } else {
     renderCurrentRepo();
   }
+}
+
+function deleteEditingRepo() {
+  if (!editingRepoKey) return;
+  confirmDeleteRepo(editingRepoKey);
+}
+
+function restoreHiddenBuiltinRepo(repoKey) {
+  if (!DEFAULT_REPO_META[repoKey]) return;
+  hiddenBuiltinRepos = (hiddenBuiltinRepos || []).filter(k => k !== repoKey);
+  saveRepoMetaToStorageAndCloud();
+  closeRepoManagerModal();
+  showToast(`♻️ Đã khôi phục kho "${DEFAULT_REPO_META[repoKey].name}"!`, '♻️');
+  switchRepo(repoKey);
+}
+
+// ================== ITEM DELETE & BULK DELETE MODE ==================
+let bulkDeleteMode = false;
+let selectedDeleteIds = new Set();
+let lastFilteredItemsForBulk = [];
+
+function toggleBulkDeleteMode(forceState) {
+  bulkDeleteMode = typeof forceState === 'boolean' ? forceState : !bulkDeleteMode;
+  selectedDeleteIds.clear();
+  const btn = document.getElementById('btnToggleDeleteMode');
+  if (btn) btn.classList.toggle('active', bulkDeleteMode);
+  renderCurrentRepo();
+}
+
+function renderBulkDeleteBar() {
+  const container = document.getElementById('bulkDeleteBarContainer');
+  if (!container) return;
+  if (!bulkDeleteMode || (currentRepo === 'home' && !showOnlyFav)) {
+    container.style.display = 'none';
+    container.innerHTML = '';
+    return;
+  }
+
+  const meta = repoMeta[currentRepo] || {};
+  const unit = meta.type === 'comic' ? 'truyện' : 'video';
+  const totalInRepo = showOnlyFav ? lastFilteredItemsForBulk.length : getRepoData(currentRepo).length;
+
+  container.style.display = 'block';
+  container.innerHTML = `
+    <div class="bulk-delete-bar">
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <span style="font-size:1.25rem;">🗑️</span>
+        <div>
+          <strong style="color:#fff; font-size:0.92rem;">Chế Độ Xóa Nhanh — Đã chọn <span style="color:#fca5a5;">${selectedDeleteIds.size}</span> ${unit}</strong>
+          <div style="font-size:0.76rem; color:var(--text-secondary);">Nhấp vào từng thẻ bên dưới để đánh dấu chọn xóa nhiều mục cùng lúc</div>
+        </div>
+      </div>
+      <div class="bulk-delete-actions">
+        <button type="button" class="btn-action-hero" style="padding:7px 12px; font-size:0.78rem;" onclick="selectAllFilteredForDelete()">☑️ Chọn tất cả (${lastFilteredItemsForBulk.length})</button>
+        ${selectedDeleteIds.size > 0 ? `<button type="button" class="btn-action-hero" style="padding:7px 12px; font-size:0.78rem;" onclick="clearDeleteSelection()">Bỏ chọn</button>` : ''}
+        <button type="button" class="btn-delete-mode active" style="padding:7px 14px; font-size:0.8rem;" onclick="executeBulkDeleteSelected()">🗑️ Xóa đã chọn (${selectedDeleteIds.size})</button>
+        ${!showOnlyFav && totalInRepo > 0 ? `<button type="button" class="btn-action-hero btn-danger-hero" style="padding:7px 12px; font-size:0.78rem;" onclick="clearAllItemsInCurrentRepo()">💣 Xóa sạch kho</button>` : ''}
+        <button type="button" class="btn-action-hero" style="padding:7px 12px; font-size:0.78rem;" onclick="toggleBulkDeleteMode(false)">✕ Xong</button>
+      </div>
+    </div>
+  `;
+}
+
+function toggleSelectForDelete(itemId) {
+  if (!itemId) return;
+  if (selectedDeleteIds.has(itemId)) selectedDeleteIds.delete(itemId);
+  else selectedDeleteIds.add(itemId);
+  renderCurrentRepo();
+}
+
+function selectAllFilteredForDelete() {
+  lastFilteredItemsForBulk.forEach(x => { if (x.id) selectedDeleteIds.add(x.id); });
+  renderCurrentRepo();
+}
+
+function clearDeleteSelection() {
+  selectedDeleteIds.clear();
+  renderCurrentRepo();
+}
+
+function removeItemFromRepoData(repoKey, idsToRemoveSet) {
+  if (!repoKey || !repoMeta[repoKey]) return 0;
+  const curData = getRepoData(repoKey);
+  const nextData = curData.filter(item => {
+    const id = item.vid_id || item.id;
+    return !idsToRemoveSet.has(id);
+  });
+  const removed = curData.length - nextData.length;
+  if (removed > 0) {
+    // Remember deleted IDs so background Auto-Sync won't resurrect them
+    const prevDel = new Set(deletedItemIdsByRepo[repoKey] || []);
+    idsToRemoveSet.forEach(id => prevDel.add(id));
+    deletedItemIdsByRepo[repoKey] = Array.from(prevDel);
+    saveDeletedItemIdsToStorageAndCloud();
+
+    saveRepoData(repoKey, nextData, true);
+  }
+  return removed;
+}
+
+function deleteSingleItem(e, itemId, repoKeyOverride = null) {
+  if (e) e.stopPropagation();
+  if (!itemId) return;
+
+  // Locate target repo(s)
+  let targetKey = repoKeyOverride && repoMeta[repoKeyOverride] ? repoKeyOverride : currentRepo;
+  if (targetKey === 'home' || !repoMeta[targetKey]) {
+    targetKey = getContentRepoKeys().find(k => getRepoData(k).some(it => (it.vid_id || it.id) === itemId));
+  }
+  if (!targetKey || !repoMeta[targetKey]) return;
+
+  const list = getRepoData(targetKey);
+  const found = list.find(it => (it.vid_id || it.id) === itemId);
+  const label = found ? found.title : itemId;
+  if (!confirm(`Xóa "${label.slice(0, 80)}" khỏi "${repoMeta[targetKey].name}"?`)) return;
+
+  const idSet = new Set([itemId]);
+  const removed = removeItemFromRepoData(targetKey, idSet);
+
+  // Also remove from favorites if present
+  if (favorites.has(itemId)) {
+    favorites.delete(itemId);
+    try { localStorage.setItem('yt_truyen_favs', JSON.stringify(Array.from(favorites))); } catch(err) {}
+  }
+
+  if (removed > 0) {
+    setupRepoControls();
+    renderCurrentRepo();
+    updateNavBadges();
+    showToast('🗑️ Đã xóa khỏi kho & cập nhật Cloud!', '🗑️');
+  }
+}
+
+function deleteCurrentVideoModalItem() {
+  if (!currentVideoObj || !currentVideoObj.vid_id) return;
+  const vidId = currentVideoObj.vid_id;
+  const repoKey = currentVideoObj._repoKey || currentRepo;
+  deleteSingleItem(null, vidId, repoKey);
+  // Close modal if item was removed
+  const stillExists = getRepoData(repoKey === 'home' ? 'manhua_review' : repoKey).some(v => v.vid_id === vidId);
+  if (!stillExists) closeVideoModal();
+}
+
+function deleteCurrentComicModalItem() {
+  if (!currentComicObj || !currentComicObj.id) return;
+  const comicId = currentComicObj.id;
+  const repoKey = currentComicObj._repoKey || currentRepo;
+  deleteSingleItem(null, comicId, repoKey);
+  const stillExists = getRepoData(repoKey === 'home' ? 'truyen_tranh' : repoKey).some(c => c.id === comicId);
+  if (!stillExists) closeComicModal();
+}
+
+function executeBulkDeleteSelected() {
+  if (selectedDeleteIds.size === 0) {
+    alert('Hãy nhấp chọn ít nhất 1 mục để xóa!');
+    return;
+  }
+  if (!confirm(`Bạn có chắc muốn XÓA ${selectedDeleteIds.size} mục đã chọn?`)) return;
+
+  // Group selected IDs by repoKey
+  const byRepo = {};
+  lastFilteredItemsForBulk.forEach(x => {
+    if (selectedDeleteIds.has(x.id)) {
+      if (!byRepo[x.repoKey]) byRepo[x.repoKey] = new Set();
+      byRepo[x.repoKey].add(x.id);
+    }
+  });
+
+  let totalRemoved = 0;
+  for (let rKey in byRepo) {
+    totalRemoved += removeItemFromRepoData(rKey, byRepo[rKey]);
+  }
+
+  selectedDeleteIds.forEach(id => favorites.delete(id));
+  try { localStorage.setItem('yt_truyen_favs', JSON.stringify(Array.from(favorites))); } catch(e) {}
+
+  selectedDeleteIds.clear();
+  bulkDeleteMode = false;
+  const btn = document.getElementById('btnToggleDeleteMode');
+  if (btn) btn.classList.remove('active');
+
+  setupRepoControls();
+  renderCurrentRepo();
+  updateNavBadges();
+  showToast(`🗑️ Đã xóa ${totalRemoved} mục & đồng bộ Cloud!`, '🗑️');
+}
+
+function clearAllItemsInCurrentRepo() {
+  if (currentRepo === 'home' || !repoMeta[currentRepo]) return;
+  const m = repoMeta[currentRepo];
+  const curData = getRepoData(currentRepo);
+  if (curData.length === 0) return;
+  if (!confirm(`⚠️ XÓA SẠCH toàn bộ ${curData.length} mục trong "${m.name}"?\n(Với kho mặc định, bạn vẫn có thể bấm "Khôi Phục Gốc" sau nếu cần).`)) return;
+
+  // Record cleared IDs so background Auto-Sync doesn't immediately refill unless user clicks Sync manually
+  deletedItemIdsByRepo[currentRepo] = curData.map(it => it.vid_id || it.id).filter(Boolean);
+  saveDeletedItemIdsToStorageAndCloud();
+
+  saveRepoData(currentRepo, [], true);
+  selectedDeleteIds.clear();
+  bulkDeleteMode = false;
+  const btn = document.getElementById('btnToggleDeleteMode');
+  if (btn) btn.classList.remove('active');
+
+  setupRepoControls();
+  renderCurrentRepo();
+  updateNavBadges();
+  showToast(`💣 Đã dọn sạch toàn bộ kho "${m.name}"!`, '🗑️');
 }
 
 // ================== GOOGLE AUTH & YOUTUBE DATA API V3 ENGINE ==================
@@ -5816,7 +6335,9 @@ async function syncPlaylistCore(playlistId, targetRepoKey, opts = {}) {
   }
 
   // Smart merge: preserve existing curated genres/descs, enrich missing fields, add new videos
+  // In silent Auto-Sync mode, respect videos that the user explicitly deleted!
   const curData = getRepoData(targetRepoKey);
+  const deletedSet = silent ? new Set(deletedItemIdsByRepo[targetRepoKey] || []) : new Set();
   const existingMap = {};
   curData.forEach(v => { if (v && v.vid_id) existingMap[v.vid_id] = v; });
 
@@ -5826,6 +6347,7 @@ async function syncPlaylistCore(playlistId, targetRepoKey, opts = {}) {
   const merged = [];
 
   crawled.forEach(cItem => {
+    if (deletedSet.has(cItem.vid_id)) return;
     seenIds.add(cItem.vid_id);
     if (existingMap[cItem.vid_id]) {
       const old = { ...existingMap[cItem.vid_id] };
@@ -6534,6 +7056,8 @@ function resetCurrentVideoRepo() {
   if (!repoMeta[targetKey]) return;
   if (confirm(`Bạn có chắc muốn khôi phục kho "${repoMeta[targetKey].name}" về mặc định?`)) {
     delete cloudDataCache[targetKey];
+    delete deletedItemIdsByRepo[targetKey];
+    saveDeletedItemIdsToStorageAndCloud();
     localStorage.removeItem('hyu_repo_' + targetKey);
     if (currentRepo === targetKey) {
       setupRepoControls();
@@ -6549,6 +7073,8 @@ function resetComicsRepo() {
   const targetKey = (repoMeta[currentRepo] && repoMeta[currentRepo].type === 'comic') ? currentRepo : 'truyen_tranh';
   if (confirm(`Khôi phục "${repoMeta[targetKey].name}" về danh sách mặc định?`)) {
     delete cloudDataCache[targetKey];
+    delete deletedItemIdsByRepo[targetKey];
+    saveDeletedItemIdsToStorageAndCloud();
     localStorage.removeItem('hyu_repo_' + targetKey);
     setupRepoControls();
     renderCurrentRepo();
