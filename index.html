@@ -2685,6 +2685,65 @@
     background: var(--primary);
     color: #06080e;
   }
+
+  /* Per-repo tabs inside Favorites Panel */
+  .fav-repo-tabs {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .fav-repo-tab-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 260px;
+    padding: 6px 12px;
+    border-radius: var(--radius-full);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: var(--text-secondary);
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .fav-repo-tab-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 185px;
+    display: inline-block;
+  }
+  .fav-panel-title h3, .fav-panel-title p {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+  .fav-repo-tab-btn:hover {
+    background: rgba(56, 189, 248, 0.12);
+    border-color: rgba(56, 189, 248, 0.35);
+    color: #fff;
+  }
+  .fav-repo-tab-btn.active {
+    background: linear-gradient(135deg, rgba(56, 189, 248, 0.25), rgba(129, 140, 248, 0.2));
+    border-color: var(--primary);
+    color: #fff;
+    box-shadow: 0 0 14px rgba(56, 189, 248, 0.28);
+  }
+  .fav-repo-tab-count {
+    background: rgba(0, 0, 0, 0.35);
+    padding: 1px 7px;
+    border-radius: 99px;
+    font-size: 0.72rem;
+    color: var(--primary);
+  }
+  .fav-repo-tab-btn.active .fav-repo-tab-count {
+    background: var(--primary);
+    color: #06080e;
+  }
 </style>
 <!-- Firebase Realtime Database & Auth SDK (v9 compat) -->
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
@@ -3521,7 +3580,11 @@ function listenToCloudRepos() {
           try { localStorage.setItem('hyu_repo_' + k, JSON.stringify(val[k])); } catch(e){}
         }
       }
+      if (typeof pendingLegacyFavIds !== 'undefined' && pendingLegacyFavIds.size > 0) {
+        migrateLegacyFavoritesToPerRepo(pendingLegacyFavIds, true);
+      }
       updateNavBadges();
+      if (typeof refreshCurrentRepoFavChipAndStats === 'function') refreshCurrentRepoFavChipAndStats();
       renderCurrentRepo();
     }
   }, err => {
@@ -3558,6 +3621,30 @@ function listenToCloudRepos() {
       deletedItemIdsByRepo = metaVal.deletedItemIds;
       try { localStorage.setItem('hyu_deleted_item_ids', JSON.stringify(deletedItemIdsByRepo)); } catch(e){}
     }
+    if (metaVal.repoFavorites && typeof metaVal.repoFavorites === 'object') {
+      repoFavorites = metaVal.repoFavorites;
+      if (typeof pendingLegacyFavIds !== 'undefined') pendingLegacyFavIds.clear();
+      rebuildLegacyFavoritesSet();
+      try {
+        localStorage.setItem('hyu_repo_favorites_map', JSON.stringify(repoFavorites));
+        localStorage.setItem('yt_truyen_favs', JSON.stringify(Array.from(favorites)));
+      } catch(e){}
+      changed = true;
+    } else if (Array.isArray(metaVal.favorites) && Object.keys(repoFavorites).length === 0) {
+      metaVal.favorites.forEach(id => {
+        favorites.add(id);
+        if (typeof pendingLegacyFavIds !== 'undefined') pendingLegacyFavIds.add(id);
+      });
+      migrateLegacyFavoritesToPerRepo(favorites, true);
+      changed = true;
+    }
+    if (metaVal.favItemCategories && typeof metaVal.favItemCategories === 'object') {
+      favItemCategories = metaVal.favItemCategories;
+      try { localStorage.setItem('yt_truyen_fav_categories_map', JSON.stringify(favItemCategories)); } catch(e){}
+    }
+    if (Array.isArray(metaVal.customFavCategories)) {
+      try { localStorage.setItem('yt_truyen_custom_fav_categories', JSON.stringify(metaVal.customFavCategories)); } catch(e){}
+    }
     if (metaVal.autoSyncConfig && typeof metaVal.autoSyncConfig === 'object') {
       if (typeof metaVal.autoSyncConfig.enabled === 'boolean') {
         autoSyncEnabled = metaVal.autoSyncConfig.enabled;
@@ -3571,9 +3658,22 @@ function listenToCloudRepos() {
     }
     if (changed) {
       rebuildRepoMeta();
-      renderSidebarRepos();
-      updateNavBadges();
-      renderCurrentRepo();
+      if (typeof pendingLegacyFavIds !== 'undefined' && pendingLegacyFavIds.size > 0) {
+        migrateLegacyFavoritesToPerRepo(pendingLegacyFavIds, true);
+      }
+      if (favRepoScope !== 'all' && !repoMeta[favRepoScope]) {
+        favRepoScope = (currentRepo !== 'home' && repoMeta[currentRepo]) ? currentRepo : 'all';
+      }
+      if (currentRepo !== 'home' && !repoMeta[currentRepo]) {
+        switchRepo('home');
+      } else {
+        renderSidebarRepos();
+        updateNavBadges();
+        if (currentRepo !== 'home' && typeof refreshCurrentRepoFavChipAndStats === 'function') {
+          refreshCurrentRepoFavChipAndStats();
+        }
+        renderCurrentRepo();
+      }
     }
   }, err => {
     console.warn('Firebase meta listener error:', err && err.message);
@@ -3757,12 +3857,91 @@ let currentSort = 'default';
 let currentView = 'grid';
 let showOnlyFav = false;
 
-// Favorites
+// Per-Repository Favorites System (each repo keeps its own independent favorites list!)
 let favorites = new Set();
+let repoFavorites = {}; // { [repoKey]: [itemId1, itemId2, ...] }
+let pendingLegacyFavIds = new Set();
 try {
-  const saved = localStorage.getItem('yt_truyen_favs');
-  if (saved) favorites = new Set(JSON.parse(saved));
+  const savedLegacy = localStorage.getItem('yt_truyen_favs');
+  if (savedLegacy) favorites = new Set(JSON.parse(savedLegacy));
 } catch(e) {}
+try {
+  const savedMap = localStorage.getItem('hyu_repo_favorites_map');
+  if (savedMap) repoFavorites = JSON.parse(savedMap) || {};
+} catch(e) { repoFavorites = {}; }
+
+function rebuildLegacyFavoritesSet() {
+  favorites = new Set();
+  for (let k in repoFavorites) {
+    if (Array.isArray(repoFavorites[k])) {
+      repoFavorites[k].forEach(id => favorites.add(id));
+    }
+  }
+}
+
+function migrateLegacyFavoritesToPerRepo(sourceSet = favorites, additive = false) {
+  if (!sourceSet || sourceSet.size === 0) return;
+  const keys = getContentRepoKeys();
+  let migratedAny = false;
+  keys.forEach(k => {
+    const data = getRepoData(k);
+    const existingSet = new Set(additive && Array.isArray(repoFavorites[k]) ? repoFavorites[k] : []);
+    const beforeSize = existingSet.size;
+    data.forEach(item => {
+      const id = item.vid_id || item.id;
+      if (id && sourceSet.has(id)) {
+        existingSet.add(id);
+      }
+    });
+    if (existingSet.size > 0) {
+      repoFavorites[k] = Array.from(existingSet);
+      if (existingSet.size > beforeSize) migratedAny = true;
+    }
+  });
+  try { localStorage.setItem('hyu_repo_favorites_map', JSON.stringify(repoFavorites)); } catch(e) {}
+  if (migratedAny && typeof cloudDb !== 'undefined' && cloudDb && currentUser) {
+    cloudDb.ref('meta/repoFavorites').set(repoFavorites).catch(() => {});
+  }
+}
+
+// One-time migration from legacy flat favorites set if per-repo map hasn't been initialized yet
+if (localStorage.getItem('hyu_repo_favorites_map') === null && favorites.size > 0) {
+  pendingLegacyFavIds = new Set(favorites);
+  migrateLegacyFavoritesToPerRepo(pendingLegacyFavIds, true);
+} else if (localStorage.getItem('hyu_repo_favorites_map') !== null) {
+  rebuildLegacyFavoritesSet();
+}
+
+function isItemFavorited(itemId, repoKey = null) {
+  if (!itemId) return false;
+  if (repoKey && repoKey !== 'all' && repoKey !== 'home') {
+    const arr = repoFavorites[repoKey];
+    return Array.isArray(arr) && arr.includes(itemId);
+  }
+  for (let k of getContentRepoKeys()) {
+    const arr = repoFavorites[k];
+    if (Array.isArray(arr) && arr.includes(itemId)) return true;
+  }
+  return false;
+}
+
+function setItemFavorited(itemId, repoKey, shouldFav) {
+  if (!itemId) return;
+  let targetKey = (repoKey && repoKey !== 'all' && repoKey !== 'home' && repoMeta[repoKey])
+    ? repoKey
+    : (currentRepo && currentRepo !== 'home' && repoMeta[currentRepo] ? currentRepo : null);
+  if (!targetKey) {
+    targetKey = getContentRepoKeys().find(k => getRepoData(k).some(it => (it.vid_id || it.id) === itemId));
+  }
+  if (!targetKey) return;
+
+  const set = new Set(Array.isArray(repoFavorites[targetKey]) ? repoFavorites[targetKey] : []);
+  if (shouldFav) set.add(itemId);
+  else set.delete(itemId);
+  repoFavorites[targetKey] = Array.from(set);
+  rebuildLegacyFavoritesSet();
+  saveFavoritesToStorageAndCloud();
+}
 
 // ================== FAVORITE CATEGORIES SYSTEM ==================
 const DEFAULT_FAV_CATEGORIES = [
@@ -3776,7 +3955,61 @@ const DEFAULT_FAV_CATEGORIES = [
 ];
 
 let currentFavCategory = 'all'; // 'all' or category ID
-let favRepoScope = 'all'; // 'all' or 'current'
+let favRepoScope = (currentRepo && currentRepo !== 'home') ? currentRepo : 'all'; // specific repoKey or 'all'
+
+function getEffectiveFavRepoScope() {
+  if (favRepoScope === 'all') return 'all';
+  if (favRepoScope && favRepoScope !== 'home' && repoMeta[favRepoScope]) return favRepoScope;
+  if (currentRepo && currentRepo !== 'home' && repoMeta[currentRepo]) return currentRepo;
+  return 'all';
+}
+
+function getRepoFavoritesCount(repoKey) {
+  if (!repoKey || repoKey === 'home' || !repoMeta[repoKey]) return 0;
+  const favArr = repoFavorites[repoKey];
+  if (!Array.isArray(favArr) || favArr.length === 0) return 0;
+  const favSet = new Set(favArr);
+  const list = getRepoData(repoKey);
+  let cnt = 0;
+  list.forEach(item => {
+    const id = item.vid_id || item.id;
+    if (favSet.has(id)) cnt++;
+  });
+  return cnt;
+}
+
+function getTotalFavoritesCount() {
+  return getContentRepoKeys().reduce((sum, k) => sum + getRepoFavoritesCount(k), 0);
+}
+
+function getAllFavoritedItemsAcrossRepos() {
+  const combined = [];
+  for (let key of getContentRepoKeys()) {
+    const favArr = repoFavorites[key];
+    if (!Array.isArray(favArr) || favArr.length === 0) continue;
+    const favSet = new Set(favArr);
+    const list = getRepoData(key);
+    list.forEach(item => {
+      const id = item.vid_id || item.id;
+      if (favSet.has(id)) {
+        combined.push({ ...item, _repoType: repoMeta[key].type, _repoKey: key });
+      }
+    });
+  }
+  return combined;
+}
+
+function saveFavoritesToStorageAndCloud() {
+  const arr = Array.from(favorites);
+  try {
+    localStorage.setItem('hyu_repo_favorites_map', JSON.stringify(repoFavorites));
+    localStorage.setItem('yt_truyen_favs', JSON.stringify(arr));
+  } catch(e) {}
+  if (cloudDb) {
+    cloudDb.ref('meta/repoFavorites').set(repoFavorites).catch(() => {});
+    cloudDb.ref('meta/favorites').set(arr).catch(() => {});
+  }
+}
 
 // Mapping from itemId -> categoryId
 let favItemCategories = {};
@@ -3797,6 +4030,9 @@ function saveCustomFavCategories(cats) {
   try {
     localStorage.setItem('yt_truyen_custom_fav_categories', JSON.stringify(cats));
   } catch(e) {}
+  if (cloudDb) {
+    cloudDb.ref('meta/customFavCategories').set(cats).catch(() => {});
+  }
 }
 
 function getAllFavCategories() {
@@ -3807,6 +4043,9 @@ function saveFavItemCategories() {
   try {
     localStorage.setItem('yt_truyen_fav_categories_map', JSON.stringify(favItemCategories));
   } catch(e) {}
+  if (cloudDb) {
+    cloudDb.ref('meta/favItemCategories').set(favItemCategories).catch(() => {});
+  }
 }
 
 // Auto-detect best category based on content keywords
@@ -3896,13 +4135,15 @@ function renderFavCategoriesPanel() {
 
   container.style.display = 'block';
 
-  // Determine items in scope
-  const targetData = (favRepoScope === 'all') ? getAllReposData() : getRepoData(currentRepo);
-  const favItems = targetData.filter(item => favorites.has(item.vid_id || item.id));
+  // Determine active repo scope (per-repo by default when inside a repo!)
+  const activeScope = getEffectiveFavRepoScope();
+  const favItems = (activeScope === 'all')
+    ? getAllFavoritedItemsAcrossRepos()
+    : getRepoData(activeScope).filter(item => isItemFavorited(item.vid_id || item.id, activeScope));
 
   const allCats = getAllFavCategories();
 
-  // Count items per category
+  // Count items per category inside the active repo scope
   const catCounts = { all: favItems.length };
   allCats.forEach(c => { catCounts[c.id] = 0; });
 
@@ -3913,6 +4154,28 @@ function renderFavCategoriesPanel() {
   });
 
   const customs = getCustomFavCategories();
+
+  // Build per-repo switcher tabs so user can clearly see & switch favorites per repository
+  const repoKeys = getContentRepoKeys();
+  const totalAllFavs = getTotalFavoritesCount();
+  let repoTabsHtml = repoKeys.map(k => {
+    const rm = repoMeta[k];
+    const cnt = getRepoFavoritesCount(k);
+    const isAct = activeScope === k;
+    return `
+      <button class="fav-repo-tab-btn ${isAct ? 'active' : ''}" title="${escapeAttr(rm.name)}" onclick="setFavRepoScope('${escapeAttr(k)}')">
+        <span class="fav-repo-tab-label">${escapeHtml(rm.icon || '📁')} ${escapeHtml(rm.name)}</span>
+        <span class="fav-repo-tab-count">${cnt}</span>
+      </button>
+    `;
+  }).join('');
+
+  repoTabsHtml += `
+    <button class="fav-repo-tab-btn ${activeScope === 'all' ? 'active' : ''}" onclick="setFavRepoScope('all')">
+      <span>🌐 Tất Cả Kho</span>
+      <span class="fav-repo-tab-count">${totalAllFavs}</span>
+    </button>
+  `;
 
   let tabsHtml = `
     <button class="fav-tab-btn ${currentFavCategory === 'all' ? 'active' : ''}" onclick="setFavCategory('all')">
@@ -3933,7 +4196,13 @@ function renderFavCategoriesPanel() {
     `;
   });
 
-  const scopeLabel = favRepoScope === 'all' ? '🌐 Tất Cả Kho (Đang xem)' : '📂 Kho Hiện Tại';
+  const activeRepoMeta = activeScope !== 'all' ? repoMeta[activeScope] : null;
+  const panelTitle = activeRepoMeta
+    ? `Yêu Thích — ${escapeHtml(activeRepoMeta.icon || '❤️')} ${escapeHtml(activeRepoMeta.name)}`
+    : 'Tủ Sách Yêu Thích — Toàn Bộ Các Kho';
+  const panelSub = activeRepoMeta
+    ? `Đang hiển thị riêng <strong>${favItems.length}</strong> tác phẩm yêu thích thuộc <strong>${escapeHtml(activeRepoMeta.name)}</strong>`
+    : `Đang gộp <strong>${favItems.length}</strong> tác phẩm yêu thích từ tất cả các kho`;
 
   container.innerHTML = `
     <div class="fav-categories-panel">
@@ -3941,18 +4210,18 @@ function renderFavCategoriesPanel() {
         <div class="fav-panel-title">
           <div class="fav-panel-icon">❤️</div>
           <div>
-            <h3>Tủ Sách Phân Loại Yêu Thích</h3>
-            <p>Đang lưu trữ <strong>${favItems.length}</strong> tác phẩm yêu thích - Đã phân chia thành các mục riêng</p>
+            <h3>${panelTitle}</h3>
+            <p>${panelSub}</p>
           </div>
         </div>
         <div class="fav-panel-actions">
-          <button class="btn-fav-repo-scope" onclick="toggleFavRepoScope()" title="Chuyển đổi xem yêu thích trong kho này hoặc toàn bộ các kho">
-            ${scopeLabel}
-          </button>
           <button class="btn-create-fav-cat" onclick="openCreateFavCategoryModal()">
             ➕ Tạo Mục Mới
           </button>
         </div>
+      </div>
+      <div class="fav-repo-tabs" title="Chọn kho để xem yêu thích riêng từng kho">
+        ${repoTabsHtml}
       </div>
       <div class="fav-cat-tabs">
         ${tabsHtml}
@@ -3966,8 +4235,19 @@ function setFavCategory(catId) {
   renderCurrentRepo();
 }
 
+function setFavRepoScope(scopeKey) {
+  favRepoScope = scopeKey;
+  currentFavCategory = 'all';
+  renderCurrentRepo();
+}
+
 function toggleFavRepoScope() {
-  favRepoScope = favRepoScope === 'all' ? 'current' : 'all';
+  if (favRepoScope === 'all') {
+    favRepoScope = (currentRepo && currentRepo !== 'home') ? currentRepo : (getContentRepoKeys()[0] || 'all');
+  } else {
+    favRepoScope = 'all';
+  }
+  currentFavCategory = 'all';
   renderCurrentRepo();
 }
 
@@ -4158,7 +4438,7 @@ function updateNavBadges() {
     }
   }
   const favBadge = document.getElementById('favSidebarBadge');
-  if (favBadge) favBadge.innerText = favorites.size;
+  if (favBadge) favBadge.innerText = getTotalFavoritesCount();
   const totalText = document.getElementById('sidebarTotalCountText');
   if (totalText) totalText.innerText = `Dữ liệu (${totalAll.toLocaleString('vi-VN')} mục)`;
   const expBadge = document.getElementById('exportTotalBadge');
@@ -4283,7 +4563,7 @@ function renderHomePage() {
             <span>🗑️</span> Xóa Kho
           </button>
           <button class="btn-portal-secondary" onclick="toggleOnlyFavorites()">
-            <span>❤️</span> Tủ Sách (${favorites.size})
+            <span>❤️</span> Tủ Sách (${getTotalFavoritesCount()})
           </button>
         </div>
       </div>
@@ -4493,6 +4773,7 @@ function switchRepo(repoKey) {
   currentCategory = 'all';
   currentSort = 'default';
   showOnlyFav = false;
+  favRepoScope = (repoKey && repoKey !== 'home') ? repoKey : 'all';
   bulkDeleteMode = false;
   selectedDeleteIds.clear();
   const delModeBtn = document.getElementById('btnToggleDeleteMode');
@@ -4530,6 +4811,7 @@ function switchRepo(repoKey) {
 // Setup controls specifically for Video or Comic repos
 function setupRepoControls() {
   const meta = repoMeta[currentRepo];
+  if (!meta) return;
   const data = getRepoData(currentRepo);
   const sel1 = document.getElementById('primaryFilterSelect');
   const selSort = document.getElementById('sortSelect');
@@ -4548,7 +4830,7 @@ function setupRepoControls() {
       <div class="stat-chip highlight">Tổng video: <strong>${data.length}</strong></div>
       <div class="stat-chip">Dài nhất: <strong>${data[0] ? data[0].duration : '00:00'}</strong></div>
       <div class="stat-chip">Trên 30h: <strong>${data.filter(v => v.seconds >= 30*3600).length}</strong></div>
-      <div class="stat-chip">Yêu thích: <strong>${Array.from(favorites).filter(id => data.some(v => v.vid_id === id)).length}</strong></div>
+      <div class="stat-chip">Yêu thích: <strong>${getRepoFavoritesCount(currentRepo)}</strong></div>
     `;
 
     // Channels dropdown
@@ -4569,6 +4851,7 @@ function setupRepoControls() {
       <option value="name-asc">🔤 Tên A ➔ Z</option>
     `;
 
+    const repoFavCount = getRepoFavoritesCount(currentRepo);
     // Category chips
     tagGroup.innerHTML = `
       <button class="filter-chip active" onclick="setCategory('all', this)">Tất cả thể loại</button>
@@ -4578,15 +4861,16 @@ function setupRepoControls() {
       <button class="filter-chip" onclick="setCategory('tutien', this)">⚔️ Tu Tiên / Võ Hiệp</button>
       <button class="filter-chip" onclick="setCategory('matthe', this)">🧟 Mạt Thế</button>
       <button class="filter-chip" onclick="setCategory('satthu', this)">🎯 Sát Thủ</button>
-      <button class="filter-chip fav-chip" id="favFilterBtn" onclick="toggleFavFilter(this)">❤️ Yêu thích</button>
+      <button class="filter-chip fav-chip ${showOnlyFav ? 'active' : ''}" id="favFilterBtn" onclick="toggleFavFilter(this)">❤️ Yêu thích (${repoFavCount})</button>
     `;
   } else {
     // COMIC CATALOG REPO
+    const repoFavCount = getRepoFavoritesCount(currentRepo);
     statsContainer.innerHTML = `
       <div class="stat-chip highlight" style="border-color:rgba(16,185,129,0.3);">Tổng truyện: <strong>${data.length} bộ</strong></div>
       <div class="stat-chip">Đang ra: <strong>${data.filter(c => c.status === 'Đang tiến hành').length}</strong></div>
       <div class="stat-chip">Hoàn thành: <strong>${data.filter(c => c.status === 'Đã hoàn thành').length}</strong></div>
-      <div class="stat-chip">Trên 500 chap: <strong>${data.filter(c => c.chapters >= 500).length} bộ</strong></div>
+      <div class="stat-chip">Yêu thích: <strong>${repoFavCount} bộ</strong></div>
     `;
 
     // Status filter dropdown
@@ -4616,7 +4900,7 @@ function setupRepoControls() {
       <button class="filter-chip" onclick="setCategory('Hệ Thống', this)">🎰 Hệ Thống</button>
       <button class="filter-chip" onclick="setCategory('Hài Hước', this)">😂 Hài Hước</button>
       <button class="filter-chip" onclick="setCategory('Manhwa', this)">🇰🇷 Manhwa</button>
-      <button class="filter-chip fav-chip" id="favFilterBtn" onclick="toggleFavFilter(this)">❤️ Tủ sách</button>
+      <button class="filter-chip fav-chip ${showOnlyFav ? 'active' : ''}" id="favFilterBtn" onclick="toggleFavFilter(this)">❤️ Yêu thích (${repoFavCount})</button>
     `;
   }
 }
@@ -4641,12 +4925,15 @@ function renderCurrentRepo() {
   const meta = repoMeta[currentRepo] || repoMeta['manhua_review'];
   renderFavCategoriesPanel();
 
-  // If viewing favorites, determine dataset based on favRepoScope
+  // If viewing favorites, strictly scope to the active repository (or 'all' only when explicitly chosen)
+  const activeFavScope = showOnlyFav ? getEffectiveFavRepoScope() : currentRepo;
+  const effectiveMeta = (activeFavScope !== 'all' && repoMeta[activeFavScope]) ? repoMeta[activeFavScope] : meta;
   let data;
-  if (showOnlyFav && favRepoScope === 'all') {
-    data = getAllReposData();
+  if (showOnlyFav && activeFavScope === 'all') {
+    data = getAllFavoritedItemsAcrossRepos();
   } else {
-    data = getRepoData(currentRepo);
+    const scopeKey = activeFavScope !== 'all' ? activeFavScope : currentRepo;
+    data = getRepoData(scopeKey).map(it => ({ ...it, _repoType: effectiveMeta.type, _repoKey: scopeKey }));
   }
 
   const displayArea = document.getElementById('contentDisplayArea');
@@ -4658,9 +4945,10 @@ function renderCurrentRepo() {
 
   let filtered = data.filter(item => {
     const itemId = item.vid_id || item.id;
-    // Favorites filter
+    const itemRepoKey = item._repoKey || (activeFavScope !== 'all' ? activeFavScope : currentRepo);
+    // Favorites filter (strictly per-repository!)
     if (showOnlyFav) {
-      if (!favorites.has(itemId)) return false;
+      if (!isItemFavorited(itemId, itemRepoKey)) return false;
       if (currentFavCategory !== 'all') {
         const itemCat = getFavItemCategory(itemId, item);
         if (itemCat !== currentFavCategory) return false;
@@ -4711,7 +4999,7 @@ function renderCurrentRepo() {
   });
 
   // Sort
-  if (meta.type === 'video' || (showOnlyFav && filtered.some(i => i.seconds !== undefined))) {
+  if (effectiveMeta.type === 'video' || (showOnlyFav && activeFavScope === 'all' && filtered.some(i => i.seconds !== undefined))) {
     if (currentSort === 'time-asc') {
       filtered.sort((a, b) => (a.seconds || 0) - (b.seconds || 0));
     } else if (currentSort === 'name-asc') {
@@ -4742,7 +5030,8 @@ function renderCurrentRepo() {
   if (showOnlyFav) {
     const curCatObj = allCats.find(c => c.id === currentFavCategory);
     const catName = curCatObj ? `${curCatObj.icon} ${curCatObj.name}` : 'Tất Cả';
-    resultInfo.innerHTML = `Đang hiển thị <strong>${filtered.length}</strong> mục yêu thích ${currentFavCategory !== 'all' ? `thuộc mục <strong>${catName}</strong>` : ''} (${favRepoScope === 'all' ? 'Toàn bộ các kho' : meta.name})`;
+    const scopeName = activeFavScope === 'all' ? 'Toàn bộ các kho' : effectiveMeta.name;
+    resultInfo.innerHTML = `Đang hiển thị <strong>${filtered.length}</strong> mục yêu thích ${currentFavCategory !== 'all' ? `thuộc mục <strong>${catName}</strong> ` : ''}(<strong>${escapeHtml(scopeName)}</strong>)`;
   } else {
     resultInfo.innerHTML = `Đang hiển thị <strong>${filtered.length}</strong> / ${data.length} ${meta.type === 'video' ? 'video' : 'truyện'}`;
   }
@@ -4774,9 +5063,9 @@ function renderCurrentRepo() {
 
   // Create Video Card helper
   function createVideoCard(v, origRank) {
-    const isFav = favorites.has(v.vid_id);
+    const targetRepoKey = v._repoKey || (activeFavScope !== 'all' ? activeFavScope : currentRepo);
+    const isFav = isItemFavorited(v.vid_id, targetRepoKey);
     const isSelectedDel = bulkDeleteMode && selectedDeleteIds.has(v.vid_id);
-    const targetRepoKey = v._repoKey || currentRepo;
     let rankClass = 'normal';
     if (origRank === 1) rankClass = 'top-1';
     else if (origRank === 2) rankClass = 'top-2';
@@ -4787,7 +5076,7 @@ function renderCurrentRepo() {
     card.className = 'card' + (isSelectedDel ? ' bulk-selected' : '');
     card.onclick = () => {
       if (bulkDeleteMode) toggleSelectForDelete(v.vid_id);
-      else openVideoModal(v, origRank);
+      else openVideoModal({ ...v, _repoKey: targetRepoKey }, origRank);
     };
     card.innerHTML = `
       <div class="thumb-wrap">
@@ -4798,7 +5087,7 @@ function renderCurrentRepo() {
           : `<div class="play-hover-overlay"><div class="play-circle"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div></div><span class="rank-badge ${rankClass}">#${origRank}</span>`
         }
         ${!bulkDeleteMode ? `<button class="card-del-btn" title="Xóa video này khỏi kho" onclick="deleteSingleItem(event, '${escapeAttr(v.vid_id)}', '${escapeAttr(targetRepoKey)}')">🗑️</button>` : ''}
-        <button class="fav-btn ${isFav ? 'is-fav' : ''}" title="Lưu yêu thích" onclick="toggleFavVideo(event, '${v.vid_id}')">
+        <button class="fav-btn ${isFav ? 'is-fav' : ''}" title="Lưu yêu thích vào kho này" onclick="toggleFavVideo(event, '${escapeAttr(v.vid_id)}', '${escapeAttr(targetRepoKey)}')">
           ${isFav ? '❤️' : '🤍'}
         </button>
         <span class="duration-pill ${isEpic}">⏱ ${v.duration}</span>
@@ -4821,15 +5110,15 @@ function renderCurrentRepo() {
 
   // Create Comic Card helper
   function createComicCard(c) {
-    const isFav = favorites.has(c.id);
+    const targetRepoKey = c._repoKey || (activeFavScope !== 'all' ? activeFavScope : currentRepo);
+    const isFav = isItemFavorited(c.id, targetRepoKey);
     const isSelectedDel = bulkDeleteMode && selectedDeleteIds.has(c.id);
-    const targetRepoKey = c._repoKey || currentRepo;
     const isCompleted = c.status === 'Đã hoàn thành';
     const card = document.createElement('div');
     card.className = 'comic-card' + (isSelectedDel ? ' bulk-selected' : '');
     card.onclick = () => {
       if (bulkDeleteMode) toggleSelectForDelete(c.id);
-      else openComicModal(c);
+      else openComicModal({ ...c, _repoKey: targetRepoKey });
     };
     const genresHtml = (c.genres || []).slice(0, 3).map(g => `<span class="comic-genre-tag">${escapeHtml(g)}</span>`).join('');
 
@@ -4842,7 +5131,7 @@ function renderCurrentRepo() {
           : `<span class="comic-status-pill ${isCompleted ? 'completed' : ''}">${escapeHtml(c.status || 'Đang tiến hành')}</span>`
         }
         ${!bulkDeleteMode ? `<button class="card-del-btn" title="Xóa truyện này khỏi kho" onclick="deleteSingleItem(event, '${escapeAttr(c.id)}', '${escapeAttr(targetRepoKey)}')">🗑️</button>` : ''}
-        <button class="fav-btn ${isFav ? 'is-fav' : ''}" style="top:10px; right:10px;" title="Lưu tủ sách" onclick="toggleFavComic(event, '${c.id}')">
+        <button class="fav-btn ${isFav ? 'is-fav' : ''}" style="top:10px; right:10px;" title="Lưu yêu thích vào kho này" onclick="toggleFavComic(event, '${escapeAttr(c.id)}', '${escapeAttr(targetRepoKey)}')">
           ${isFav ? '❤️' : '🤍'}
         </button>
         <span class="comic-chap-badge">📖 ${(c.chapters || 0).toLocaleString()} chap</span>
@@ -4866,7 +5155,7 @@ function renderCurrentRepo() {
   }
 
   // RENDER DISPATCH
-  if (meta.type === 'video' && (!showOnlyFav || favRepoScope === 'current')) {
+  if (effectiveMeta.type === 'video' && (!showOnlyFav || activeFavScope !== 'all')) {
     if (currentView === 'grid') {
       const grid = document.createElement('div');
       grid.className = 'video-grid';
@@ -4881,13 +5170,14 @@ function renderCurrentRepo() {
       list.className = 'video-list-view';
       filtered.forEach(v => {
         const origRank = data.indexOf(v) + 1;
-        const isFav = favorites.has(v.vid_id);
+        const targetRepoKey = v._repoKey || (activeFavScope !== 'all' ? activeFavScope : currentRepo);
+        const isFav = isItemFavorited(v.vid_id, targetRepoKey);
         const isSelectedDel = bulkDeleteMode && selectedDeleteIds.has(v.vid_id);
         const item = document.createElement('div');
         item.className = 'list-item' + (isSelectedDel ? ' bulk-selected' : '');
         item.onclick = () => {
           if (bulkDeleteMode) toggleSelectForDelete(v.vid_id);
-          else openVideoModal(v, origRank);
+          else openVideoModal({ ...v, _repoKey: targetRepoKey }, origRank);
         };
         item.innerHTML = `
           <div class="list-rank">${bulkDeleteMode ? (isSelectedDel ? '✅' : '☐') : ('#' + origRank)}</div>
@@ -4907,7 +5197,7 @@ function renderCurrentRepo() {
       });
       displayArea.appendChild(list);
     }
-  } else if (meta.type === 'comic' && (!showOnlyFav || favRepoScope === 'current')) {
+  } else if (effectiveMeta.type === 'comic' && (!showOnlyFav || activeFavScope !== 'all')) {
     const grid = document.createElement('div');
     grid.className = 'comic-grid';
     filtered.forEach(c => {
@@ -4964,8 +5254,9 @@ function openVideoModal(video, rank) {
   document.getElementById('modalIframe').src = '';
   document.getElementById('playerBtnText').innerText = '▶ Xem Trước Trên Web';
 
-  // Favorite button & Category in Video Modal
-  const isFav = favorites.has(video.vid_id);
+  // Favorite button & Category in Video Modal (per-repository!)
+  const videoRepoKey = video._repoKey || currentRepo;
+  const isFav = isItemFavorited(video.vid_id, videoRepoKey);
   const favText = document.getElementById('videoModalFavText');
   if (favText) favText.innerText = isFav ? '💔 Bỏ Khỏi Tủ Sách' : '❤️ Lưu Vào Tủ Sách';
   const favRow = document.getElementById('videoModalFavCatRow');
@@ -5006,8 +5297,9 @@ function closeVideoModal(e) {
 
 function toggleFavoriteVideoCurrent() {
   if (!currentVideoObj) return;
-  toggleFavVideo(null, currentVideoObj.vid_id);
-  const isFav = favorites.has(currentVideoObj.vid_id);
+  const repoKey = currentVideoObj._repoKey || currentRepo;
+  toggleFavVideo(null, currentVideoObj.vid_id, repoKey);
+  const isFav = isItemFavorited(currentVideoObj.vid_id, repoKey);
   const favText = document.getElementById('videoModalFavText');
   if (favText) favText.innerText = isFav ? '💔 Bỏ Khỏi Tủ Sách' : '❤️ Lưu Vào Tủ Sách';
   const favRow = document.getElementById('videoModalFavCatRow');
@@ -5035,8 +5327,9 @@ function openComicModal(comic) {
   const genresContainer = document.getElementById('comicModalGenres');
   genresContainer.innerHTML = (comic.genres || []).map(g => `<span class="comic-genre-tag" style="padding:4px 8px; font-size:0.75rem;">${g}</span>`).join('');
 
-  // Favorite & Category in Comic Modal
-  const isFav = favorites.has(comic.id);
+  // Favorite & Category in Comic Modal (per-repository!)
+  const comicRepoKey = comic._repoKey || currentRepo;
+  const isFav = isItemFavorited(comic.id, comicRepoKey);
   const favText = document.getElementById('comicModalFavText');
   if (favText) favText.innerText = isFav ? '💔 Bỏ Khỏi Tủ Sách' : '❤️ Lưu Vào Tủ Sách';
   const favRow = document.getElementById('comicModalFavCatRow');
@@ -5057,8 +5350,9 @@ function closeComicModal(e) {
 
 function toggleFavoriteComicCurrent() {
   if (!currentComicObj) return;
-  toggleFavComic(null, currentComicObj.id);
-  const isFav = favorites.has(currentComicObj.id);
+  const repoKey = currentComicObj._repoKey || currentRepo;
+  toggleFavComic(null, currentComicObj.id, repoKey);
+  const isFav = isItemFavorited(currentComicObj.id, repoKey);
   const favText = document.getElementById('comicModalFavText');
   if (favText) favText.innerText = isFav ? '💔 Bỏ Khỏi Tủ Sách' : '❤️ Lưu Vào Tủ Sách';
   const favRow = document.getElementById('comicModalFavCatRow');
@@ -5070,53 +5364,84 @@ function toggleFavoriteComicCurrent() {
 }
 
 // Favorite Handlers
-function toggleFavVideo(e, vidId) {
+function refreshCurrentRepoFavChipAndStats() {
+  if (currentRepo === 'home' || !repoMeta[currentRepo]) return;
+  const cnt = getRepoFavoritesCount(currentRepo);
+  const favBtn = document.getElementById('favFilterBtn');
+  if (favBtn) favBtn.innerText = `❤️ Yêu thích (${cnt})`;
+}
+
+function toggleFavVideo(e, vidId, repoKeyOverride = null) {
   if (e) e.stopPropagation();
-  let vObj = getRepoData(currentRepo).find(item => item.vid_id === vidId);
+  const targetRepoKey = (repoKeyOverride && repoKeyOverride !== 'all' && repoKeyOverride !== 'home' && repoMeta[repoKeyOverride])
+    ? repoKeyOverride
+    : (currentRepo && currentRepo !== 'home' ? currentRepo : getContentRepoKeys().find(k => getRepoData(k).some(it => it.vid_id === vidId)));
+
+  let vObj = targetRepoKey ? getRepoData(targetRepoKey).find(item => item.vid_id === vidId) : null;
   if (!vObj) {
     vObj = getAllReposData().find(item => item.vid_id === vidId);
   }
 
-  if (favorites.has(vidId)) {
-    favorites.delete(vidId);
-    showToast('Đã xóa khỏi tủ sách', '💔');
+  if (isItemFavorited(vidId, targetRepoKey)) {
+    setItemFavorited(vidId, targetRepoKey, false);
+    showToast(`Đã bỏ yêu thích khỏi ${targetRepoKey && repoMeta[targetRepoKey] ? repoMeta[targetRepoKey].name : 'tủ sách'}`, '💔');
   } else {
-    favorites.add(vidId);
+    setItemFavorited(vidId, targetRepoKey, true);
     const catId = getFavItemCategory(vidId, vObj || {});
     const allCats = getAllFavCategories();
     const catObj = allCats.find(c => c.id === catId) || { name: 'Mục Khác', icon: '📁' };
-    showToast(`Đã lưu vào mục "${catObj.icon} ${catObj.name}"`, catObj.icon);
+    const rName = targetRepoKey && repoMeta[targetRepoKey] ? ` (${repoMeta[targetRepoKey].name})` : '';
+    showToast(`Đã lưu vào "${catObj.icon} ${catObj.name}"${rName}`, catObj.icon);
   }
-  localStorage.setItem('yt_truyen_favs', JSON.stringify(Array.from(favorites)));
   updateNavBadges();
+  refreshCurrentRepoFavChipAndStats();
+  if (currentRepo !== 'home' && !showOnlyFav) setupRepoControls();
   renderCurrentRepo();
 }
 
-function toggleFavComic(e, comicId) {
+function toggleFavComic(e, comicId, repoKeyOverride = null) {
   if (e) e.stopPropagation();
-  let cObj = getRepoData(currentRepo).find(item => item.id === comicId);
+  const targetRepoKey = (repoKeyOverride && repoKeyOverride !== 'all' && repoKeyOverride !== 'home' && repoMeta[repoKeyOverride])
+    ? repoKeyOverride
+    : (currentRepo && currentRepo !== 'home' ? currentRepo : getContentRepoKeys().find(k => getRepoData(k).some(it => it.id === comicId)));
+
+  let cObj = targetRepoKey ? getRepoData(targetRepoKey).find(item => item.id === comicId) : null;
   if (!cObj) {
     cObj = getAllReposData().find(item => item.id === comicId);
   }
 
-  if (favorites.has(comicId)) {
-    favorites.delete(comicId);
-    showToast('Đã xóa khỏi tủ sách', '💔');
+  if (isItemFavorited(comicId, targetRepoKey)) {
+    setItemFavorited(comicId, targetRepoKey, false);
+    showToast(`Đã bỏ yêu thích khỏi ${targetRepoKey && repoMeta[targetRepoKey] ? repoMeta[targetRepoKey].name : 'tủ sách'}`, '💔');
   } else {
-    favorites.add(comicId);
+    setItemFavorited(comicId, targetRepoKey, true);
     const catId = getFavItemCategory(comicId, cObj || {});
     const allCats = getAllFavCategories();
     const catObj = allCats.find(c => c.id === catId) || { name: 'Mục Khác', icon: '📁' };
-    showToast(`Đã lưu vào mục "${catObj.icon} ${catObj.name}"`, catObj.icon);
+    const rName = targetRepoKey && repoMeta[targetRepoKey] ? ` (${repoMeta[targetRepoKey].name})` : '';
+    showToast(`Đã lưu vào "${catObj.icon} ${catObj.name}"${rName}`, catObj.icon);
   }
-  localStorage.setItem('yt_truyen_favs', JSON.stringify(Array.from(favorites)));
   updateNavBadges();
+  refreshCurrentRepoFavChipAndStats();
+  if (currentRepo !== 'home' && !showOnlyFav) setupRepoControls();
   renderCurrentRepo();
 }
 
 function toggleOnlyFavorites() {
   showOnlyFav = !showOnlyFav;
   currentFavCategory = 'all';
+
+  if (showOnlyFav) {
+    // Strictly scope favorites to the current repository when inside a repo!
+    if (currentRepo && currentRepo !== 'home' && repoMeta[currentRepo]) {
+      favRepoScope = currentRepo;
+    } else {
+      // From Homepage, pick the first repo that has favorites (or first repo) so favorites stay neatly separated by repo
+      const keys = getContentRepoKeys();
+      const firstWithFav = keys.find(k => getRepoFavoritesCount(k) > 0);
+      favRepoScope = firstWithFav || keys[0] || 'all';
+    }
+  }
 
   document.querySelectorAll('.sidebar .nav-item').forEach(el => el.classList.remove('active'));
   document.querySelectorAll('.mobile-bottom-tab').forEach(el => el.classList.remove('active'));
@@ -5168,16 +5493,15 @@ function toggleOnlyFavorites() {
 function toggleFavFilter(btn) {
   showOnlyFav = !showOnlyFav;
   currentFavCategory = 'all';
+  // Inside a repo, clicking "❤️ Yêu thích" ALWAYS shows ONLY favorites of THIS repository!
+  if (showOnlyFav && currentRepo && currentRepo !== 'home' && repoMeta[currentRepo]) {
+    favRepoScope = currentRepo;
+  }
   if (btn) btn.classList.toggle('active', showOnlyFav);
 
   document.querySelectorAll('.sidebar .nav-item').forEach(el => el.classList.remove('active'));
-  if (showOnlyFav) {
-    const favNav = document.getElementById('nav-favorites');
-    if (favNav) favNav.classList.add('active');
-  } else {
-    const repoNav = document.getElementById('nav-' + currentRepo);
-    if (repoNav) repoNav.classList.add('active');
-  }
+  const repoNav = document.getElementById('nav-' + currentRepo);
+  if (repoNav) repoNav.classList.add('active');
 
   renderCurrentRepo();
 }
@@ -5453,6 +5777,11 @@ function confirmDeleteRepo(repoKey) {
     delete customReposMeta[repoKey];
     delete cloudDataCache[repoKey];
     delete deletedItemIdsByRepo[repoKey];
+    if (repoFavorites[repoKey]) {
+      delete repoFavorites[repoKey];
+      saveFavoritesToStorageAndCloud();
+    }
+    if (favRepoScope === repoKey) favRepoScope = 'all';
     try { localStorage.removeItem('hyu_repo_' + repoKey); } catch(e) {}
     saveDeletedItemIdsToStorageAndCloud();
     if (cloudDb) {
@@ -5650,10 +5979,9 @@ function deleteSingleItem(e, itemId, repoKeyOverride = null) {
   const idSet = new Set([itemId]);
   const removed = removeItemFromRepoData(targetKey, idSet);
 
-  // Also remove from favorites if present
-  if (favorites.has(itemId)) {
-    favorites.delete(itemId);
-    try { localStorage.setItem('yt_truyen_favs', JSON.stringify(Array.from(favorites))); } catch(err) {}
+  // Also remove from this repository's favorites if present
+  if (isItemFavorited(itemId, targetKey)) {
+    setItemFavorited(itemId, targetKey, false);
   }
 
   if (removed > 0) {
@@ -5702,10 +6030,10 @@ function executeBulkDeleteSelected() {
   let totalRemoved = 0;
   for (let rKey in byRepo) {
     totalRemoved += removeItemFromRepoData(rKey, byRepo[rKey]);
+    byRepo[rKey].forEach(id => {
+      if (isItemFavorited(id, rKey)) setItemFavorited(id, rKey, false);
+    });
   }
-
-  selectedDeleteIds.forEach(id => favorites.delete(id));
-  try { localStorage.setItem('yt_truyen_favs', JSON.stringify(Array.from(favorites))); } catch(e) {}
 
   selectedDeleteIds.clear();
   bulkDeleteMode = false;
@@ -5728,6 +6056,11 @@ function clearAllItemsInCurrentRepo() {
   // Record cleared IDs so background Auto-Sync doesn't immediately refill unless user clicks Sync manually
   deletedItemIdsByRepo[currentRepo] = curData.map(it => it.vid_id || it.id).filter(Boolean);
   saveDeletedItemIdsToStorageAndCloud();
+
+  if (repoFavorites[currentRepo] && repoFavorites[currentRepo].length > 0) {
+    repoFavorites[currentRepo] = [];
+    saveFavoritesToStorageAndCloud();
+  }
 
   saveRepoData(currentRepo, [], true);
   selectedDeleteIds.clear();
@@ -7301,6 +7634,7 @@ function exportDataBackup() {
     exportedAt: new Date().toISOString(),
     customReposMeta,
     repoMetaOverrides,
+    repoFavorites,
     favorites: Array.from(favorites),
     repos: {}
   };
