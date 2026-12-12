@@ -2744,6 +2744,271 @@
     background: var(--primary);
     color: #06080e;
   }
+
+  /* ================== VIDEO MODAL FULL DESCRIPTION & COMMENTS ================== */
+  #modalVideoOverlay .modal-container {
+    max-width: 920px;
+    max-height: 92vh;
+  }
+  .yt-live-stats-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+  .yt-stat-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 11px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.045);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--text-secondary);
+  }
+  .yt-stat-pill strong { color: #f8fafc; }
+  .yt-desc-box {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 14px;
+    padding: 16px;
+    margin-bottom: 18px;
+  }
+  .yt-desc-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+  .yt-desc-content {
+    font-size: 0.9rem;
+    color: var(--text-secondary);
+    line-height: 1.65;
+    white-space: pre-wrap;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+  }
+  .yt-desc-content.collapsed {
+    display: -webkit-box;
+    -webkit-line-clamp: 6;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .yt-timestamp-btn {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 7px;
+    margin: 0 2px;
+    border-radius: 6px;
+    background: rgba(56, 189, 248, 0.16);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    color: #7dd3fc;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: monospace;
+    transition: all 0.15s;
+  }
+  .yt-timestamp-btn:hover {
+    background: var(--primary);
+    color: #06080e;
+  }
+  .yt-rich-link {
+    color: #38bdf8;
+    text-decoration: underline;
+    word-break: break-all;
+  }
+  .yt-tags-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+  }
+  .yt-tag-chip {
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 99px;
+    background: rgba(129, 140, 248, 0.12);
+    border: 1px solid rgba(129, 140, 248, 0.25);
+    color: #c7d2fe;
+  }
+  .yt-comments-section {
+    margin-top: 22px;
+    padding-top: 18px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+  }
+  .yt-comments-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+  .yt-comments-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .yt-comment-search {
+    background: rgba(15, 23, 42, 0.9);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 99px;
+    color: #fff;
+    padding: 6px 12px;
+    font-size: 0.8rem;
+    min-width: 190px;
+    outline: none;
+  }
+  .yt-comment-search:focus { border-color: var(--primary); }
+  .yt-sort-pill {
+    padding: 5px 11px;
+    border-radius: 99px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text-secondary);
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.16s;
+  }
+  .yt-sort-pill.active {
+    background: rgba(56, 189, 248, 0.22);
+    border-color: var(--primary);
+    color: #fff;
+  }
+  .yt-comments-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .yt-comment-card {
+    display: flex;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.025);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+  }
+  .yt-comment-avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    object-fit: cover;
+    flex-shrink: 0;
+    background: linear-gradient(135deg, #0284c7, #6366f1);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-weight: 800;
+    font-size: 0.85rem;
+  }
+  .yt-comment-body { flex: 1; min-width: 0; }
+  .yt-comment-meta {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+    margin-bottom: 5px;
+    font-size: 0.78rem;
+  }
+  .yt-comment-author { font-weight: 800; color: #f8fafc; }
+  .yt-comment-owner-badge {
+    padding: 1px 7px;
+    border-radius: 99px;
+    background: linear-gradient(135deg, #fde047, #f59e0b);
+    color: #06080e;
+    font-size: 0.68rem;
+    font-weight: 800;
+  }
+  .yt-comment-time { color: var(--text-muted); font-size: 0.74rem; }
+  .yt-comment-text {
+    font-size: 0.88rem;
+    color: #e2e8f0;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+  }
+  .yt-comment-footer {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-top: 8px;
+    font-size: 0.76rem;
+    color: var(--text-muted);
+  }
+  .yt-replies-toggle-btn {
+    background: none;
+    border: none;
+    color: #38bdf8;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: 6px;
+  }
+  .yt-replies-toggle-btn:hover { background: rgba(56, 189, 248, 0.14); }
+  .yt-replies-list {
+    margin-top: 10px;
+    padding-left: 12px;
+    border-left: 2px solid rgba(56, 189, 248, 0.25);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .yt-reply-card {
+    display: flex;
+    gap: 9px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.02);
+  }
+  .yt-reply-card .yt-comment-avatar { width: 26px; height: 26px; font-size: 0.72rem; }
+  .yt-comments-footer-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 14px;
+  }
+  .yt-apikey-card {
+    background: linear-gradient(135deg, rgba(14, 165, 233, 0.1), rgba(99, 102, 241, 0.08));
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    border-radius: 12px;
+    padding: 14px;
+    margin-top: 10px;
+  }
+  .yt-apikey-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 8px;
+  }
+  .yt-apikey-input {
+    flex: 1;
+    min-width: 220px;
+    background: rgba(6, 10, 22, 0.9);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 8px;
+    color: #fff;
+    padding: 8px 12px;
+    font-size: 0.82rem;
+    font-family: monospace;
+    outline: none;
+  }
+  .yt-apikey-input:focus { border-color: var(--primary); }
 </style>
 <!-- Firebase Realtime Database & Auth SDK (v9 compat) -->
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
@@ -3010,11 +3275,22 @@
         <span class="genre-badge" id="modalGenre">THỂ LOẠI</span>
       </div>
 
-      <h2 style="font-family:'Plus Jakarta Sans',sans-serif; font-size:1.35rem; font-weight:700; color:#fff; line-height:1.35; margin-bottom:16px;" id="modalTitle">Tên Video</h2>
+      <h2 style="font-family:'Plus Jakarta Sans',sans-serif; font-size:1.35rem; font-weight:700; color:#fff; line-height:1.35; margin-bottom:12px;" id="modalTitle">Tên Video</h2>
 
-      <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:16px; margin-bottom:20px;">
-        <div style="color:var(--primary); font-size:0.8rem; font-weight:700; text-transform:uppercase; margin-bottom:6px;">📖 Tóm Tắt Cốt Truyện Chi Tiết:</div>
-        <p id="modalSynopsis" style="font-size:0.95rem; color:var(--text-secondary); line-height:1.65;"></p>
+      <!-- Live YouTube Statistics Bar -->
+      <div class="yt-live-stats-bar" id="modalYtStatsBar" style="display:none;"></div>
+
+      <!-- Full Real YouTube Description Box -->
+      <div class="yt-desc-box">
+        <div class="yt-desc-header">
+          <div style="color:var(--primary); font-size:0.8rem; font-weight:700; text-transform:uppercase;" id="modalDescLabel">📖 Mô Tả Video Chi Tiết:</div>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <button type="button" class="yt-sort-pill" id="modalCopyDescBtn" onclick="copyFullVideoDesc()" style="display:none;">📋 Copy mô tả</button>
+            <button type="button" class="yt-sort-pill" id="modalToggleDescBtn" onclick="toggleFullVideoDesc()" style="display:none;">▼ Xem toàn bộ mô tả</button>
+          </div>
+        </div>
+        <div id="modalSynopsis" class="yt-desc-content"></div>
+        <div id="modalYtTagsWrap" class="yt-tags-wrap" style="display:none;"></div>
       </div>
 
       <!-- Favorite & Category Row inside Video Modal -->
@@ -3041,6 +3317,27 @@
         <a href="#" target="_blank" class="btn-action-hero highlight" style="justify-content:center; padding:12px; text-decoration:none;" id="modalYtLink">
           <span>▶ Mở Trên YouTube</span>
         </a>
+      </div>
+
+      <!-- Full Real YouTube Comments & Replies Section -->
+      <div class="yt-comments-section" id="modalCommentsSection">
+        <div class="yt-comments-toolbar">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <strong style="color:#fff; font-size:1rem;" id="modalCommentsHeading">💬 Bình Luận YouTube</strong>
+            <span style="font-size:0.76rem; color:var(--text-muted);" id="modalCommentsLoadedBadge"></span>
+          </div>
+          <div class="yt-comments-controls">
+            <input type="text" id="modalCommentSearchInput" class="yt-comment-search" placeholder="🔍 Tìm trong bình luận..." oninput="filterLoadedComments(this.value)">
+            <button type="button" class="yt-sort-pill active" id="commentSortRelevanceBtn" onclick="setCommentSortOrder('relevance')">🔥 Hàng đầu</button>
+            <button type="button" class="yt-sort-pill" id="commentSortTimeBtn" onclick="setCommentSortOrder('time')">🆕 Mới nhất</button>
+            <button type="button" class="yt-sort-pill" onclick="reloadCurrentVideoYouTubeData(true)" title="Tải lại mô tả & bình luận mới nhất">🔄</button>
+          </div>
+        </div>
+
+        <div id="modalCommentsAuthBanner" style="display:none;"></div>
+        <div id="modalCommentsStatus" style="font-size:0.84rem; color:var(--text-secondary); margin-bottom:10px;"></div>
+        <div id="modalCommentsList" class="yt-comments-list"></div>
+        <div id="modalCommentsFooter" class="yt-comments-footer-actions"></div>
       </div>
     </div>
   </div>
@@ -3523,8 +3820,9 @@ let cloudDataCache = {};
 let isCloudActive = false;
 let cloudPermissionError = false;
 let currentAuthUser = null;
-let ytAccessToken = sessionStorage.getItem('hyu_yt_token') || '';
-let ytTokenExpiresAt = parseInt(sessionStorage.getItem('hyu_yt_token_exp') || '0', 10);
+let ytAccessToken = localStorage.getItem('hyu_yt_token') || sessionStorage.getItem('hyu_yt_token') || '';
+let ytTokenExpiresAt = parseInt(localStorage.getItem('hyu_yt_token_exp') || sessionStorage.getItem('hyu_yt_token_exp') || '0', 10);
+let ytPublicApiKey = localStorage.getItem('hyu_yt_public_api_key') || '';
 let myYouTubePlaylists = [];
 let ytChannelInfo = null;
 
@@ -3534,6 +3832,10 @@ try {
     cloudDb = firebase.database();
     if (typeof firebase.auth === 'function') {
       cloudAuth = firebase.auth();
+      // Keep Firebase login persistent permanently across browser restarts!
+      if (firebase.auth.Auth && firebase.auth.Auth.Persistence && cloudAuth.setPersistence) {
+        cloudAuth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(() => {});
+      }
     }
     isCloudActive = true;
     console.log('Firebase Cloud Realtime Database & Auth initialized!');
@@ -3644,6 +3946,12 @@ function listenToCloudRepos() {
     }
     if (Array.isArray(metaVal.customFavCategories)) {
       try { localStorage.setItem('yt_truyen_custom_fav_categories', JSON.stringify(metaVal.customFavCategories)); } catch(e){}
+    }
+    if (typeof metaVal.ytPublicApiKey === 'string' && metaVal.ytPublicApiKey.trim()) {
+      ytPublicApiKey = metaVal.ytPublicApiKey.trim();
+      try { localStorage.setItem('hyu_yt_public_api_key', ytPublicApiKey); } catch(e){}
+      renderYouTubeAuthUI();
+      updateSidebarAccountCard();
     }
     if (metaVal.autoSyncConfig && typeof metaVal.autoSyncConfig === 'object') {
       if (typeof metaVal.autoSyncConfig.enabled === 'boolean') {
@@ -5238,14 +5546,50 @@ function openComicById(comicId) {
 }
 
 let currentVideoObj = null;
+let currentVideoModalSessionId = 0;
+let currentVideoFullDescText = '';
+let currentVideoDescExpanded = false;
+let currentVideoChannelId = '';
+let currentCommentOrder = 'relevance'; // 'relevance' | 'time'
+let currentCommentSearchQuery = '';
+let currentCommentThreads = [];
+let currentCommentNextPageToken = '';
+let currentCommentTotalEstimate = null;
+let isLoadingComments = false;
+let isLoadingAllComments = false;
+let stopLoadingAllCommentsFlag = false;
+
+const ytVideoDetailCache = new Map(); // vidId -> { description, viewCount, likeCount, commentCount, publishedAt, channelId, channelTitle, tags }
+const ytVideoCommentsCache = new Map(); // `${vidId}|${order}` -> { threads, nextPageToken, commentsDisabled }
+
 function openVideoModal(video, rank) {
   currentVideoObj = video;
+  currentVideoModalSessionId++;
+  stopLoadingAllCommentsFlag = true;
+  isLoadingAllComments = false;
+  isLoadingComments = false;
+  currentVideoFullDescText = video.desc || '';
+  currentVideoDescExpanded = false;
+  currentVideoChannelId = '';
+  currentCommentSearchQuery = '';
+  currentCommentThreads = [];
+  currentCommentNextPageToken = '';
+  currentCommentTotalEstimate = null;
+
   document.getElementById('modalRank').innerText = '#' + rank;
   document.getElementById('modalDuration').innerText = '⏱ ' + video.duration;
   document.getElementById('modalChannel').innerText = '📺 ' + (video.channel || 'Kênh mới');
   document.getElementById('modalGenre').innerText = (video.genre || 'Review').toUpperCase();
   document.getElementById('modalTitle').innerText = video.title;
-  document.getElementById('modalSynopsis').innerText = video.desc || 'Tóm tắt nội dung video chi tiết.';
+  document.getElementById('modalDescLabel').innerText = '📖 Mô Tả Video Chi Tiết (đang tải mô tả gốc YouTube...)';
+  document.getElementById('modalSynopsis').className = 'yt-desc-content';
+  document.getElementById('modalSynopsis').innerHTML = formatYouTubeRichText(video.desc || 'Đang tải mô tả chi tiết từ YouTube...');
+  document.getElementById('modalToggleDescBtn').style.display = 'none';
+  document.getElementById('modalCopyDescBtn').style.display = 'none';
+  document.getElementById('modalYtTagsWrap').style.display = 'none';
+  document.getElementById('modalYtStatsBar').style.display = 'none';
+  document.getElementById('modalYtStatsBar').innerHTML = '';
+
   document.getElementById('modalHeroImg').src = video.thumb_high || video.thumb;
   document.getElementById('modalYtLink').href = video.link;
 
@@ -5253,6 +5597,19 @@ function openVideoModal(video, rank) {
   document.getElementById('modalPlayerBox').style.display = 'none';
   document.getElementById('modalIframe').src = '';
   document.getElementById('playerBtnText').innerText = '▶ Xem Trước Trên Web';
+
+  // Reset Comments UI
+  const searchInp = document.getElementById('modalCommentSearchInput');
+  if (searchInp) searchInp.value = '';
+  document.getElementById('commentSortRelevanceBtn')?.classList.toggle('active', currentCommentOrder === 'relevance');
+  document.getElementById('commentSortTimeBtn')?.classList.toggle('active', currentCommentOrder === 'time');
+  document.getElementById('modalCommentsHeading').innerText = '💬 Bình Luận YouTube';
+  document.getElementById('modalCommentsLoadedBadge').innerText = '';
+  document.getElementById('modalCommentsAuthBanner').style.display = 'none';
+  document.getElementById('modalCommentsAuthBanner').innerHTML = '';
+  document.getElementById('modalCommentsStatus').innerHTML = '⏳ Đang tải mô tả &amp; bình luận từ YouTube...';
+  document.getElementById('modalCommentsList').innerHTML = '';
+  document.getElementById('modalCommentsFooter').innerHTML = '';
 
   // Favorite button & Category in Video Modal (per-repository!)
   const videoRepoKey = video._repoKey || currentRepo;
@@ -5268,18 +5625,27 @@ function openVideoModal(video, rank) {
 
   document.getElementById('modalVideoOverlay').classList.add('active');
   document.body.style.overflow = 'hidden';
+
+  if (video.vid_id) {
+    loadVideoModalYouTubeData(video.vid_id, currentVideoModalSessionId, false);
+  } else {
+    document.getElementById('modalDescLabel').innerText = '📖 Tóm Tắt Cốt Truyện:';
+    document.getElementById('modalCommentsStatus').innerText = 'Video này không có YouTube Video ID hợp lệ.';
+  }
 }
 
-function toggleVideoPlayer() {
+function toggleVideoPlayer(startSeconds = 0) {
   const hero = document.getElementById('modalHeroBox');
   const player = document.getElementById('modalPlayerBox');
   const iframe = document.getElementById('modalIframe');
   const btnText = document.getElementById('playerBtnText');
+  if (!currentVideoObj || !currentVideoObj.vid_id) return;
 
-  if (player.style.display === 'none') {
+  if (player.style.display === 'none' || startSeconds > 0) {
     hero.style.display = 'none';
     player.style.display = 'block';
-    iframe.src = `https://www.youtube-nocookie.com/embed/${currentVideoObj.vid_id}?autoplay=1`;
+    const startParam = startSeconds > 0 ? `&start=${Math.floor(startSeconds)}` : '';
+    iframe.src = `https://www.youtube-nocookie.com/embed/${currentVideoObj.vid_id}?autoplay=1${startParam}`;
     btnText.innerText = 'Ẩn Trình Phát';
   } else {
     hero.style.display = 'block';
@@ -5289,10 +5655,593 @@ function toggleVideoPlayer() {
   }
 }
 
+function jumpVideoPlayerTo(seconds) {
+  if (!currentVideoObj || !currentVideoObj.vid_id) return;
+  toggleVideoPlayer(seconds);
+  const container = document.querySelector('#modalVideoOverlay .modal-container');
+  if (container) container.scrollTo({ top: 0, behavior: 'smooth' });
+  showToast(`⏩ Đã tua tới mốc ${formatDurationSec(seconds)}`, '⏱️');
+}
+
 function closeVideoModal(e) {
+  currentVideoModalSessionId++;
+  stopLoadingAllCommentsFlag = true;
+  isLoadingAllComments = false;
   document.getElementById('modalVideoOverlay').classList.remove('active');
   document.body.style.overflow = '';
   document.getElementById('modalIframe').src = '';
+}
+
+function formatViNumber(num) {
+  const n = Number(num);
+  if (!Number.isFinite(n)) return '0';
+  return n.toLocaleString('vi-VN');
+}
+
+function formatYtDateVi(isoStr) {
+  if (!isoStr) return '';
+  try {
+    const d = new Date(isoStr);
+    if (isNaN(d.getTime())) return '';
+    const diffSec = Math.max(0, Math.floor((Date.now() - d.getTime()) / 1000));
+    if (diffSec < 60) return 'vừa xong';
+    if (diffSec < 3600) return `${Math.floor(diffSec / 60)} phút trước`;
+    if (diffSec < 86400) return `${Math.floor(diffSec / 3600)} giờ trước`;
+    if (diffSec < 2592000) return `${Math.floor(diffSec / 86400)} ngày trước`;
+    if (diffSec < 31536000) return `${Math.floor(diffSec / 2592000)} tháng trước`;
+    return `${Math.floor(diffSec / 31536000)} năm trước`;
+  } catch(e) { return ''; }
+}
+
+function formatYtExactDate(isoStr) {
+  if (!isoStr) return '';
+  try {
+    const d = new Date(isoStr);
+    if (isNaN(d.getTime())) return '';
+    return d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  } catch(e) { return ''; }
+}
+
+function parseTimestampToSec(ts) {
+  const parts = String(ts || '').split(':').map(n => parseInt(n, 10));
+  if (parts.some(n => !Number.isFinite(n))) return 0;
+  if (parts.length === 2) return parts[0] * 60 + parts[1];
+  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  return 0;
+}
+
+function formatYouTubeRichText(rawText) {
+  const safe = escapeHtml(rawText || '');
+  // 1. Auto-link http/https URLs cleanly
+  const withLinks = safe.replace(/(https?:\/\/[^\s<]+)/g, url => {
+    const cleanUrl = url.replace(/[.,;!?)]+$/, '');
+    const trailing = url.slice(cleanUrl.length);
+    return `<a href="${cleanUrl}" target="_blank" rel="noopener noreferrer" class="yt-rich-link">${cleanUrl}</a>${trailing}`;
+  });
+  // 2. Convert timestamps (e.g. 00:00, 12:34, 1:23:45, 104:08:48) outside links & HTML tags into clickable jump buttons
+  return withLinks.replace(/(<a\b[^>]*>[\s\S]*?<\/a>|<[^>]+>)|(\b(?:\d{1,3}:)?[0-5]?\d:[0-5]\d\b)/g, (match, htmlTag, ts) => {
+    if (htmlTag) return htmlTag;
+    const sec = parseTimestampToSec(ts);
+    return `<button type="button" class="yt-timestamp-btn" onclick="jumpVideoPlayerTo(${sec})" title="Tua trình phát tới ${ts}">${ts}</button>`;
+  });
+}
+
+function renderVideoDescriptionFromYT(detail) {
+  const statsBar = document.getElementById('modalYtStatsBar');
+  const descLabel = document.getElementById('modalDescLabel');
+  const descEl = document.getElementById('modalSynopsis');
+  const toggleBtn = document.getElementById('modalToggleDescBtn');
+  const copyBtn = document.getElementById('modalCopyDescBtn');
+  const tagsWrap = document.getElementById('modalYtTagsWrap');
+
+  currentVideoChannelId = detail.channelId || '';
+  if (detail.channelTitle) {
+    document.getElementById('modalChannel').innerText = '📺 ' + detail.channelTitle;
+  }
+
+  // Stats strip
+  const pills = [];
+  if (detail.viewCount !== null && detail.viewCount !== undefined) {
+    pills.push(`<span class="yt-stat-pill">👁️ <strong>${formatViNumber(detail.viewCount)}</strong> lượt xem</span>`);
+  }
+  if (detail.likeCount !== null && detail.likeCount !== undefined) {
+    pills.push(`<span class="yt-stat-pill">👍 <strong>${formatViNumber(detail.likeCount)}</strong> thích</span>`);
+  }
+  if (detail.commentCount !== null && detail.commentCount !== undefined) {
+    currentCommentTotalEstimate = Number(detail.commentCount);
+    pills.push(`<span class="yt-stat-pill">💬 <strong>${formatViNumber(detail.commentCount)}</strong> bình luận</span>`);
+    document.getElementById('modalCommentsHeading').innerText = `💬 Bình Luận YouTube (${formatViNumber(detail.commentCount)})`;
+  }
+  if (detail.publishedAt) {
+    pills.push(`<span class="yt-stat-pill" title="${escapeAttr(formatYtExactDate(detail.publishedAt))}">📅 Đăng: <strong>${escapeHtml(formatYtExactDate(detail.publishedAt))}</strong> (${escapeHtml(formatYtDateVi(detail.publishedAt))})</span>`);
+  }
+  if (pills.length > 0) {
+    statsBar.innerHTML = pills.join('');
+    statsBar.style.display = 'flex';
+  }
+
+  // Full description
+  const fullDesc = (detail.description || '').trim();
+  currentVideoFullDescText = fullDesc || (currentVideoObj ? currentVideoObj.desc : '') || 'Video này không có mô tả trên YouTube.';
+  descLabel.innerText = fullDesc ? '📖 Mô Tả Đầy Đủ Từ YouTube (Bấm mốc giờ để tua nhanh):' : '📖 Mô Tả Video:';
+  descEl.innerHTML = formatYouTubeRichText(currentVideoFullDescText);
+
+  const isLong = currentVideoFullDescText.split('\n').length > 6 || currentVideoFullDescText.length > 380;
+  currentVideoDescExpanded = !isLong;
+  descEl.classList.toggle('collapsed', isLong);
+  toggleBtn.style.display = isLong ? 'inline-flex' : 'none';
+  toggleBtn.innerText = '▼ Xem toàn bộ mô tả';
+  copyBtn.style.display = fullDesc ? 'inline-flex' : 'none';
+
+  // Tags
+  const tags = Array.isArray(detail.tags) ? detail.tags.slice(0, 14) : [];
+  if (tags.length > 0) {
+    tagsWrap.innerHTML = tags.map(t => `<span class="yt-tag-chip">#${escapeHtml(t)}</span>`).join('');
+    tagsWrap.style.display = 'flex';
+  } else {
+    tagsWrap.style.display = 'none';
+  }
+}
+
+function toggleFullVideoDesc() {
+  const descEl = document.getElementById('modalSynopsis');
+  const toggleBtn = document.getElementById('modalToggleDescBtn');
+  currentVideoDescExpanded = !currentVideoDescExpanded;
+  descEl.classList.toggle('collapsed', !currentVideoDescExpanded);
+  toggleBtn.innerText = currentVideoDescExpanded ? '▲ Thu gọn mô tả' : '▼ Xem toàn bộ mô tả';
+}
+
+function copyFullVideoDesc() {
+  if (!currentVideoFullDescText) return;
+  navigator.clipboard.writeText(currentVideoFullDescText).then(() => {
+    showToast('📋 Đã copy toàn bộ mô tả video!', '📋');
+  }).catch(() => {});
+}
+
+function renderVideoAuthPromptBox(reasonCode, customMsg) {
+  const banner = document.getElementById('modalCommentsAuthBanner');
+  if (!banner) return;
+  const needScope = reasonCode === 'insufficient_scope';
+  const titleText = needScope
+    ? '🔐 Cần cấp thêm quyền đọc bình luận (hoặc dán YouTube API Key để dùng VĨNH VIỄN không cần đăng nhập lại!)'
+    : '🔑 Cài YouTube API Key 1 lần để xem Mô tả & Tất cả bình luận VĨNH VIỄN (không bao giờ hỏi đăng nhập nữa!)';
+
+  banner.style.display = 'block';
+  banner.innerHTML = `
+    <div class="yt-apikey-card">
+      <div style="font-weight:800; color:#fff; font-size:0.88rem; margin-bottom:6px;">${titleText}</div>
+      ${customMsg ? `<div style="font-size:0.78rem; color:#fcd34d; margin-bottom:8px;">ℹ️ ${escapeHtml(customMsg)}</div>` : ''}
+      <div style="font-size:0.8rem; color:var(--text-secondary); line-height:1.55;">
+        <strong>Cách 1 (Khuyên dùng — Vĩnh viễn 0 lần đăng nhập):</strong> Vào
+        <a href="https://console.cloud.google.com/apis/credentials?project=huy-truyen" target="_blank" rel="noopener" class="yt-rich-link">Google Cloud Credentials (huy-truyen)</a>
+        ➔ bấm <strong>+ Create Credentials → API Key</strong> (hoặc mở khóa cũ và thêm quyền <em>YouTube Data API v3</em>) ➔ dán vào ô dưới đây (tự lưu lên Cloud cho mọi máy):
+      </div>
+      <div class="yt-apikey-row">
+        <input type="text" id="modalYtApiKeyInput" class="yt-apikey-input" placeholder="Dán YouTube API Key (AIzaSy...) vào đây..." value="${escapeAttr(ytPublicApiKey)}">
+        <button type="button" class="btn-action-hero highlight" style="padding:8px 14px; font-size:0.8rem;" onclick="saveAndVerifyYtPublicApiKey('modalYtApiKeyInput')">💾 Lưu &amp; Tải Ngay</button>
+      </div>
+      <div style="margin-top:10px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.08); display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+        <span style="font-size:0.78rem; color:var(--text-muted);">Hoặc dùng tạm tài khoản Google (sẽ hỏi lại sau ~1 tiếng):</span>
+        <button type="button" class="btn-action-hero" style="padding:6px 12px; font-size:0.78rem;" onclick="connectGoogleForVideoModal(${needScope ? 'true' : 'false'})">
+          🔐 ${needScope ? 'Cấp quyền đọc bình luận Google' : 'Đăng nhập Google tạm thời'}
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+async function connectGoogleForVideoModal(forceConsent = false) {
+  const ok = await signInWithGoogleYouTube(forceConsent);
+  if (ok && currentVideoObj && currentVideoObj.vid_id) {
+    loadVideoModalYouTubeData(currentVideoObj.vid_id, currentVideoModalSessionId, true);
+  }
+}
+
+async function reloadCurrentVideoYouTubeData(forceRefresh = true) {
+  if (!currentVideoObj || !currentVideoObj.vid_id) return;
+  loadVideoModalYouTubeData(currentVideoObj.vid_id, currentVideoModalSessionId, forceRefresh);
+}
+
+async function loadVideoModalYouTubeData(vidId, sessionId, forceRefresh = false) {
+  if (!vidId || sessionId !== currentVideoModalSessionId) return;
+
+  const statusEl = document.getElementById('modalCommentsStatus');
+  const authBanner = document.getElementById('modalCommentsAuthBanner');
+  authBanner.style.display = 'none';
+
+  // 1. Fetch full video details (description, views, likes, commentCount, tags)
+  let detailLoaded = false;
+  if (!forceRefresh && ytVideoDetailCache.has(vidId)) {
+    renderVideoDescriptionFromYT(ytVideoDetailCache.get(vidId));
+    detailLoaded = true;
+  } else {
+    try {
+      const res = await ytApiFetchPublic('videos', { part: 'snippet,statistics', id: vidId });
+      if (sessionId !== currentVideoModalSessionId) return;
+      if (res && res.items && res.items.length > 0) {
+        const item = res.items[0];
+        const sn = item.snippet || {};
+        const st = item.statistics || {};
+        const detail = {
+          description: sn.description || '',
+          publishedAt: sn.publishedAt || '',
+          channelId: sn.channelId || '',
+          channelTitle: sn.channelTitle || '',
+          tags: Array.isArray(sn.tags) ? sn.tags : [],
+          viewCount: st.viewCount !== undefined ? Number(st.viewCount) : null,
+          likeCount: st.likeCount !== undefined ? Number(st.likeCount) : null,
+          commentCount: st.commentCount !== undefined ? Number(st.commentCount) : null
+        };
+        ytVideoDetailCache.set(vidId, detail);
+        renderVideoDescriptionFromYT(detail);
+        detailLoaded = true;
+      } else {
+        document.getElementById('modalDescLabel').innerText = '📖 Mô Tả Video (video có thể ở chế độ riêng tư/đã ẩn):';
+      }
+    } catch (err) {
+      if (sessionId !== currentVideoModalSessionId) return;
+      document.getElementById('modalDescLabel').innerText = '📖 Tóm Tắt Sẵn Có (chưa kết nối được mô tả gốc YouTube):';
+      if (err && (err.reason === 'auth_needed' || err.reason === 'api_disabled' || err.httpStatus === 401 || err.httpStatus === 403)) {
+        renderVideoAuthPromptBox(err.reason === 'insufficient_scope' ? 'insufficient_scope' : 'auth_needed', err.message);
+        statusEl.innerHTML = '';
+        return;
+      }
+    }
+  }
+
+  // 2. Fetch comments (cached or fresh page 1)
+  const cacheKey = `${vidId}|${currentCommentOrder}`;
+  if (!forceRefresh && ytVideoCommentsCache.has(cacheKey)) {
+    const cached = ytVideoCommentsCache.get(cacheKey);
+    currentCommentThreads = cached.threads.slice();
+    currentCommentNextPageToken = cached.nextPageToken || '';
+    if (cached.commentsDisabled) {
+      statusEl.innerHTML = '🔕 Chủ kênh đã tắt bình luận cho video này.';
+      document.getElementById('modalCommentsList').innerHTML = '';
+      document.getElementById('modalCommentsFooter').innerHTML = '';
+      return;
+    }
+    statusEl.innerHTML = '';
+    renderCommentsList();
+    return;
+  }
+
+  currentCommentThreads = [];
+  currentCommentNextPageToken = '';
+  await loadVideoCommentsPage(vidId, sessionId, true);
+}
+
+async function loadVideoCommentsPage(vidId, sessionId, isFirstPage = false) {
+  if (!vidId || sessionId !== currentVideoModalSessionId || isLoadingComments) return false;
+  isLoadingComments = true;
+
+  const statusEl = document.getElementById('modalCommentsStatus');
+  if (isFirstPage) {
+    statusEl.innerHTML = '⏳ Đang tải bình luận từ YouTube...';
+  }
+  renderCommentsFooter();
+
+  try {
+    const params = {
+      part: 'snippet,replies',
+      videoId: vidId,
+      maxResults: '100',
+      order: currentCommentOrder,
+      textFormat: 'plainText'
+    };
+    if (!isFirstPage && currentCommentNextPageToken) {
+      params.pageToken = currentCommentNextPageToken;
+    }
+
+    const res = await ytApiFetchPublic('commentThreads', params);
+    if (sessionId !== currentVideoModalSessionId) return false;
+
+    const items = Array.isArray(res.items) ? res.items : [];
+    const seenIds = new Set(currentCommentThreads.map(t => t.id));
+    items.forEach(item => {
+      if (!item || !item.id || seenIds.has(item.id)) return;
+      seenIds.add(item.id);
+      const top = item.snippet && item.snippet.topLevelComment && item.snippet.topLevelComment.snippet || {};
+      const inlineReplies = ((item.replies && item.replies.comments) || []).map(rc => {
+        const rs = rc.snippet || {};
+        return {
+          id: rc.id,
+          author: rs.authorDisplayName || 'Người xem',
+          authorAvatar: rs.authorProfileImageUrl || '',
+          authorChannelId: (rs.authorChannelId && rs.authorChannelId.value) || '',
+          text: rs.textOriginal || rs.textDisplay || '',
+          likeCount: Number(rs.likeCount) || 0,
+          publishedAt: rs.publishedAt || '',
+          updatedAt: rs.updatedAt || ''
+        };
+      });
+      currentCommentThreads.push({
+        id: item.id,
+        author: top.authorDisplayName || 'Người xem',
+        authorAvatar: top.authorProfileImageUrl || '',
+        authorChannelId: (top.authorChannelId && top.authorChannelId.value) || '',
+        text: top.textOriginal || top.textDisplay || '',
+        likeCount: Number(top.likeCount) || 0,
+        publishedAt: top.publishedAt || '',
+        updatedAt: top.updatedAt || '',
+        totalReplyCount: Number(item.snippet && item.snippet.totalReplyCount) || inlineReplies.length,
+        replies: inlineReplies,
+        allRepliesLoaded: inlineReplies.length >= (Number(item.snippet && item.snippet.totalReplyCount) || 0),
+        repliesExpanded: false,
+        loadingReplies: false
+      });
+    });
+
+    currentCommentNextPageToken = res.nextPageToken || '';
+    const cacheKey = `${vidId}|${currentCommentOrder}`;
+    ytVideoCommentsCache.set(cacheKey, {
+      threads: currentCommentThreads.slice(),
+      nextPageToken: currentCommentNextPageToken,
+      commentsDisabled: false
+    });
+
+    statusEl.innerHTML = '';
+    isLoadingComments = false;
+    renderCommentsList();
+    return Boolean(currentCommentNextPageToken);
+  } catch (err) {
+    isLoadingComments = false;
+    if (sessionId !== currentVideoModalSessionId) return false;
+    const cacheKey = `${vidId}|${currentCommentOrder}`;
+    if (err && err.reason === 'comments_disabled') {
+      ytVideoCommentsCache.set(cacheKey, { threads: [], nextPageToken: '', commentsDisabled: true });
+      statusEl.innerHTML = '🔕 Chủ kênh đã tắt bình luận cho video này.';
+      document.getElementById('modalCommentsList').innerHTML = '';
+      document.getElementById('modalCommentsFooter').innerHTML = '';
+      return false;
+    }
+    if (err && (err.reason === 'insufficient_scope' || err.reason === 'auth_needed' || err.reason === 'api_disabled' || err.httpStatus === 401 || err.httpStatus === 403)) {
+      renderVideoAuthPromptBox(err.reason === 'insufficient_scope' ? 'insufficient_scope' : 'auth_needed', err.message);
+      statusEl.innerHTML = '';
+      renderCommentsFooter();
+      return false;
+    }
+    statusEl.innerHTML = `<span style="color:#fca5a5;">⚠️ Không tải được bình luận: ${escapeHtml(err && err.message || 'Lỗi mạng')}</span>`;
+    renderCommentsFooter();
+    return false;
+  }
+}
+
+async function loadMoreVideoComments() {
+  if (!currentVideoObj || !currentVideoObj.vid_id || !currentCommentNextPageToken) return;
+  await loadVideoCommentsPage(currentVideoObj.vid_id, currentVideoModalSessionId, false);
+}
+
+async function loadAllVideoComments() {
+  if (!currentVideoObj || !currentVideoObj.vid_id || isLoadingAllComments) return;
+  const vidId = currentVideoObj.vid_id;
+  const sessionId = currentVideoModalSessionId;
+  isLoadingAllComments = true;
+  stopLoadingAllCommentsFlag = false;
+  renderCommentsFooter();
+
+  let safetyPages = 0;
+  while (!stopLoadingAllCommentsFlag && sessionId === currentVideoModalSessionId && currentCommentNextPageToken && safetyPages < 40) {
+    safetyPages++;
+    const hasMore = await loadVideoCommentsPage(vidId, sessionId, false);
+    if (!hasMore) break;
+    await new Promise(r => setTimeout(r, 120));
+  }
+
+  if (sessionId === currentVideoModalSessionId) {
+    isLoadingAllComments = false;
+    renderCommentsFooter();
+    if (!currentCommentNextPageToken) {
+      showToast(`✅ Đã tải toàn bộ ${currentCommentThreads.length} bình luận gốc của video!`, '💬');
+    } else if (stopLoadingAllCommentsFlag) {
+      showToast(`⏹️ Đã dừng — hiện đang có ${currentCommentThreads.length} bình luận!`, '💬');
+    }
+  }
+}
+
+function stopLoadingAllComments() {
+  stopLoadingAllCommentsFlag = true;
+}
+
+function setCommentSortOrder(order) {
+  if (order !== 'relevance' && order !== 'time') return;
+  if (currentCommentOrder === order) return;
+  currentCommentOrder = order;
+  stopLoadingAllCommentsFlag = true;
+  isLoadingAllComments = false;
+  document.getElementById('commentSortRelevanceBtn')?.classList.toggle('active', order === 'relevance');
+  document.getElementById('commentSortTimeBtn')?.classList.toggle('active', order === 'time');
+  if (currentVideoObj && currentVideoObj.vid_id) {
+    loadVideoModalYouTubeData(currentVideoObj.vid_id, currentVideoModalSessionId, false);
+  }
+}
+
+function filterLoadedComments(query) {
+  currentCommentSearchQuery = (query || '').trim().toLowerCase();
+  renderCommentsList();
+}
+
+async function toggleCommentReplies(threadId) {
+  const th = currentCommentThreads.find(t => t.id === threadId);
+  if (!th) return;
+
+  if (th.repliesExpanded) {
+    th.repliesExpanded = false;
+    renderCommentsList();
+    return;
+  }
+
+  th.repliesExpanded = true;
+  if (!th.allRepliesLoaded && th.totalReplyCount > th.replies.length) {
+    th.loadingReplies = true;
+    renderCommentsList();
+    const sessionId = currentVideoModalSessionId;
+    try {
+      const fetched = [];
+      let pageTok = '';
+      let guard = 0;
+      do {
+        guard++;
+        const params = { part: 'snippet', parentId: threadId, maxResults: '100', textFormat: 'plainText' };
+        if (pageTok) params.pageToken = pageTok;
+        const res = await ytApiFetchPublic('comments', params);
+        if (sessionId !== currentVideoModalSessionId) return;
+        (res.items || []).forEach(rc => {
+          const rs = rc.snippet || {};
+          fetched.push({
+            id: rc.id,
+            author: rs.authorDisplayName || 'Người xem',
+            authorAvatar: rs.authorProfileImageUrl || '',
+            authorChannelId: (rs.authorChannelId && rs.authorChannelId.value) || '',
+            text: rs.textOriginal || rs.textDisplay || '',
+            likeCount: Number(rs.likeCount) || 0,
+            publishedAt: rs.publishedAt || '',
+            updatedAt: rs.updatedAt || ''
+          });
+        });
+        pageTok = res.nextPageToken || '';
+      } while (pageTok && guard < 10);
+
+      th.replies = fetched;
+      th.allRepliesLoaded = true;
+    } catch (err) {
+      showToast('⚠️ Không tải thêm được phản hồi: ' + (err.message || ''), '⚠️');
+    } finally {
+      th.loadingReplies = false;
+    }
+  }
+  renderCommentsList();
+}
+
+function renderCommentAvatarHtml(avatarUrl, authorName) {
+  const initial = escapeHtml((authorName || '?').trim().charAt(0).toUpperCase() || '?');
+  if (avatarUrl) {
+    return `<img class="yt-comment-avatar" src="${escapeAttr(avatarUrl)}" loading="lazy" alt="${initial}" onerror="this.outerHTML='<div class=yt-comment-avatar>${initial}</div>'">`;
+  }
+  return `<div class="yt-comment-avatar">${initial}</div>`;
+}
+
+function renderCommentsList() {
+  const listEl = document.getElementById('modalCommentsList');
+  const badgeEl = document.getElementById('modalCommentsLoadedBadge');
+  const statusEl = document.getElementById('modalCommentsStatus');
+  if (!listEl) return;
+
+  const q = currentCommentSearchQuery;
+  const visible = q
+    ? currentCommentThreads.filter(t => {
+        const inTop = (t.author + ' ' + t.text).toLowerCase().includes(q);
+        const inRep = (t.replies || []).some(r => (r.author + ' ' + r.text).toLowerCase().includes(q));
+        return inTop || inRep;
+      })
+    : currentCommentThreads;
+
+  if (badgeEl) {
+    const totalTxt = currentCommentTotalEstimate !== null ? ` / ${formatViNumber(currentCommentTotalEstimate)}` : '';
+    badgeEl.innerText = currentCommentThreads.length > 0
+      ? (q ? `Khớp ${visible.length} trong ${currentCommentThreads.length} bình luận đã tải` : `Đã tải ${currentCommentThreads.length}${totalTxt}`)
+      : '';
+  }
+
+  if (currentCommentThreads.length === 0) {
+    listEl.innerHTML = '';
+    if (!statusEl.innerHTML) {
+      statusEl.innerHTML = '💬 Video này chưa có bình luận nào.';
+    }
+    renderCommentsFooter();
+    return;
+  }
+
+  if (visible.length === 0) {
+    listEl.innerHTML = `<div style="padding:16px; text-align:center; color:var(--text-muted); font-size:0.86rem;">Không tìm thấy bình luận nào chứa "${escapeHtml(q)}" trong ${currentCommentThreads.length} bình luận đã tải.${currentCommentNextPageToken ? ' Hãy bấm "Tải tất cả bình luận" để tìm sâu hơn!' : ''}</div>`;
+    renderCommentsFooter();
+    return;
+  }
+
+  listEl.innerHTML = visible.map(th => {
+    const isOwner = Boolean(currentVideoChannelId && th.authorChannelId === currentVideoChannelId);
+    const editedTag = th.updatedAt && th.publishedAt && th.updatedAt !== th.publishedAt ? ' (đã chỉnh sửa)' : '';
+    const replyBtnHtml = th.totalReplyCount > 0
+      ? `<button type="button" class="yt-replies-toggle-btn" onclick="toggleCommentReplies('${escapeAttr(th.id)}')">
+          ${th.repliesExpanded ? '▲ Ẩn' : '💬 Xem'} ${th.totalReplyCount} phản hồi
+        </button>`
+      : '';
+
+    let repliesBlockHtml = '';
+    if (th.repliesExpanded) {
+      if (th.loadingReplies) {
+        repliesBlockHtml = `<div class="yt-replies-list"><div style="font-size:0.78rem; color:var(--primary);">⏳ Đang tải toàn bộ ${th.totalReplyCount} phản hồi...</div></div>`;
+      } else {
+        repliesBlockHtml = `<div class="yt-replies-list">` + (th.replies || []).map(rp => {
+          const rpOwner = Boolean(currentVideoChannelId && rp.authorChannelId === currentVideoChannelId);
+          return `
+            <div class="yt-reply-card">
+              ${renderCommentAvatarHtml(rp.authorAvatar, rp.author)}
+              <div class="yt-comment-body">
+                <div class="yt-comment-meta">
+                  <span class="yt-comment-author">${escapeHtml(rp.author)}</span>
+                  ${rpOwner ? '<span class="yt-comment-owner-badge">✓ Chủ kênh</span>' : ''}
+                  <span class="yt-comment-time" title="${escapeAttr(formatYtExactDate(rp.publishedAt))}">${escapeHtml(formatYtDateVi(rp.publishedAt))}</span>
+                </div>
+                <div class="yt-comment-text">${formatYouTubeRichText(rp.text)}</div>
+                ${rp.likeCount > 0 ? `<div class="yt-comment-footer"><span>👍 ${formatViNumber(rp.likeCount)}</span></div>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('') + `</div>`;
+      }
+    }
+
+    return `
+      <div class="yt-comment-card">
+        ${renderCommentAvatarHtml(th.authorAvatar, th.author)}
+        <div class="yt-comment-body">
+          <div class="yt-comment-meta">
+            <span class="yt-comment-author">${escapeHtml(th.author)}</span>
+            ${isOwner ? '<span class="yt-comment-owner-badge">✓ Chủ kênh</span>' : ''}
+            <span class="yt-comment-time" title="${escapeAttr(formatYtExactDate(th.publishedAt))}">${escapeHtml(formatYtDateVi(th.publishedAt))}${editedTag}</span>
+          </div>
+          <div class="yt-comment-text">${formatYouTubeRichText(th.text)}</div>
+          <div class="yt-comment-footer">
+            <span>👍 ${formatViNumber(th.likeCount)}</span>
+            ${replyBtnHtml}
+          </div>
+          ${repliesBlockHtml}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  renderCommentsFooter();
+}
+
+function renderCommentsFooter() {
+  const footer = document.getElementById('modalCommentsFooter');
+  if (!footer) return;
+
+  if (isLoadingAllComments) {
+    const estTxt = currentCommentTotalEstimate ? ` / ~${formatViNumber(currentCommentTotalEstimate)}` : '';
+    footer.innerHTML = `
+      <span style="font-size:0.82rem; color:var(--primary); font-weight:700;">⏳ Đang tải toàn bộ bình luận (${currentCommentThreads.length}${estTxt})...</span>
+      <button type="button" class="btn-action-hero btn-danger-hero" style="padding:7px 14px; font-size:0.8rem;" onclick="stopLoadingAllComments()">⏹️ Dừng tải</button>
+    `;
+    return;
+  }
+
+  if (currentCommentNextPageToken) {
+    footer.innerHTML = `
+      <button type="button" class="btn-action-hero" style="padding:8px 16px; font-size:0.82rem;" onclick="loadMoreVideoComments()" ${isLoadingComments ? 'disabled' : ''}>
+        ${isLoadingComments ? '⏳ Đang tải...' : '⬇️ Tải thêm (+100 bình luận)'}
+      </button>
+      <button type="button" class="btn-action-hero highlight" style="padding:8px 16px; font-size:0.82rem;" onclick="loadAllVideoComments()" ${isLoadingComments ? 'disabled' : ''}>
+        ⚡ Tải TẤT CẢ bình luận
+      </button>
+    `;
+  } else if (currentCommentThreads.length > 0) {
+    footer.innerHTML = `<span style="font-size:0.78rem; color:var(--text-muted);">✓ Đã hiển thị toàn bộ ${currentCommentThreads.length} bình luận gốc của video này.</span>`;
+  } else {
+    footer.innerHTML = '';
+  }
 }
 
 function toggleFavoriteVideoCurrent() {
@@ -6083,17 +7032,66 @@ function hasValidYouTubeToken() {
 
 function saveYouTubeToken(token) {
   ytAccessToken = token || '';
-  // Google OAuth access tokens expire after ~60 mins; refresh safely after 50 mins
-  ytTokenExpiresAt = token ? (Date.now() + 50 * 60 * 1000) : 0;
+  // Google OAuth access tokens expire after ~60 mins; persist in localStorage so closing tabs within the window keeps it active
+  ytTokenExpiresAt = token ? (Date.now() + 55 * 60 * 1000) : 0;
   try {
     if (token) {
+      localStorage.setItem('hyu_yt_token', token);
+      localStorage.setItem('hyu_yt_token_exp', String(ytTokenExpiresAt));
       sessionStorage.setItem('hyu_yt_token', token);
       sessionStorage.setItem('hyu_yt_token_exp', String(ytTokenExpiresAt));
     } else {
+      localStorage.removeItem('hyu_yt_token');
+      localStorage.removeItem('hyu_yt_token_exp');
       sessionStorage.removeItem('hyu_yt_token');
       sessionStorage.removeItem('hyu_yt_token_exp');
     }
   } catch(e) {}
+}
+
+async function saveAndVerifyYtPublicApiKey(inputId = 'hubYtApiKeyInput') {
+  const inp = document.getElementById(inputId);
+  const key = (inp && inp.value || '').trim();
+  if (!key) {
+    ytPublicApiKey = '';
+    try { localStorage.removeItem('hyu_yt_public_api_key'); } catch(e) {}
+    if (cloudDb && currentAuthUser) {
+      cloudDb.ref('meta/ytPublicApiKey').remove().catch(() => {});
+    }
+    renderYouTubeAuthUI();
+    updateSidebarAccountCard();
+    showToast('Đã xóa YouTube API Key', '🗑️');
+    return false;
+  }
+
+  // Test the key right away against videos.list so user gets instant confirmation!
+  try {
+    const testUrl = `https://www.googleapis.com/youtube/v3/videos?part=snippet&id=TPhNIe2xneI&key=${encodeURIComponent(key)}`;
+    const res = await fetch(testUrl, { headers: { Accept: 'application/json' } });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const msg = (json.error && json.error.message) || `HTTP ${res.status}`;
+      showToast('❌ Khóa API chưa dùng được cho YouTube: ' + msg, '⚠️');
+      return false;
+    }
+  } catch (e) {
+    showToast('⚠️ Không kiểm tra được khóa (lỗi mạng).', '⚠️');
+    return false;
+  }
+
+  ytPublicApiKey = key;
+  try { localStorage.setItem('hyu_yt_public_api_key', key); } catch(e) {}
+  if (cloudDb && currentAuthUser) {
+    cloudDb.ref('meta/ytPublicApiKey').set(key).catch(() => {});
+  }
+  renderYouTubeAuthUI();
+  updateSidebarAccountCard();
+  showToast('🎉 Đã lưu Khóa YouTube API vĩnh viễn! Từ giờ xem mô tả & bình luận không cần đăng nhập nữa!', '🔑');
+
+  if (currentVideoObj && currentVideoObj.vid_id && document.getElementById('modalVideoOverlay')?.classList.contains('active')) {
+    loadVideoModalYouTubeData(currentVideoObj.vid_id, currentVideoModalSessionId, true);
+  }
+  return true;
 }
 
 function initFirebaseAuthListener() {
@@ -6132,22 +7130,32 @@ function updateSidebarAccountCard() {
       }
     }
     if (nameEl) nameEl.innerText = currentAuthUser.displayName || 'Tài khoản Google';
-    if (subEl) subEl.innerText = hasValidYouTubeToken() ? '📺 YouTube đã kết nối' : (currentAuthUser.email || 'Bấm để gia hạn YouTube');
+    const hasKeyOrTok = hasValidYouTubeToken() || Boolean(ytPublicApiKey);
+    if (subEl) subEl.innerText = hasValidYouTubeToken()
+      ? '📺 YouTube đã kết nối'
+      : (ytPublicApiKey ? '🔑 Khóa YouTube vĩnh viễn' : (currentAuthUser.email || 'Bấm cài Khóa vĩnh viễn'));
     if (ytBadge) {
-      ytBadge.innerText = hasValidYouTubeToken() ? 'LIVE' : 'AUTH';
-      ytBadge.style.background = hasValidYouTubeToken() ? '#10b981' : '#f59e0b';
+      ytBadge.innerText = hasValidYouTubeToken() ? 'LIVE' : (ytPublicApiKey ? 'KEY ✓' : 'AUTH');
+      ytBadge.style.background = hasKeyOrTok ? '#10b981' : '#f59e0b';
       ytBadge.style.color = '#06080e';
       ytBadge.style.borderColor = 'transparent';
     }
   } else {
-    if (avatarEl) avatarEl.innerText = '👤';
-    if (nameEl) nameEl.innerText = 'Kết nối YouTube';
-    if (subEl) subEl.innerText = 'Bấm đăng nhập Google';
+    if (avatarEl) avatarEl.innerText = ytPublicApiKey ? '🔑' : '👤';
+    if (nameEl) nameEl.innerText = ytPublicApiKey ? 'YouTube API Vĩnh Viễn' : 'Kết nối YouTube';
+    if (subEl) subEl.innerText = ytPublicApiKey ? 'Mô tả & Bình luận luôn mở' : 'Bấm đăng nhập Google';
     if (ytBadge) {
-      ytBadge.innerText = 'LOGIN';
-      ytBadge.style.background = 'rgba(239,68,68,0.2)';
-      ytBadge.style.color = '#fca5a5';
-      ytBadge.style.borderColor = 'rgba(239,68,68,0.4)';
+      if (ytPublicApiKey) {
+        ytBadge.innerText = 'KEY ✓';
+        ytBadge.style.background = '#10b981';
+        ytBadge.style.color = '#06080e';
+        ytBadge.style.borderColor = 'transparent';
+      } else {
+        ytBadge.innerText = 'LOGIN';
+        ytBadge.style.background = 'rgba(239,68,68,0.2)';
+        ytBadge.style.color = '#fca5a5';
+        ytBadge.style.borderColor = 'rgba(239,68,68,0.4)';
+      }
     }
   }
 }
@@ -6159,6 +7167,22 @@ function renderYouTubeAuthUI() {
 
   const googleLogoSvg = `<svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>`;
 
+  const apiKeyWidgetHtml = `
+    <div class="yt-apikey-card" style="margin-top:12px;">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+        <strong style="color:#fff; font-size:0.84rem;">🔑 Khóa YouTube API Vĩnh Viễn (0 lần đăng nhập cho Mô tả, Bình luận &amp; Playlist Công Khai)</strong>
+        <span style="font-size:0.74rem; font-weight:700; color:${ytPublicApiKey ? '#34d399' : '#fbbf24'};">
+          ${ytPublicApiKey ? '● Đã cài vĩnh viễn' : '○ Chưa cài'}
+        </span>
+      </div>
+      <div class="yt-apikey-row">
+        <input type="text" id="hubYtApiKeyInput" class="yt-apikey-input" placeholder="Dán YouTube Data API v3 Key (AIzaSy...) lấy 1 lần từ Google Cloud..." value="${escapeAttr(ytPublicApiKey)}">
+        <button type="button" class="btn-action-hero highlight" style="padding:7px 13px; font-size:0.78rem;" onclick="saveAndVerifyYtPublicApiKey('hubYtApiKeyInput')">💾 Lưu &amp; Test</button>
+        <a href="https://console.cloud.google.com/apis/credentials?project=huy-truyen" target="_blank" rel="noopener" class="btn-action-hero" style="padding:7px 12px; font-size:0.78rem; text-decoration:none;">🔗 Lấy Khóa</a>
+      </div>
+    </div>
+  `;
+
   if (!currentAuthUser) {
     if (plSec) plSec.style.display = 'none';
     card.innerHTML = `
@@ -6168,7 +7192,7 @@ function renderYouTubeAuthUI() {
             🔐 Đăng Nhập Tài Khoản YouTube (Google)
           </div>
           <div style="font-size:0.83rem; color:var(--text-secondary); line-height:1.5;">
-            Cấp quyền chỉ-đọc (<code>youtube.readonly</code>) để web tự động liệt kê tất cả Playlist (kể cả <strong>Riêng tư</strong> &amp; <strong>Video đã thích</strong>) và kéo 100% video về kho.
+            Đăng nhập 1 lần để lưu Cloud vĩnh viễn và kéo tất cả Playlist (kể cả <strong>Riêng tư</strong> &amp; <strong>Video đã thích</strong>) về kho.
           </div>
         </div>
         <div style="display:flex; flex-direction:column; gap:8px; align-items:flex-end;">
@@ -6181,6 +7205,7 @@ function renderYouTubeAuthUI() {
           </button>
         </div>
       </div>
+      ${apiKeyWidgetHtml}
     `;
     return;
   }
@@ -6196,7 +7221,7 @@ function renderYouTubeAuthUI() {
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
             <strong style="color:#fff; font-size:0.95rem;">${escapeHtml(currentAuthUser.displayName || 'Người dùng YouTube')}</strong>
             <span class="yt-token-pill ${tokenOk ? '' : 'expired'}">
-              ${tokenOk ? '● YouTube API Đang Mở' : '⚠ Cần gia hạn phiên YouTube'}
+              ${tokenOk ? '● YouTube API Đang Mở' : (ytPublicApiKey ? '● Đang dùng Khóa Vĩnh Viễn' : '⚠ Cần gia hạn phiên Playlist riêng tư')}
             </span>
           </div>
           <div style="font-size:0.78rem; color:var(--text-muted); margin-top:2px;">
@@ -6205,11 +7230,12 @@ function renderYouTubeAuthUI() {
         </div>
       </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        ${!tokenOk ? `<button type="button" class="btn-google-signin" style="padding:8px 14px; font-size:0.8rem;" onclick="signInWithGoogleYouTube()">${googleLogoSvg} <span>Kết Nối Lại YouTube</span></button>` : ''}
+        ${!tokenOk ? `<button type="button" class="btn-google-signin" style="padding:8px 14px; font-size:0.8rem;" onclick="signInWithGoogleYouTube(false)">${googleLogoSvg} <span>Kết Nối Lại YouTube</span></button>` : ''}
         <button type="button" class="btn-action-hero" style="padding:7px 12px; font-size:0.78rem;" onclick="toggleYtSetupGuide()">⚙️ Cấu hình</button>
         <button type="button" class="btn-action-hero" style="padding:7px 12px; font-size:0.78rem; border-color:rgba(239,68,68,0.35); color:#fca5a5;" onclick="signOutGoogleYouTube()">Đăng xuất</button>
       </div>
     </div>
+    ${apiKeyWidgetHtml}
   `;
 }
 
@@ -6238,7 +7264,7 @@ function copyFirebaseRulesSnippet() {
   });
 }
 
-async function signInWithGoogleYouTube() {
+async function signInWithGoogleYouTube(forceConsent = false) {
   if (!cloudAuth) {
     showYtSetupError('Không tải được Firebase Auth SDK. Hãy kiểm tra kết nối mạng và tải lại trang.');
     return false;
@@ -6249,7 +7275,14 @@ async function signInWithGoogleYouTube() {
   try {
     const provider = new firebase.auth.GoogleAuthProvider();
     provider.addScope('https://www.googleapis.com/auth/youtube.readonly');
-    const customParams = { prompt: currentAuthUser ? 'consent' : 'select_account' };
+    provider.addScope('https://www.googleapis.com/auth/youtube.force-ssl');
+    // Never force prompt:'consent' on repeat logins unless explicitly upgrading scope!
+    const customParams = {};
+    if (forceConsent) {
+      customParams.prompt = 'consent';
+    } else if (!currentAuthUser) {
+      customParams.prompt = 'select_account';
+    }
     if (currentAuthUser && currentAuthUser.email) {
       customParams.login_hint = currentAuthUser.email;
     }
@@ -6309,7 +7342,7 @@ async function ensureYouTubeAccessToken(interactive = true) {
   return ok ? ytAccessToken : '';
 }
 
-async function ytApiFetch(endpoint, params = {}, token = '', silent = false) {
+async function ytApiFetch(endpoint, params = {}, token = '', silent = false, explicitApiKey = '') {
   const url = new URL('https://www.googleapis.com/youtube/v3/' + endpoint);
   for (let k in params) {
     if (params[k] !== undefined && params[k] !== null && params[k] !== '') {
@@ -6320,7 +7353,7 @@ async function ytApiFetch(endpoint, params = {}, token = '', silent = false) {
   if (token) {
     headers['Authorization'] = 'Bearer ' + token;
   } else {
-    url.searchParams.set('key', firebaseConfig.apiKey);
+    url.searchParams.set('key', explicitApiKey || ytPublicApiKey || firebaseConfig.apiKey);
   }
 
   const res = await fetch(url.toString(), { headers });
@@ -6330,27 +7363,66 @@ async function ytApiFetch(endpoint, params = {}, token = '', silent = false) {
     const reason = (apiErr.errors && apiErr.errors[0] && apiErr.errors[0].reason) || apiErr.status || '';
     const msg = apiErr.message || `HTTP ${res.status}`;
     if (res.status === 401) {
-      saveYouTubeToken('');
-      renderYouTubeAuthUI();
-      updateSidebarAccountCard();
-      const err = new Error('Phiên đăng nhập YouTube đã hết hạn (401). Hãy bấm "Kết Nối Lại YouTube" rồi thử lại!');
+      if (token) {
+        saveYouTubeToken('');
+        renderYouTubeAuthUI();
+        updateSidebarAccountCard();
+      }
+      const err = new Error('Phiên đăng nhập YouTube đã hết hạn (401). Hãy cài Khóa API vĩnh viễn hoặc kết nối lại Google!');
       err.httpStatus = 401;
+      err.reason = 'auth_needed';
+      throw err;
+    }
+    if (res.status === 403 && reason === 'commentsDisabled') {
+      const err = new Error('Chủ kênh đã tắt bình luận cho video này.');
+      err.httpStatus = 403;
+      err.reason = 'comments_disabled';
+      throw err;
+    }
+    if (res.status === 403 && (reason === 'insufficientPermissions' || msg.toLowerCase().includes('insufficient authentication scopes'))) {
+      const err = new Error('Token Google hiện tại chưa có quyền đọc bình luận (youtube.force-ssl).');
+      err.httpStatus = 403;
+      err.reason = 'insufficient_scope';
       throw err;
     }
     if (res.status === 403 && (reason === 'accessNotConfigured' || reason === 'forbidden' || msg.toLowerCase().includes('not been used') || msg.toLowerCase().includes('permission denied'))) {
       if (!silent) {
-        showYtSetupError('YouTube Data API v3 chưa được bật trong Google Cloud project huy-truyen (xem Bước 1 bên dưới).');
+        showYtSetupError('YouTube Data API v3 chưa được bật trên khóa API hiện tại (xem Bước 1 bên dưới hoặc dán YouTube API Key riêng).');
       }
-      const err = new Error('Chưa bật YouTube Data API v3 trên Google Cloud project huy-truyen.');
+      const err = new Error('Chưa cấu hình YouTube API Key hoặc chưa kết nối Google.');
       err.httpStatus = 403;
       err.reason = 'api_disabled';
       throw err;
     }
     const err = new Error(msg);
     err.httpStatus = res.status;
+    err.reason = reason;
     throw err;
   }
   return json;
+}
+
+// Smart public YouTube Data API v3 fetcher:
+// 1. Permanent YouTube API Key (0 login forever!)
+// 2. Valid Google OAuth Token (if signed in)
+// 3. Fallback Firebase API Key (works automatically if user adds YouTube Data API v3 to their Firebase key!)
+async function ytApiFetchPublic(endpoint, params = {}) {
+  if (ytPublicApiKey) {
+    try {
+      return await ytApiFetch(endpoint, params, '', true, ytPublicApiKey);
+    } catch (e) {
+      if (e.reason === 'comments_disabled') throw e;
+      if (hasValidYouTubeToken()) {
+        return await ytApiFetch(endpoint, params, ytAccessToken, true);
+      }
+      throw e;
+    }
+  }
+  if (hasValidYouTubeToken()) {
+    return await ytApiFetch(endpoint, params, ytAccessToken, true);
+  }
+  // Try Firebase key silently (succeeds immediately once user ticks YouTube Data API v3 on their Browser Key in GCP!)
+  return await ytApiFetch(endpoint, params, '', true, firebaseConfig.apiKey);
 }
 
 async function loadMyYouTubePlaylists(forceRefresh = false) {
