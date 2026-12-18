@@ -3656,6 +3656,458 @@
       display: none !important;
     }
   }
+
+  /* ================== DISCORD FLOATING CHANNEL POPOUT CARD ================== */
+  .dc-popout-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 109;
+    display: none;
+    background: transparent;
+  }
+  .dc-popout-overlay.active { display: block; }
+
+  .dc-popout {
+    position: fixed;
+    right: calc(var(--right-rail-width) + 12px);
+    top: 64px;
+    width: 356px;
+    max-width: calc(100vw - 24px);
+    max-height: calc(100vh - 24px);
+    background: linear-gradient(180deg, #13192b 0%, #0d1221 100%);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 16px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(56, 189, 248, 0.14);
+    z-index: 110;
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+    animation: dcPopoutIn 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .dc-popout.active { display: flex; }
+
+  @keyframes dcPopoutIn {
+    from { opacity: 0; transform: translateX(10px) scale(0.97); }
+    to { opacity: 1; transform: translateX(0) scale(1); }
+  }
+
+  .dc-popout-banner {
+    position: relative;
+    height: 98px;
+    width: 100%;
+    background: linear-gradient(135deg, #1e1b4b 0%, #0c4a6e 50%, #312e81 100%);
+    background-size: cover;
+    background-position: center;
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+  .dc-popout-banner::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(6, 8, 18, 0.15) 0%, rgba(13, 18, 33, 0.85) 100%);
+  }
+
+  .dc-popout-top-actions {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 3;
+    display: flex;
+    gap: 6px;
+  }
+  .dc-popout-top-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(6, 10, 22, 0.72);
+    backdrop-filter: blur(8px);
+    color: #e2e8f0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.78rem;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .dc-popout-top-btn:hover {
+    background: rgba(56, 189, 248, 0.3);
+    border-color: var(--primary);
+    color: #fff;
+  }
+
+  .dc-popout-scroll {
+    flex: 1;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .dc-popout-body {
+    padding: 0 15px 14px;
+  }
+
+  .dc-popout-avatar-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    margin-top: -40px;
+    margin-bottom: 10px;
+    position: relative;
+    z-index: 4;
+  }
+  .dc-popout-avatar-wrap {
+    position: relative;
+    width: 76px;
+    height: 76px;
+    flex-shrink: 0;
+  }
+  .dc-popout-avatar-img {
+    width: 76px;
+    height: 76px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 5px solid #121829;
+    background: #121829;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.8rem;
+    font-weight: 800;
+    color: #fff;
+  }
+  .dc-popout-avatar-img.is-live {
+    box-shadow: 0 0 0 2px #ef4444, 0 0 16px rgba(239, 68, 68, 0.55);
+  }
+  .dc-popout-status-dot {
+    position: absolute;
+    bottom: 3px;
+    right: 3px;
+    width: 19px;
+    height: 19px;
+    border-radius: 50%;
+    border: 4px solid #121829;
+    background: #475569;
+  }
+  .dc-popout-status-dot.status-live { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
+  .dc-popout-status-dot.status-fresh { background: #22c55e; box-shadow: 0 0 8px rgba(34, 197, 94, 0.7); }
+  .dc-popout-status-dot.status-active { background: #38bdf8; }
+
+  .dc-popout-bubble {
+    background: rgba(15, 23, 42, 0.94);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 12px;
+    padding: 5px 10px;
+    font-size: 0.71rem;
+    font-weight: 700;
+    color: #e2e8f0;
+    margin-bottom: 6px;
+    max-width: 225px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  }
+  .dc-popout-bubble.bubble-live {
+    background: rgba(127, 29, 29, 0.92);
+    border-color: rgba(248, 113, 113, 0.55);
+    color: #fecaca;
+  }
+
+  .dc-popout-name {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 1.12rem;
+    font-weight: 800;
+    color: #fff;
+    line-height: 1.25;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+  }
+  .dc-popout-subline {
+    font-size: 0.76rem;
+    color: var(--text-secondary);
+    margin-top: 3px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+  }
+
+  .dc-popout-bio {
+    margin-top: 8px;
+    font-size: 0.77rem;
+    color: #cbd5e1;
+    line-height: 1.48;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  /* Discord Colored Role Badges inside Popout */
+  .dc-popout-roles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 10px;
+  }
+  .dc-role-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 0.69rem;
+    font-weight: 600;
+    color: #cbd5e1;
+  }
+  .dc-role-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  /* Discord Inset Card: Featured Videos Showcase */
+  .dc-featured-box {
+    margin-top: 12px;
+    background: rgba(6, 9, 18, 0.74);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
+    padding: 10px;
+  }
+  .dc-featured-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.7rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-secondary);
+    margin-bottom: 8px;
+  }
+  .dc-featured-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .dc-featured-item {
+    display: flex;
+    gap: 9px;
+    align-items: center;
+    padding: 5px;
+    border-radius: 8px;
+    cursor: pointer;
+    background: rgba(255, 255, 255, 0.025);
+    border: 1px solid transparent;
+    transition: all 0.15s ease;
+  }
+  .dc-featured-item:hover {
+    background: rgba(56, 189, 248, 0.12);
+    border-color: rgba(56, 189, 248, 0.3);
+    transform: translateX(-2px);
+  }
+  .dc-featured-thumb-wrap {
+    position: relative;
+    width: 92px;
+    height: 52px;
+    border-radius: 6px;
+    overflow: hidden;
+    flex-shrink: 0;
+    background: #020617;
+  }
+  .dc-featured-thumb-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .dc-featured-dur {
+    position: absolute;
+    bottom: 3px;
+    right: 3px;
+    font-size: 0.62rem;
+    font-weight: 800;
+    padding: 1px 4px;
+    border-radius: 4px;
+    background: rgba(2, 6, 23, 0.88);
+    color: #fff;
+  }
+  .dc-featured-dur.is-live {
+    background: #dc2626;
+  }
+  .dc-featured-info {
+    min-width: 0;
+    flex: 1;
+  }
+  .dc-featured-title {
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: #f1f5f9;
+    line-height: 1.3;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .dc-featured-meta {
+    font-size: 0.67rem;
+    color: var(--text-muted);
+    margin-top: 3px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .dc-popout-footer {
+    padding: 10px 14px 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(7, 10, 20, 0.94);
+    flex-shrink: 0;
+  }
+  .dc-popout-cta {
+    width: 100%;
+    padding: 10px 14px;
+    border-radius: 10px;
+    border: none;
+    background: linear-gradient(135deg, #0ea5e9 0%, #6366f1 100%);
+    color: #fff;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 0.84rem;
+    font-weight: 800;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    box-shadow: 0 8px 22px rgba(14, 165, 233, 0.35);
+    transition: all 0.18s ease;
+  }
+  .dc-popout-cta:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 10px 28px rgba(99, 102, 241, 0.5);
+    filter: brightness(1.08);
+  }
+
+  /* ================== FULL IN-SITE CHANNEL PAGE BANNER & TABS ================== */
+  .ch-page-banner {
+    position: relative;
+    height: 158px;
+    margin: -20px -22px 0 -22px;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    background: linear-gradient(135deg, #172554 0%, #0e7490 50%, #3b0764 100%);
+    background-size: cover;
+    background-position: center;
+    overflow: hidden;
+  }
+  .ch-page-banner::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(6, 9, 20, 0.12) 0%, rgba(11, 16, 31, 0.94) 100%);
+  }
+  .ch-page-banner-actions {
+    position: absolute;
+    top: 14px;
+    right: 16px;
+    z-index: 3;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .ch-page-profile-row {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-top: -42px;
+    position: relative;
+    z-index: 4;
+    padding-bottom: 16px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    margin-bottom: 14px;
+  }
+  .ch-page-big-avatar {
+    width: 82px;
+    height: 82px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 4px solid #0d1323;
+    background: linear-gradient(135deg, #0ea5e9, #6366f1);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2rem;
+    font-weight: 800;
+    color: #fff;
+    flex-shrink: 0;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  }
+  .ch-page-big-avatar.is-live {
+    border-color: #ef4444;
+    box-shadow: 0 0 22px rgba(239, 68, 68, 0.65);
+  }
+
+  .ch-section-heading {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 0.95rem;
+    font-weight: 800;
+    color: #fff;
+    margin: 18px 0 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .ch-section-heading:first-child { margin-top: 4px; }
+
+  .ch-about-grid {
+    display: grid;
+    grid-template-columns: 1.6fr 1fr;
+    gap: 18px;
+  }
+  .ch-about-card {
+    background: rgba(6, 10, 22, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
+    padding: 16px 18px;
+  }
+  .ch-about-stat-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 8px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    font-size: 0.84rem;
+    color: var(--text-secondary);
+  }
+  .ch-about-stat-row:last-child { border-bottom: none; }
+
+  @media (max-width: 1200px) {
+    .dc-popout {
+      right: 16px;
+    }
+  }
+  @media (max-width: 900px) {
+    .dc-popout {
+      left: 50% !important;
+      right: auto !important;
+      top: 50% !important;
+      transform: translate(-50%, -50%) !important;
+      width: min(370px, calc(100vw - 24px));
+      max-height: calc(100vh - 36px);
+    }
+    .dc-popout-overlay.active {
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(4px);
+    }
+    .ch-about-grid { grid-template-columns: 1fr; }
+    .ch-page-banner { height: 118px; }
+  }
 </style>
 <!-- Firebase Realtime Database & Auth SDK (v9 compat) -->
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
@@ -3948,6 +4400,10 @@
     <button type="button" onclick="toggleLiveAutoRefresh()" id="btnToggleLiveAuto" style="background:none; border:none; color:var(--primary); font-size:0.7rem; font-weight:700; cursor:pointer;" title="Bật/tắt tự quét Live mỗi 5 phút">Auto: BẬT</button>
   </div>
 </aside>
+
+<!-- ================== DISCORD-STYLE FLOATING CHANNEL POPOUT ================== -->
+<div class="dc-popout-overlay" id="dcPopoutOverlay" onclick="closeDiscordChannelPopout()"></div>
+<div class="dc-popout" id="discordChannelPopout" role="dialog" aria-label="Thông tin kênh YouTube" onclick="event.stopPropagation()"></div>
 
 <!-- ================== MOBILE BOTTOM NAVIGATION ================== -->
 <div class="mobile-bottom-bar" id="mobileBottomBar">
@@ -9521,6 +9977,7 @@ document.addEventListener('keydown', (e) => {
     closeCreateFavCategoryModal();
     closeMobileSidebar();
     closeChannelRailDrawer();
+    if (typeof closeDiscordChannelPopout === 'function') closeDiscordChannelPopout();
   }
   if (e.key === '/' && !['INPUT','TEXTAREA'].includes(document.activeElement.tagName)) {
     e.preventDefault();
@@ -9542,9 +9999,13 @@ let channelRailCollapsed = localStorage.getItem('hyu_ch_rail_collapsed') === 'tr
 let liveAutoRefreshEnabled = localStorage.getItem('hyu_live_auto_refresh') !== 'false';
 
 let activeLiveChannelName = '';
-let activeChannelTab = 'live'; // 'live' | 'saved'
+let activeChannelTab = 'featured'; // 'featured' | 'live' | 'shorts' | 'saved' | 'about'
+let activeLiveChannelSort = 'newest'; // 'newest' | 'views' | 'longest'
 let activeLiveChannelFilter = 'all'; // 'all' | 'live' | 'unsaved' | 'over1h' | 'shorts'
 let activeLiveChannelSearch = '';
+let popoutChannelName = '';
+let popoutAnchorTop = 64;
+let popoutSessionCounter = 0;
 let liveFeedMode = false;
 let liveFeedFilter = 'all'; // 'all' | 'live' | 'unsaved' | 'over1h'
 let liveSaveTargetRepo = '';
@@ -9744,7 +10205,7 @@ function renderChannelRail() {
   const savedGroup = filtered.filter(c => !c.isLive && !c.isFresh);
 
   const renderMemberRow = (ch) => {
-    const isActive = (!liveFeedMode && activeLiveChannelName === ch.name);
+    const isActive = (popoutChannelName === ch.name) || (!liveFeedMode && activeLiveChannelName === ch.name);
     const rowClasses = [
       'ch-member-row',
       isActive ? 'active' : '',
@@ -9771,7 +10232,7 @@ function renderChannelRail() {
       : `<span class="ch-count-pill">${ch.count}</span>`;
 
     return `
-      <div class="${rowClasses}" data-ch="${escapeAttr(ch.name)}" onclick="selectChannelFromRail(this.dataset.ch)" title="${escapeAttr(ch.name + ' — Bấm để xem Live trực tiếp từ YouTube')}">
+      <div class="${rowClasses}" data-ch="${escapeAttr(ch.name)}" onclick="selectChannelFromRail(this.dataset.ch, this)" title="${escapeAttr(ch.name + ' — Bấm để mở thẻ kênh & video tiêu biểu')}">
         <div class="ch-avatar-wrap">
           ${renderChannelAvatarHtml(ch.name, ch.meta.avatar || '')}
           <span class="ch-status-dot ${dotClass}"></span>
@@ -9921,23 +10382,31 @@ async function hydrateChannelsBatch(channelsList) {
 
     if (chIdsToFetch.length > 0) {
       const cRes = await ytApiFetchPublic('channels', {
-        part: 'snippet,statistics,contentDetails',
+        part: 'snippet,statistics,contentDetails,brandingSettings',
         id: chIdsToFetch.slice(0, 50).join(',')
       });
       (cRes.items || []).forEach(item => {
         const names = chIdToNames[item.id] || [];
         const sn = item.snippet || {};
         const st = item.statistics || {};
+        const bs = item.brandingSettings || {};
         const uploadsId = item.contentDetails && item.contentDetails.relatedPlaylists && item.contentDetails.relatedPlaylists.uploads || '';
-        const avatar = (sn.thumbnails && (sn.thumbnails.default?.url || sn.thumbnails.medium?.url)) || '';
+        const avatar = (sn.thumbnails && (sn.thumbnails.medium?.url || sn.thumbnails.default?.url)) || '';
+        const bannerRaw = (bs.image && bs.image.bannerExternalUrl) || '';
+        const banner = bannerRaw ? (bannerRaw.includes('=') ? bannerRaw : bannerRaw + '=w1060-fcrop64=1,00005a57ffffa5a8-k-c0xffffffff-no-nd-rj') : '';
         names.forEach(name => {
           channelDirCache[name] = {
             ...(channelDirCache[name] || {}),
             channelId: item.id,
             title: sn.title || name,
             customUrl: sn.customUrl || '',
+            description: sn.description || '',
+            publishedAt: sn.publishedAt || '',
+            country: sn.country || '',
             avatar,
+            banner,
             subCount: st.subscriberCount ? Number(st.subscriberCount) : 0,
+            viewCount: st.viewCount ? Number(st.viewCount) : 0,
             videoCount: st.videoCount ? Number(st.videoCount) : 0,
             uploadsPlaylistId: uploadsId,
             hydratedAt: Date.now()
@@ -9950,6 +10419,7 @@ async function hydrateChannelsBatch(channelsList) {
     if (hydrated > 0) {
       persistChannelDirCache();
       renderChannelRail();
+      if (popoutChannelName) renderDiscordChannelPopout();
       if (activeLiveChannelName) renderActiveChannelPanel();
     }
   } catch (err) {
@@ -10172,6 +10642,7 @@ function resetChannelLiveViewState() {
   liveFeedMode = false;
   activeLiveChannelFilter = 'all';
   activeLiveChannelSearch = '';
+  closeDiscordChannelPopout();
   const panel = document.getElementById('liveChannelPanelContainer');
   if (panel) {
     panel.style.display = 'none';
@@ -10193,12 +10664,260 @@ function exitChannelLiveView() {
   renderCurrentRepo();
 }
 
-async function selectChannelFromRail(chName) {
+// ================== DISCORD FLOATING CHANNEL POPOUT CARD ==================
+function closeDiscordChannelPopout() {
+  popoutChannelName = '';
+  popoutSessionCounter++;
+  const pop = document.getElementById('discordChannelPopout');
+  const ov = document.getElementById('dcPopoutOverlay');
+  if (pop) pop.classList.remove('active');
+  if (ov) ov.classList.remove('active');
+  renderChannelRail();
+}
+
+function positionDiscordChannelPopout(anchorEl) {
+  const pop = document.getElementById('discordChannelPopout');
+  if (!pop || window.innerWidth <= 900) return;
+
+  const rail = document.getElementById('channelRail');
+  const railRect = rail ? rail.getBoundingClientRect() : null;
+  const railVisible = railRect && railRect.left < window.innerWidth - 20;
+  if (railVisible) {
+    pop.style.right = Math.max(12, Math.round(window.innerWidth - railRect.left + 12)) + 'px';
+  } else {
+    pop.style.right = '16px';
+  }
+
+  let desiredTop = 64;
+  if (anchorEl && typeof anchorEl.getBoundingClientRect === 'function') {
+    const r = anchorEl.getBoundingClientRect();
+    desiredTop = Math.round(r.top - 32);
+  }
+  const estHeight = Math.min(pop.offsetHeight || 560, window.innerHeight - 24);
+  const clampedTop = Math.max(12, Math.min(desiredTop, window.innerHeight - estHeight - 12));
+  pop.style.top = clampedTop + 'px';
+  popoutAnchorTop = clampedTop;
+}
+
+function getChannelRepoRoles(chName) {
+  const roles = [];
+  const palette = ['#38bdf8', '#f43f5e', '#10b981', '#a78bfa', '#f59e0b', '#ec4899'];
+  let idx = 0;
+  getContentRepoKeys().forEach(rk => {
+    if (!repoMeta[rk] || repoMeta[rk].type !== 'video') return;
+    const cnt = getRepoData(rk).filter(v => v && (v.channel || 'Kênh mới').trim() === chName).length;
+    if (cnt > 0) {
+      roles.push({
+        key: rk,
+        name: repoMeta[rk].name,
+        count: cnt,
+        color: repoMeta[rk].accent || palette[idx % palette.length]
+      });
+      idx++;
+    }
+  });
+  return roles;
+}
+
+function getFeaturedVideosForPopout(chName) {
+  const meta = channelDirCache[chName] || {};
+  const liveCached = meta.channelId ? liveChannelVideosCache.get(meta.channelId) : null;
+  const liveItems = liveCached ? liveCached.items : [];
+  if (liveItems.length > 0) {
+    // Pin LIVE stream first, then pick top-viewed signature videos + newest upload!
+    const picked = [];
+    const seen = new Set();
+    const pushItem = (it) => {
+      if (!it || seen.has(it.vid_id)) return;
+      seen.add(it.vid_id);
+      picked.push(it);
+    };
+    liveItems.filter(v => v.isLiveNow).forEach(pushItem);
+    // Most viewed from the channel's live uploads
+    liveItems.slice().sort((a, b) => (b.viewCount || 0) - (a.viewCount || 0)).slice(0, 3).forEach(pushItem);
+    // Ensure newest upload is also shown
+    pushItem(liveItems[0]);
+    liveItems.forEach(it => { if (picked.length < 4) pushItem(it); });
+    return { items: picked.slice(0, 4), source: 'live' };
+  }
+  // Fallback immediately to saved top/longest videos while live fetches!
+  const saved = getSavedVideosForChannel(chName, true);
+  saved.forEach(v => { if (!liveVideoObjLookup.has(v.vid_id)) liveVideoObjLookup.set(v.vid_id, v); });
+  return { items: saved.slice(0, 4), source: 'saved' };
+}
+
+function getChannelBannerStyle(meta, fallbackItems = []) {
+  if (meta && meta.banner) {
+    return `background-image:url('${escapeAttr(meta.banner)}');`;
+  }
+  const firstThumb = (fallbackItems[0] && (fallbackItems[0].thumb_high || fallbackItems[0].thumb)) || (meta && meta.latestThumb) || '';
+  if (firstThumb) {
+    return `background-image:url('${escapeAttr(firstThumb)}');`;
+  }
+  return `background:${getChannelAvatarGradient((meta && meta.title) || 'YT')};`;
+}
+
+function renderDiscordChannelPopout(loadingFeatured = false) {
+  const pop = document.getElementById('discordChannelPopout');
+  const ov = document.getElementById('dcPopoutOverlay');
+  if (!pop || !popoutChannelName) return;
+
+  const chName = popoutChannelName;
+  const meta = channelDirCache[chName] || {};
+  const roles = getChannelRepoRoles(chName);
+  const totalSaved = roles.reduce((s, r) => s + r.count, 0);
+  const feat = getFeaturedVideosForPopout(chName);
+
+  const now = Date.now();
+  const isFresh = !meta.isLive && meta.latestPublishedAt && (now - Date.parse(meta.latestPublishedAt)) <= 7 * 24 * 3600 * 1000;
+  const dotClass = meta.isLive ? 'status-live' : (isFresh ? 'status-fresh' : (meta.channelId ? 'status-active' : ''));
+  const bannerStyle = getChannelBannerStyle(meta, feat.items);
+
+  let bubbleHtml = '';
+  if (meta.isLive) {
+    const vTxt = meta.liveViewers ? ` • ${formatCompactCountVi(meta.liveViewers)} đang xem` : '';
+    bubbleHtml = `<div class="dc-popout-bubble bubble-live">🔴 Đang phát trực tiếp${vTxt}</div>`;
+  } else if (isFresh && meta.latestPublishedAt) {
+    bubbleHtml = `<div class="dc-popout-bubble">🆕 Vừa ra video ${escapeHtml(formatYtDateVi(meta.latestPublishedAt))}</div>`;
+  } else if (meta.subCount) {
+    bubbleHtml = `<div class="dc-popout-bubble">👥 ${formatCompactCountVi(meta.subCount)} người đăng ký</div>`;
+  }
+
+  const featuredListHtml = feat.items.length > 0
+    ? feat.items.map(v => {
+        const subMeta = [
+          v.isLiveNow ? (v.liveViewers ? `🔴 ${formatCompactCountVi(v.liveViewers)} đang xem` : '🔴 Đang Live') : '',
+          v.viewCount ? `👁️ ${formatCompactCountVi(v.viewCount)}` : '',
+          v.publishedAt ? formatYtDateVi(v.publishedAt) : (v.genre || '')
+        ].filter(Boolean).join(' • ');
+        return `
+          <div class="dc-featured-item" onclick="openPopoutVideoAndPlay('${escapeAttr(v.vid_id)}')" title="Bấm để xem ngay trên web">
+            <div class="dc-featured-thumb-wrap">
+              <img src="${escapeAttr(v.thumb || `https://img.youtube.com/vi/${v.vid_id}/mqdefault.jpg`)}" alt="" loading="lazy">
+              <span class="dc-featured-dur ${v.isLiveNow ? 'is-live' : ''}">${v.isLiveNow ? 'LIVE' : escapeHtml(v.duration || '00:00')}</span>
+            </div>
+            <div class="dc-featured-info">
+              <div class="dc-featured-title">${escapeHtml(v.title || 'Video YouTube')}</div>
+              <div class="dc-featured-meta">${escapeHtml(subMeta || '▶ Xem ngay trên web')}</div>
+            </div>
+          </div>
+        `;
+      }).join('')
+    : `<div style="padding:14px 8px; text-align:center; font-size:0.76rem; color:var(--text-muted);">${loadingFeatured ? '⏳ Đang tải video tiêu biểu trực tiếp từ YouTube...' : 'Chưa có video tiêu biểu.'}</div>`;
+
+  pop.innerHTML = `
+    <div class="dc-popout-scroll">
+      <div class="dc-popout-banner" style="${bannerStyle}">
+        <div class="dc-popout-top-actions">
+          <button type="button" class="dc-popout-top-btn" onclick="refreshPopoutChannelLive()" title="Tải lại thông tin & video mới nhất từ YouTube">🔄</button>
+          <button type="button" class="dc-popout-top-btn" onclick="closeDiscordChannelPopout()" title="Đóng">✕</button>
+        </div>
+      </div>
+
+      <div class="dc-popout-body">
+        <div class="dc-popout-avatar-row">
+          <div class="dc-popout-avatar-wrap">
+            ${renderChannelAvatarHtml(chName, meta.avatar || '', 'dc-popout-avatar-img', 'dc-popout-avatar-img', meta.isLive ? 'is-live' : '')}
+            <span class="dc-popout-status-dot ${dotClass}"></span>
+          </div>
+          ${bubbleHtml}
+        </div>
+
+        <div class="dc-popout-name">
+          <span>${escapeHtml(meta.title || chName)}</span>
+          ${meta.isLive ? '<span class="ch-live-pill">LIVE</span>' : ''}
+        </div>
+
+        <div class="dc-popout-subline">
+          ${meta.customUrl ? `<span>${escapeHtml(meta.customUrl)}</span>` : ''}
+          ${meta.subCount ? `<span>• <strong>${formatCompactCountVi(meta.subCount)}</strong> sub</span>` : ''}
+          ${meta.videoCount ? `<span>• <strong>${formatViNumber(meta.videoCount)}</strong> video</span>` : ''}
+          ${meta.viewCount ? `<span>• 👁️ ${formatCompactCountVi(meta.viewCount)}</span>` : ''}
+        </div>
+
+        ${meta.description ? `<div class="dc-popout-bio">${escapeHtml(meta.description)}</div>` : ''}
+
+        <div class="dc-popout-roles">
+          ${roles.slice(0, 5).map(r => `
+            <span class="dc-role-pill">
+              <span class="dc-role-dot" style="background:${escapeAttr(r.color)};"></span>
+              <span>${escapeHtml(r.name.slice(0, 18))} (${r.count})</span>
+            </span>
+          `).join('')}
+          ${totalSaved > 0 ? `<span class="dc-role-pill"><span class="dc-role-dot" style="background:#38bdf8;"></span><span>Tổng lưu: ${totalSaved}</span></span>` : ''}
+        </div>
+
+        <div class="dc-featured-box">
+          <div class="dc-featured-head">
+            <span>🎬 Video tiêu biểu của kênh</span>
+            <span style="color:${feat.source === 'live' ? '#34d399' : 'var(--primary)'}; font-size:0.66rem;">
+              ${loadingFeatured ? '⏳ Đang tải Live...' : (feat.source === 'live' ? '● Live YouTube' : '● Đã lưu')}
+            </span>
+          </div>
+          <div class="dc-featured-list">${featuredListHtml}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="dc-popout-footer">
+      <button type="button" class="dc-popout-cta" id="dcPopoutViewFullChannelBtn" data-ch="${escapeAttr(chName)}" onclick="openFullChannelPageOnWeb(this.dataset.ch)">
+        <span>📺 Xem Toàn Bộ Kênh Trên Web</span>
+        <span>→</span>
+      </button>
+    </div>
+  `;
+
+  pop.classList.add('active');
+  if (ov) ov.classList.add('active');
+}
+
+function openPopoutVideoAndPlay(vidId) {
+  closeDiscordChannelPopout();
+  openLiveVideoInModal(vidId);
+}
+
+async function selectChannelFromRail(chName, anchorEl = null) {
   if (!chName) return;
+  // Clicking the same channel again toggles the Discord popout closed!
+  if (popoutChannelName === chName && document.getElementById('discordChannelPopout')?.classList.contains('active')) {
+    closeDiscordChannelPopout();
+    return;
+  }
+
+  popoutChannelName = chName;
+  const sessionId = ++popoutSessionCounter;
+  renderChannelRail();
+  renderDiscordChannelPopout(Boolean(ytPublicApiKey || hasValidYouTubeToken()));
+  positionDiscordChannelPopout(anchorEl);
+
+  // Hydrate banner/bio/stats + fetch live featured videos directly from YouTube!
+  if (ytPublicApiKey || hasValidYouTubeToken()) {
+    await fetchChannelLiveUploads(chName, { forceRefresh: false, appendNextPage: false, maxResults: 25 });
+    if (sessionId !== popoutSessionCounter || popoutChannelName !== chName) return;
+    renderDiscordChannelPopout(false);
+    positionDiscordChannelPopout(anchorEl);
+  }
+}
+
+async function refreshPopoutChannelLive() {
+  if (!popoutChannelName) return;
+  const chName = popoutChannelName;
+  const sessionId = ++popoutSessionCounter;
+  renderDiscordChannelPopout(true);
+  await fetchChannelLiveUploads(chName, { forceRefresh: true, appendNextPage: false, maxResults: 25 });
+  if (sessionId !== popoutSessionCounter || popoutChannelName !== chName) return;
+  renderDiscordChannelPopout(false);
+}
+
+// Opens the FULL YouTube channel experience right inside your website (never redirecting to YouTube!)
+async function openFullChannelPageOnWeb(chName) {
+  if (!chName) return;
+  closeDiscordChannelPopout();
   closeChannelRailDrawer();
   liveFeedMode = false;
   activeLiveChannelName = chName;
-  activeChannelTab = (ytPublicApiKey || hasValidYouTubeToken()) ? 'live' : 'saved';
+  activeChannelTab = (ytPublicApiKey || hasValidYouTubeToken()) ? 'featured' : 'saved';
+  activeLiveChannelSort = 'newest';
   activeLiveChannelFilter = 'all';
   activeLiveChannelSearch = '';
   showOnlyFav = false;
@@ -10221,7 +10940,7 @@ async function selectChannelFromRail(chName) {
   renderActiveChannelPanel();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 
-  if (activeChannelTab === 'live') {
+  if (activeChannelTab !== 'saved') {
     await loadLiveVideosForActiveChannel(false);
   } else {
     renderSavedVideosForActiveChannel();
@@ -10229,18 +10948,23 @@ async function selectChannelFromRail(chName) {
 }
 
 function switchActiveChannelTab(tab) {
-  if (tab !== 'live' && tab !== 'saved') return;
+  if (!['featured', 'live', 'shorts', 'saved', 'about'].includes(tab)) return;
   activeChannelTab = tab;
   renderActiveChannelPanel();
-  if (tab === 'live') {
-    loadLiveVideosForActiveChannel(false);
-  } else {
+  if (tab === 'saved') {
     renderSavedVideosForActiveChannel();
+  } else if (tab === 'featured' || tab === 'live' || tab === 'shorts') {
+    loadLiveVideosForActiveChannel(false);
   }
 }
 
-function getSavedVideosForChannel(chName) {
-  const effScope = getEffectiveChannelRailScope();
+function setLiveChannelSort(sortKey) {
+  activeLiveChannelSort = sortKey;
+  renderActiveChannelPanel();
+}
+
+function getSavedVideosForChannel(chName, acrossAll = false) {
+  const effScope = acrossAll ? 'all' : getEffectiveChannelRailScope();
   const keys = (effScope === 'repo' && repoMeta[currentRepo] && repoMeta[currentRepo].type === 'video')
     ? [currentRepo]
     : getContentRepoKeys().filter(k => repoMeta[k] && repoMeta[k].type === 'video');
@@ -10262,24 +10986,15 @@ function getSavedVideosForChannel(chName) {
 function renderSavedVideosForActiveChannel() {
   const displayArea = document.getElementById('contentDisplayArea');
   if (!displayArea || !activeLiveChannelName) return;
-  const saved = getSavedVideosForChannel(activeLiveChannelName);
+  const saved = getSavedVideosForChannel(activeLiveChannelName, true);
   const statusLine = document.querySelector('.status-line');
-  if (currentRepo === 'home' || (repoMeta[currentRepo] && repoMeta[currentRepo].type !== 'video')) {
-    if (statusLine) statusLine.style.display = 'none';
-    displayArea.style.display = '';
-    if (saved.length === 0) {
-      displayArea.innerHTML = `<div style="padding:36px; text-align:center; color:var(--text-muted);">Không có video đã lưu nào cho kênh này.</div>`;
-      return;
-    }
-    displayArea.innerHTML = `<div class="live-video-grid">${saved.map((v, idx) => renderLiveVideoCardHtml({ ...v, isSavedInTarget: true }, idx + 1, true)).join('')}</div>`;
-  } else {
-    if (statusLine) statusLine.style.display = 'flex';
-    displayArea.style.display = '';
-    currentPrimaryFilter = activeLiveChannelName;
-    const sel = document.getElementById('primaryFilterSelect');
-    if (sel) sel.value = activeLiveChannelName;
-    renderCurrentRepo();
+  if (statusLine) statusLine.style.display = 'none';
+  displayArea.style.display = '';
+  if (saved.length === 0) {
+    displayArea.innerHTML = `<div style="padding:36px; text-align:center; color:var(--text-muted);">Không có video đã lưu nào cho kênh này.</div>`;
+    return;
   }
+  displayArea.innerHTML = `<div class="live-video-grid">${saved.map((v, idx) => renderLiveVideoCardHtml({ ...v, isSavedInTarget: true }, idx + 1, true)).join('')}</div>`;
 }
 
 function buildTargetRepoSelectOptionsHtml() {
@@ -10303,17 +11018,19 @@ function renderActiveChannelPanel(loadingMsg = '', errorMsg = '') {
 
   const chName = activeLiveChannelName;
   const meta = channelDirCache[chName] || {};
-  const savedList = getSavedVideosForChannel(chName);
-  const chUrl = meta.channelId
-    ? `https://www.youtube.com/channel/${encodeURIComponent(meta.channelId)}`
-    : `https://www.youtube.com/results?search_query=${encodeURIComponent(chName)}`;
+  const savedList = getSavedVideosForChannel(chName, true);
+  const roles = getChannelRepoRoles(chName);
 
   const liveCached = meta.channelId ? liveChannelVideosCache.get(meta.channelId) : null;
   const rawLiveItems = liveCached ? liveCached.items : [];
   const targetRepo = getEffectiveLiveSaveTargetRepo();
   const savedIdsInTarget = getAllSavedVideoIdSet(targetRepo);
+  const shortsItems = rawLiveItems.filter(v => v.isShort);
+  const regularVideos = rawLiveItems.filter(v => !v.isShort);
+  const liveNowItems = rawLiveItems.filter(v => v.isLiveNow);
+  const bannerStyle = getChannelBannerStyle(meta, rawLiveItems.length > 0 ? rawLiveItems : savedList);
 
-  // Filter live items
+  // Filter & sort for 'live' tab
   const lq = activeLiveChannelSearch.toLowerCase().trim();
   const filteredLive = rawLiveItems.filter(v => {
     if (activeLiveChannelFilter === 'live' && !v.isLiveNow) return false;
@@ -10324,24 +11041,68 @@ function renderActiveChannelPanel(loadingMsg = '', errorMsg = '') {
     return true;
   }).sort((a, b) => {
     if (a.isLiveNow !== b.isLiveNow) return a.isLiveNow ? -1 : 1;
+    if (activeLiveChannelSort === 'views') return (b.viewCount || 0) - (a.viewCount || 0);
+    if (activeLiveChannelSort === 'longest') return (b.seconds || 0) - (a.seconds || 0);
     return Date.parse(b.publishedAt || 0) - Date.parse(a.publishedAt || 0);
   });
 
-  const liveBodyHtml = activeChannelTab === 'live'
-    ? `
+  const targetSelectHtml = `
+    <div style="margin-left:auto; display:flex; align-items:center; gap:6px; font-size:0.76rem; color:var(--text-muted);">
+      <span>Lưu vào:</span>
+      <select id="liveSaveTargetRepoSelect" onchange="changeLiveSaveTargetRepo(this.value)" style="background:rgba(6,10,22,0.9); border:1px solid rgba(56,189,248,0.35); color:#fff; border-radius:7px; padding:4px 8px; font-size:0.76rem;">
+        ${buildTargetRepoSelectOptionsHtml()}
+      </select>
+    </div>
+  `;
+
+  let tabBodyHtml = '';
+
+  if (activeChannelTab === 'featured') {
+    const popularTop = rawLiveItems.slice().sort((a, b) => (b.viewCount || 0) - (a.viewCount || 0)).slice(0, 6);
+    const newestTop = rawLiveItems.slice(0, 6);
+    tabBodyHtml = `
       <div class="live-filter-row">
-        <input type="text" class="yt-comment-search" style="min-width:210px;" placeholder="🔍 Tìm trong video Live của kênh..." value="${escapeAttr(activeLiveChannelSearch)}" oninput="filterLiveChannelVideos(this.value)">
-        <button type="button" class="yt-sort-pill ${activeLiveChannelFilter === 'all' ? 'active' : ''}" onclick="setLiveChannelFilter('all')">Tất cả (${rawLiveItems.length})</button>
-        <button type="button" class="yt-sort-pill ${activeLiveChannelFilter === 'live' ? 'active' : ''}" onclick="setLiveChannelFilter('live')">🔴 Đang Live (${rawLiveItems.filter(v => v.isLiveNow).length})</button>
-        <button type="button" class="yt-sort-pill ${activeLiveChannelFilter === 'unsaved' ? 'active' : ''}" onclick="setLiveChannelFilter('unsaved')">🆕 Chưa lưu (${rawLiveItems.filter(v => !savedIdsInTarget.has(v.vid_id)).length})</button>
-        <button type="button" class="yt-sort-pill ${activeLiveChannelFilter === 'over1h' ? 'active' : ''}" onclick="setLiveChannelFilter('over1h')">⏳ Trên 1 Giờ</button>
-        <button type="button" class="yt-sort-pill ${activeLiveChannelFilter === 'shorts' ? 'active' : ''}" onclick="setLiveChannelFilter('shorts')">⚡ Shorts</button>
-        <div style="margin-left:auto; display:flex; align-items:center; gap:6px; font-size:0.76rem; color:var(--text-muted);">
-          <span>Lưu vào:</span>
-          <select id="liveSaveTargetRepoSelect" onchange="changeLiveSaveTargetRepo(this.value)" style="background:rgba(6,10,22,0.9); border:1px solid rgba(56,189,248,0.35); color:#fff; border-radius:7px; padding:4px 8px; font-size:0.76rem;">
-            ${buildTargetRepoSelectOptionsHtml()}
-          </select>
+        <span style="font-size:0.8rem; color:var(--text-secondary);">✨ Đang xem toàn bộ kênh trực tiếp ngay trên web của bạn</span>
+        ${targetSelectHtml}
+      </div>
+      ${loadingMsg ? `<div style="padding:18px; text-align:center; color:var(--primary); font-weight:700;">⏳ ${escapeHtml(loadingMsg)}</div>` : ''}
+      ${errorMsg ? `<div style="padding:14px 16px; border-radius:10px; background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.35); color:#fecaca; font-size:0.84rem; margin-bottom:12px;">⚠️ ${escapeHtml(errorMsg)}</div>` : ''}
+
+      ${liveNowItems.length > 0 ? `
+        <div class="ch-section-heading"><span>🔴 Đang Phát Trực Tiếp Ngay Bây Giờ</span></div>
+        <div class="live-video-grid">${liveNowItems.map((v, i) => renderLiveVideoCardHtml({ ...v, isSavedInTarget: savedIdsInTarget.has(v.vid_id) }, i + 1, false)).join('')}</div>
+      ` : ''}
+
+      ${popularTop.length > 0 ? `
+        <div class="ch-section-heading">
+          <span>🔥 Video Tiêu Biểu / Nhiều Lượt Xem Nhất</span>
+          <button type="button" class="yt-sort-pill" onclick="switchActiveChannelTab('live')">Xem tất cả (${rawLiveItems.length}) →</button>
         </div>
+        <div class="live-video-grid">${popularTop.map((v, i) => renderLiveVideoCardHtml({ ...v, isSavedInTarget: savedIdsInTarget.has(v.vid_id) }, i + 1, false)).join('')}</div>
+      ` : ''}
+
+      ${newestTop.length > 0 ? `
+        <div class="ch-section-heading">
+          <span>🆕 Mới Đăng Gần Đây Trên Kênh</span>
+          ${liveCached && liveCached.nextPageToken ? `<button type="button" class="yt-sort-pill" onclick="loadMoreActiveChannelLiveVideos()">⬇️ Tải thêm (+25 video)</button>` : ''}
+        </div>
+        <div class="live-video-grid">${newestTop.map((v, i) => renderLiveVideoCardHtml({ ...v, isSavedInTarget: savedIdsInTarget.has(v.vid_id) }, i + 1, false)).join('')}</div>
+      ` : (!loadingMsg && !errorMsg ? `<div style="padding:26px; text-align:center; color:var(--text-muted);">Bấm <strong>🔄 Làm mới Live</strong> hoặc chuyển sang tab <strong>📂 Đã Lưu Trong Kho</strong>.</div>` : '')}
+    `;
+  } else if (activeChannelTab === 'live') {
+    tabBodyHtml = `
+      <div class="live-filter-row">
+        <input type="text" class="yt-comment-search" style="min-width:200px;" placeholder="🔍 Tìm video trong kênh..." value="${escapeAttr(activeLiveChannelSearch)}" oninput="filterLiveChannelVideos(this.value)">
+        <button type="button" class="yt-sort-pill ${activeLiveChannelFilter === 'all' ? 'active' : ''}" onclick="setLiveChannelFilter('all')">Tất cả (${rawLiveItems.length})</button>
+        <button type="button" class="yt-sort-pill ${activeLiveChannelFilter === 'live' ? 'active' : ''}" onclick="setLiveChannelFilter('live')">🔴 Live (${liveNowItems.length})</button>
+        <button type="button" class="yt-sort-pill ${activeLiveChannelFilter === 'unsaved' ? 'active' : ''}" onclick="setLiveChannelFilter('unsaved')">🆕 Chưa lưu (${rawLiveItems.filter(v => !savedIdsInTarget.has(v.vid_id)).length})</button>
+        <button type="button" class="yt-sort-pill ${activeLiveChannelFilter === 'over1h' ? 'active' : ''}" onclick="setLiveChannelFilter('over1h')">⏳ > 1 Giờ</button>
+        <select onchange="setLiveChannelSort(this.value)" style="background:rgba(6,10,22,0.9); border:1px solid rgba(255,255,255,0.16); color:#fff; border-radius:7px; padding:5px 9px; font-size:0.75rem;">
+          <option value="newest" ${activeLiveChannelSort === 'newest' ? 'selected' : ''}>🆕 Mới nhất</option>
+          <option value="views" ${activeLiveChannelSort === 'views' ? 'selected' : ''}>🔥 Xem nhiều nhất</option>
+          <option value="longest" ${activeLiveChannelSort === 'longest' ? 'selected' : ''}>⏱ Dài nhất</option>
+        </select>
+        ${targetSelectHtml}
       </div>
 
       ${loadingMsg ? `<div style="padding:18px; text-align:center; color:var(--primary); font-weight:700; font-size:0.88rem;">⏳ ${escapeHtml(loadingMsg)}</div>` : ''}
@@ -10353,19 +11114,63 @@ function renderActiveChannelPanel(loadingMsg = '', errorMsg = '') {
       }
 
       ${liveCached && liveCached.nextPageToken ? `
-        <div style="margin-top:16px; display:flex; justify-content:center;">
-          <button type="button" class="btn-action-hero highlight" style="padding:10px 20px;" onclick="loadMoreActiveChannelLiveVideos()">⬇️ Tải thêm (+25 video mới từ kênh này)</button>
+        <div style="margin-top:18px; display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
+          <button type="button" class="btn-action-hero highlight" style="padding:10px 20px;" onclick="loadMoreActiveChannelLiveVideos()">⬇️ Tải thêm (+25 video từ kênh này)</button>
         </div>
       ` : ''}
-    `
-    : '';
+    `;
+  } else if (activeChannelTab === 'shorts') {
+    tabBodyHtml = `
+      <div class="live-filter-row">
+        <span style="font-size:0.8rem; color:var(--text-secondary);">⚡ Video ngắn (Shorts) của kênh đã tải (${shortsItems.length})</span>
+        ${targetSelectHtml}
+      </div>
+      ${shortsItems.length > 0
+        ? `<div class="live-video-grid">${shortsItems.map((v, i) => renderLiveVideoCardHtml({ ...v, isSavedInTarget: savedIdsInTarget.has(v.vid_id) }, i + 1, false)).join('')}</div>`
+        : `<div style="padding:28px; text-align:center; color:var(--text-muted); font-size:0.85rem;">Chưa thấy video Shorts trong ${rawLiveItems.length} video mới nhất.${liveCached && liveCached.nextPageToken ? ' Bấm nút dưới để tải thêm lịch sử kênh!' : ''}</div>`
+      }
+      ${liveCached && liveCached.nextPageToken ? `
+        <div style="margin-top:16px; display:flex; justify-content:center;">
+          <button type="button" class="btn-action-hero highlight" style="padding:9px 18px;" onclick="loadMoreActiveChannelLiveVideos()">⬇️ Tải thêm (+25 video để tìm Shorts)</button>
+        </div>
+      ` : ''}
+    `;
+  } else if (activeChannelTab === 'about') {
+    tabBodyHtml = `
+      <div class="ch-about-grid">
+        <div class="ch-about-card">
+          <div style="font-weight:800; color:#fff; font-size:0.92rem; margin-bottom:10px;">📖 Mô Tả Kênh</div>
+          <div class="yt-desc-content" style="max-height:none;">${formatYouTubeRichText(meta.description || 'Kênh này chưa viết mô tả trên YouTube.')}</div>
+        </div>
+        <div class="ch-about-card">
+          <div style="font-weight:800; color:#fff; font-size:0.92rem; margin-bottom:10px;">📊 Thống Kê Kênh</div>
+          <div class="ch-about-stat-row"><span>Người đăng ký</span><strong>${meta.subCount ? formatViNumber(meta.subCount) : 'Đang ẩn'}</strong></div>
+          <div class="ch-about-stat-row"><span>Tổng lượt xem</span><strong>${meta.viewCount ? formatViNumber(meta.viewCount) : '—'}</strong></div>
+          <div class="ch-about-stat-row"><span>Tổng số video</span><strong>${meta.videoCount ? formatViNumber(meta.videoCount) : '—'}</strong></div>
+          <div class="ch-about-stat-row"><span>Ngày tham gia</span><strong>${meta.publishedAt ? formatYtExactDate(meta.publishedAt) : '—'}</strong></div>
+          ${meta.country ? `<div class="ch-about-stat-row"><span>Quốc gia</span><strong>${escapeHtml(meta.country)}</strong></div>` : ''}
+          <div class="ch-about-stat-row"><span>Đã lưu trên web bạn</span><strong>${savedList.length} video (${roles.length} kho)</strong></div>
+          <div class="dc-popout-roles" style="margin-top:12px;">
+            ${roles.map(r => `<span class="dc-role-pill"><span class="dc-role-dot" style="background:${escapeAttr(r.color)};"></span>${escapeHtml(r.name)} (${r.count})</span>`).join('')}
+          </div>
+        </div>
+      </div>
+    `;
+  }
 
   panel.style.display = 'block';
   panel.innerHTML = `
     <div class="live-ch-panel">
-      <div class="live-ch-header">
+      <div class="ch-page-banner" style="${bannerStyle}">
+        <div class="ch-page-banner-actions">
+          <button type="button" class="btn-action-hero" style="padding:7px 12px; font-size:0.78rem; background:rgba(6,10,22,0.78);" onclick="reloadActiveChannelLive(true)">🔄 Làm mới Live</button>
+          <button type="button" class="btn-action-hero btn-danger-hero" style="padding:7px 12px; font-size:0.78rem; background:rgba(127,29,29,0.75);" onclick="exitChannelLiveView()">← Quay lại kho</button>
+        </div>
+      </div>
+
+      <div class="ch-page-profile-row">
         <div class="live-ch-identity">
-          ${renderChannelAvatarHtml(chName, meta.avatar || '', 'live-ch-big-avatar', 'live-ch-big-avatar', meta.isLive ? 'is-live' : '')}
+          ${renderChannelAvatarHtml(chName, meta.avatar || '', 'ch-page-big-avatar', 'ch-page-big-avatar', meta.isLive ? 'is-live' : '')}
           <div class="live-ch-title-wrap">
             <h2>
               <span>${escapeHtml(meta.title || chName)}</span>
@@ -10373,38 +11178,43 @@ function renderActiveChannelPanel(loadingMsg = '', errorMsg = '') {
             </h2>
             <div class="live-ch-meta-line">
               ${meta.customUrl ? `<span>${escapeHtml(meta.customUrl)}</span>` : ''}
-              ${meta.subCount ? `<span>👥 <strong>${formatCompactCountVi(meta.subCount)}</strong> người đăng ký</span>` : ''}
-              ${meta.videoCount ? `<span>🎞️ <strong>${formatViNumber(meta.videoCount)}</strong> video trên YouTube</span>` : ''}
-              <span>📂 <strong>${savedList.length}</strong> video đã lưu trong kho</span>
+              ${meta.subCount ? `<span>👥 <strong>${formatCompactCountVi(meta.subCount)}</strong> sub</span>` : ''}
+              ${meta.videoCount ? `<span>🎞️ <strong>${formatViNumber(meta.videoCount)}</strong> video</span>` : ''}
+              ${meta.viewCount ? `<span>👁️ <strong>${formatCompactCountVi(meta.viewCount)}</strong> lượt xem</span>` : ''}
+              <span>📂 <strong>${savedList.length}</strong> đã lưu</span>
             </div>
           </div>
-        </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <a href="${escapeAttr(chUrl)}" target="_blank" rel="noopener" class="btn-action-hero" style="padding:7px 12px; font-size:0.8rem; text-decoration:none;">▶ Mở kênh YouTube</a>
-          <button type="button" class="btn-action-hero" style="padding:7px 12px; font-size:0.8rem;" onclick="reloadActiveChannelLive(true)">🔄 Làm mới Live</button>
-          <button type="button" class="btn-action-hero btn-danger-hero" style="padding:7px 12px; font-size:0.8rem;" onclick="exitChannelLiveView()">✕ Đóng kênh</button>
         </div>
       </div>
 
       <div class="live-ch-tabs-bar">
         <div class="live-mode-tabs">
+          <button type="button" class="live-mode-tab ${activeChannelTab === 'featured' ? 'active-live' : ''}" onclick="switchActiveChannelTab('featured')">
+            🏠 Tiêu Biểu
+          </button>
           <button type="button" class="live-mode-tab ${activeChannelTab === 'live' ? 'active-live' : ''}" onclick="switchActiveChannelTab('live')">
-            🔴 Live Trực Tiếp YouTube ${rawLiveItems.length > 0 ? `(${rawLiveItems.length})` : ''}
+            🎬 Tất Cả Video Live ${rawLiveItems.length > 0 ? `(${rawLiveItems.length})` : ''}
+          </button>
+          <button type="button" class="live-mode-tab ${activeChannelTab === 'shorts' ? 'active-live' : ''}" onclick="switchActiveChannelTab('shorts')">
+            ⚡ Shorts (${shortsItems.length})
           </button>
           <button type="button" class="live-mode-tab ${activeChannelTab === 'saved' ? 'active-saved' : ''}" onclick="switchActiveChannelTab('saved')">
             📂 Đã Lưu Trong Kho (${savedList.length})
           </button>
+          <button type="button" class="live-mode-tab ${activeChannelTab === 'about' ? 'active-saved' : ''}" onclick="switchActiveChannelTab('about')">
+            ℹ️ Giới Thiệu
+          </button>
         </div>
       </div>
 
-      ${liveBodyHtml}
+      ${tabBodyHtml}
     </div>
   `;
 
   if (displayArea) {
-    displayArea.style.display = activeChannelTab === 'live' ? 'none' : '';
+    displayArea.style.display = activeChannelTab === 'saved' ? '' : 'none';
   }
-  setRepoChromeHiddenForLive(activeChannelTab === 'live');
+  setRepoChromeHiddenForLive(true);
 }
 
 function renderLiveVideoCardHtml(v, idx, isSavedView = false) {
@@ -10452,6 +11262,95 @@ function renderLiveVideoCardHtml(v, idx, isSavedView = false) {
   `;
 }
 
+// Reusable live uploads fetcher shared by Discord Popout Card & Full In-Site Channel Page!
+async function fetchChannelLiveUploads(chName, opts = {}) {
+  const { forceRefresh = false, appendNextPage = false, maxResults = 25 } = opts;
+  if (!chName || (!ytPublicApiKey && !hasValidYouTubeToken())) return { ok: false, error: 'Chưa có YouTube API Key.' };
+
+  let meta = channelDirCache[chName] || {};
+  if (!meta.channelId || !meta.uploadsPlaylistId || !meta.hydratedAt) {
+    const rosterEntry = buildChannelRoster(true).find(c => c.name === chName);
+    if (rosterEntry) {
+      await hydrateChannelsBatch([rosterEntry]);
+      meta = channelDirCache[chName] || {};
+    }
+  }
+  if (!meta.uploadsPlaylistId) {
+    return { ok: false, error: `Không lấy được danh sách video trực tiếp của kênh "${chName}".` };
+  }
+
+  const existing = liveChannelVideosCache.get(meta.channelId);
+  if (!forceRefresh && !appendNextPage && existing && existing.items.length > 0 && (Date.now() - existing.fetchedAt) < 5 * 60 * 1000) {
+    return { ok: true, items: existing.items, nextPageToken: existing.nextPageToken };
+  }
+
+  const pageToken = appendNextPage && existing ? (existing.nextPageToken || '') : '';
+  if (appendNextPage && !pageToken) return { ok: true, items: existing ? existing.items : [], nextPageToken: '' };
+
+  const plParams = {
+    part: 'snippet,contentDetails',
+    playlistId: meta.uploadsPlaylistId,
+    maxResults: String(maxResults)
+  };
+  if (pageToken) plParams.pageToken = pageToken;
+
+  const plRes = await ytApiFetchPublic('playlistItems', plParams);
+  const vidIds = [];
+  (plRes.items || []).forEach(it => {
+    const vid = it.contentDetails?.videoId || it.snippet?.resourceId?.videoId;
+    if (vid && !vidIds.includes(vid)) vidIds.push(vid);
+  });
+
+  const fetchedItems = [];
+  if (vidIds.length > 0) {
+    const vRes = await ytApiFetchPublic('videos', {
+      part: 'snippet,contentDetails,statistics,liveStreamingDetails',
+      id: vidIds.join(',')
+    });
+    const byId = {};
+    (vRes.items || []).forEach(v => { byId[v.id] = normalizeLiveYouTubeVideo(v, chName); });
+    vidIds.forEach(vid => {
+      if (byId[vid]) {
+        fetchedItems.push(byId[vid]);
+        liveVideoObjLookup.set(vid, byId[vid]);
+        liveFeedItemsMap.set(vid, byId[vid]);
+      }
+    });
+  }
+
+  const mergedItems = appendNextPage && existing ? existing.items.slice() : [];
+  const seenIds = new Set(mergedItems.map(x => x.vid_id));
+  fetchedItems.forEach(it => {
+    if (!seenIds.has(it.vid_id)) {
+      seenIds.add(it.vid_id);
+      mergedItems.push(it);
+    }
+  });
+
+  liveChannelVideosCache.set(meta.channelId, {
+    items: mergedItems,
+    nextPageToken: plRes.nextPageToken || '',
+    fetchedAt: Date.now()
+  });
+
+  const liveItem = mergedItems.find(x => x.isLiveNow);
+  const newestItem = mergedItems[0];
+  channelDirCache[chName] = {
+    ...meta,
+    isLive: Boolean(liveItem),
+    liveVideoId: liveItem ? liveItem.vid_id : '',
+    liveTitle: liveItem ? liveItem.title : '',
+    liveViewers: liveItem ? liveItem.liveViewers : 0,
+    latestVideoId: newestItem ? newestItem.vid_id : (meta.latestVideoId || ''),
+    latestTitle: newestItem ? newestItem.title : (meta.latestTitle || ''),
+    latestPublishedAt: newestItem ? newestItem.publishedAt : (meta.latestPublishedAt || ''),
+    latestScannedAt: Date.now()
+  };
+  persistChannelDirCache();
+  renderChannelRail();
+  return { ok: true, items: mergedItems, nextPageToken: plRes.nextPageToken || '' };
+}
+
 async function loadLiveVideosForActiveChannel(forceRefresh = false, appendNextPage = false) {
   const chName = activeLiveChannelName;
   if (!chName) return;
@@ -10463,102 +11362,21 @@ async function loadLiveVideosForActiveChannel(forceRefresh = false, appendNextPa
   }
 
   try {
-    // 1. Ensure channelId + uploadsPlaylistId is resolved for this channel
-    let meta = channelDirCache[chName] || {};
-    if (!meta.channelId || !meta.uploadsPlaylistId) {
-      renderActiveChannelPanel(`Đang kết nối trực tiếp tới kênh "${chName}" trên YouTube...`);
-      const rosterEntry = buildChannelRoster(true).find(c => c.name === chName);
-      if (rosterEntry) {
-        await hydrateChannelsBatch([rosterEntry]);
-        if (sessionId !== liveChannelSessionCounter) return;
-        meta = channelDirCache[chName] || {};
-      }
-    }
-
-    if (!meta.uploadsPlaylistId) {
-      renderActiveChannelPanel('', `Không lấy được danh sách video trực tiếp của kênh "${chName}" (video mẫu có thể đã bị ẩn trên YouTube). Bạn vẫn xem được toàn bộ video ở tab "📂 Đã Lưu Trong Kho".`);
-      return;
-    }
-
-    const existing = liveChannelVideosCache.get(meta.channelId);
+    const meta = channelDirCache[chName] || {};
+    const existing = meta.channelId ? liveChannelVideosCache.get(meta.channelId) : null;
     if (!forceRefresh && !appendNextPage && existing && existing.items.length > 0 && (Date.now() - existing.fetchedAt) < 5 * 60 * 1000) {
       renderActiveChannelPanel();
       return;
     }
 
-    const pageToken = appendNextPage && existing ? (existing.nextPageToken || '') : '';
-    if (appendNextPage && !pageToken) return;
-
     renderActiveChannelPanel(appendNextPage ? 'Đang tải thêm video trực tiếp từ YouTube...' : `Đang tải video mới nhất & Live trực tiếp từ "${meta.title || chName}"...`);
-
-    // 2. Fetch live uploads page (1 quota unit!)
-    const plParams = {
-      part: 'snippet,contentDetails',
-      playlistId: meta.uploadsPlaylistId,
-      maxResults: '25'
-    };
-    if (pageToken) plParams.pageToken = pageToken;
-
-    const plRes = await ytApiFetchPublic('playlistItems', plParams);
+    const result = await fetchChannelLiveUploads(chName, { forceRefresh, appendNextPage, maxResults: 25 });
     if (sessionId !== liveChannelSessionCounter) return;
 
-    const vidIds = [];
-    (plRes.items || []).forEach(it => {
-      const vid = it.contentDetails?.videoId || it.snippet?.resourceId?.videoId;
-      if (vid && !vidIds.includes(vid)) vidIds.push(vid);
-    });
-
-    // 3. Hydrate exact duration, stats & liveStreamingDetails (1 quota unit!)
-    const fetchedItems = [];
-    if (vidIds.length > 0) {
-      const vRes = await ytApiFetchPublic('videos', {
-        part: 'snippet,contentDetails,statistics,liveStreamingDetails',
-        id: vidIds.join(',')
-      });
-      if (sessionId !== liveChannelSessionCounter) return;
-
-      const byId = {};
-      (vRes.items || []).forEach(v => { byId[v.id] = normalizeLiveYouTubeVideo(v, chName); });
-      vidIds.forEach(vid => {
-        if (byId[vid]) {
-          fetchedItems.push(byId[vid]);
-          liveVideoObjLookup.set(vid, byId[vid]);
-          liveFeedItemsMap.set(vid, byId[vid]);
-        }
-      });
+    if (!result.ok) {
+      renderActiveChannelPanel('', result.error || `Không tải được kênh "${chName}".`);
+      return;
     }
-
-    const mergedItems = appendNextPage && existing ? existing.items.slice() : [];
-    const seenIds = new Set(mergedItems.map(x => x.vid_id));
-    fetchedItems.forEach(it => {
-      if (!seenIds.has(it.vid_id)) {
-        seenIds.add(it.vid_id);
-        mergedItems.push(it);
-      }
-    });
-
-    liveChannelVideosCache.set(meta.channelId, {
-      items: mergedItems,
-      nextPageToken: plRes.nextPageToken || '',
-      fetchedAt: Date.now()
-    });
-
-    // Update live status in channelDirCache right away!
-    const liveItem = mergedItems.find(x => x.isLiveNow);
-    const newestItem = mergedItems[0];
-    channelDirCache[chName] = {
-      ...meta,
-      isLive: Boolean(liveItem),
-      liveVideoId: liveItem ? liveItem.vid_id : '',
-      liveTitle: liveItem ? liveItem.title : '',
-      liveViewers: liveItem ? liveItem.liveViewers : 0,
-      latestVideoId: newestItem ? newestItem.vid_id : (meta.latestVideoId || ''),
-      latestTitle: newestItem ? newestItem.title : (meta.latestTitle || ''),
-      latestPublishedAt: newestItem ? newestItem.publishedAt : (meta.latestPublishedAt || ''),
-      latestScannedAt: Date.now()
-    };
-    persistChannelDirCache();
-    renderChannelRail();
     renderActiveChannelPanel();
   } catch (err) {
     if (sessionId !== liveChannelSessionCounter) return;
@@ -10568,7 +11386,7 @@ async function loadLiveVideosForActiveChannel(forceRefresh = false, appendNextPa
 
 function reloadActiveChannelLive(forceRefresh = true) {
   if (!activeLiveChannelName) return;
-  activeChannelTab = 'live';
+  if (activeChannelTab === 'saved' || activeChannelTab === 'about') activeChannelTab = 'featured';
   loadLiveVideosForActiveChannel(forceRefresh, false);
 }
 
