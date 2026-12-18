@@ -1,0 +1,7328 @@
+// ================== SAFE HTML ESCAPE HELPERS ==================
+function escapeHtml(str) {
+  if (str === null || str === undefined) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function escapeAttr(str) {
+  return escapeHtml(str);
+}
+
+// ================== FIREBASE CLOUD REALTIME DATABASE & AUTH ==================
+const firebaseConfig = {
+  apiKey: "AIzaSyBT3C2_djLg4IniGaIH7pEjF70DJld0buw",
+  authDomain: "huy-truyen.firebaseapp.com",
+  databaseURL: "https://huy-truyen-default-rtdb.firebaseio.com",
+  projectId: "huy-truyen",
+  storageBucket: "huy-truyen.firebasestorage.app",
+  messagingSenderId: "73029931411",
+  appId: "1:73029931411:web:530d3be2871052901ad866"
+};
+
+let cloudDb = null;
+let cloudAuth = null;
+let cloudDataCache = {};
+let isCloudActive = false;
+let cloudPermissionError = false;
+let currentAuthUser = null;
+let ytAccessToken = localStorage.getItem('hyu_yt_token') || sessionStorage.getItem('hyu_yt_token') || '';
+let ytTokenExpiresAt = parseInt(localStorage.getItem('hyu_yt_token_exp') || sessionStorage.getItem('hyu_yt_token_exp') || '0', 10);
+let ytPublicApiKey = localStorage.getItem('hyu_yt_public_api_key') || '';
+let myYouTubePlaylists = [];
+let ytChannelInfo = null;
+
+try {
+  if (typeof firebase !== 'undefined') {
+    firebase.initializeApp(firebaseConfig);
+    cloudDb = firebase.database();
+    if (typeof firebase.auth === 'function') {
+      cloudAuth = firebase.auth();
+      // Keep Firebase login persistent permanently across browser restarts!
+      if (firebase.auth.Auth && firebase.auth.Auth.Persistence && cloudAuth.setPersistence) {
+        cloudAuth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(() => {});
+      }
+    }
+    isCloudActive = true;
+    console.log('Firebase Cloud Realtime Database & Auth initialized!');
+  }
+} catch(err) {
+  console.warn('Firebase init error:', err);
+}
+
+function updateCloudStatusBadge(text, color) {
+  const textEl = document.getElementById('cloudStatusText');
+  const indEl = document.getElementById('cloudStatusIndicator');
+  if (textEl) {
+    textEl.innerText = text;
+    textEl.style.color = color;
+  }
+  if (indEl) {
+    indEl.style.background = color;
+    indEl.style.boxShadow = '0 0 8px ' + color;
+  }
+}
+
+function listenToCloudRepos() {
+  if (!cloudDb) return;
+
+  cloudDb.ref('.info/connected').off();
+  cloudDb.ref('.info/connected').on('value', snap => {
+    const isConn = snap.val() === true;
+    if (cloudPermissionError) {
+      updateCloudStatusBadge('Cần mở Rule ☁️', '#f59e0b');
+    } else {
+      updateCloudStatusBadge(isConn ? 'Cloud Online' : 'Cloud Offline', isConn ? '#10b981' : '#f59e0b');
+    }
+  });
+
+  cloudDb.ref('repos').off();
+  cloudDb.ref('repos').on('value', snapshot => {
+    cloudPermissionError = false;
+    updateCloudStatusBadge('Cloud Online', '#10b981');
+    const val = snapshot.val();
+    if (val) {
+      cloudDataCache = val;
+      for (let k in val) {
+        if (Array.isArray(val[k])) {
+          try { localStorage.setItem('hyu_repo_' + k, JSON.stringify(val[k])); } catch(e){}
+        }
+      }
+      if (typeof pendingLegacyFavIds !== 'undefined' && pendingLegacyFavIds.size > 0) {
+        migrateLegacyFavoritesToPerRepo(pendingLegacyFavIds, true);
+      }
+      updateNavBadges();
+      if (typeof refreshCurrentRepoFavChipAndStats === 'function') refreshCurrentRepoFavChipAndStats();
+      renderCurrentRepo();
+      if (typeof renderChannelRail === 'function') {
+        renderChannelRail();
+        scheduleChannelRailHydration(false);
+      }
+    }
+  }, err => {
+    console.warn('Firebase repos listener error:', err && err.message);
+    if (err && (err.code === 'PERMISSION_DENIED' || String(err.message).toLowerCase().includes('permission'))) {
+      cloudPermissionError = true;
+      updateCloudStatusBadge('Cần mở Rule ☁️', '#f59e0b');
+      if (currentRepo === 'home') renderHomePage();
+    }
+  });
+
+  // Sync dynamic custom repositories & metadata overrides across devices
+  cloudDb.ref('meta').off();
+  cloudDb.ref('meta').on('value', snapshot => {
+    const metaVal = snapshot.val();
+    if (!metaVal) return;
+    let changed = false;
+    if (metaVal.customRepos && typeof metaVal.customRepos === 'object') {
+      customReposMeta = metaVal.customRepos;
+      try { localStorage.setItem('hyu_custom_repos_meta', JSON.stringify(customReposMeta)); } catch(e){}
+      changed = true;
+    }
+    if (metaVal.overrides && typeof metaVal.overrides === 'object') {
+      repoMetaOverrides = metaVal.overrides;
+      try { localStorage.setItem('hyu_repo_meta_overrides', JSON.stringify(repoMetaOverrides)); } catch(e){}
+      changed = true;
+    }
+    if (Array.isArray(metaVal.hiddenBuiltinRepos)) {
+      hiddenBuiltinRepos = metaVal.hiddenBuiltinRepos;
+      try { localStorage.setItem('hyu_hidden_builtin_repos', JSON.stringify(hiddenBuiltinRepos)); } catch(e){}
+      changed = true;
+    }
+    if (metaVal.deletedItemIds && typeof metaVal.deletedItemIds === 'object') {
+      deletedItemIdsByRepo = metaVal.deletedItemIds;
+      try { localStorage.setItem('hyu_deleted_item_ids', JSON.stringify(deletedItemIdsByRepo)); } catch(e){}
+    }
+    if (metaVal.repoFavorites && typeof metaVal.repoFavorites === 'object') {
+      repoFavorites = metaVal.repoFavorites;
+      if (typeof pendingLegacyFavIds !== 'undefined') pendingLegacyFavIds.clear();
+      rebuildLegacyFavoritesSet();
+      try {
+        localStorage.setItem('hyu_repo_favorites_map', JSON.stringify(repoFavorites));
+        localStorage.setItem('yt_truyen_favs', JSON.stringify(Array.from(favorites)));
+      } catch(e){}
+      changed = true;
+    } else if (Array.isArray(metaVal.favorites) && Object.keys(repoFavorites).length === 0) {
+      metaVal.favorites.forEach(id => {
+        favorites.add(id);
+        if (typeof pendingLegacyFavIds !== 'undefined') pendingLegacyFavIds.add(id);
+      });
+      migrateLegacyFavoritesToPerRepo(favorites, true);
+      changed = true;
+    }
+    if (metaVal.favItemCategories && typeof metaVal.favItemCategories === 'object') {
+      favItemCategories = metaVal.favItemCategories;
+      try { localStorage.setItem('yt_truyen_fav_categories_map', JSON.stringify(favItemCategories)); } catch(e){}
+    }
+    if (Array.isArray(metaVal.customFavCategories)) {
+      try { localStorage.setItem('yt_truyen_custom_fav_categories', JSON.stringify(metaVal.customFavCategories)); } catch(e){}
+    }
+    if (typeof metaVal.ytPublicApiKey === 'string' && metaVal.ytPublicApiKey.trim()) {
+      ytPublicApiKey = metaVal.ytPublicApiKey.trim();
+      try { localStorage.setItem('hyu_yt_public_api_key', ytPublicApiKey); } catch(e){}
+      renderYouTubeAuthUI();
+      updateSidebarAccountCard();
+      if (typeof scheduleChannelRailHydration === 'function') scheduleChannelRailHydration(false);
+    }
+    if (metaVal.autoSyncConfig && typeof metaVal.autoSyncConfig === 'object') {
+      if (typeof metaVal.autoSyncConfig.enabled === 'boolean') {
+        autoSyncEnabled = metaVal.autoSyncConfig.enabled;
+        try { localStorage.setItem('hyu_auto_sync_enabled', String(autoSyncEnabled)); } catch(e){}
+      }
+      if (metaVal.autoSyncConfig.intervalMin) {
+        autoSyncIntervalMin = parseInt(metaVal.autoSyncConfig.intervalMin, 10) || 30;
+        try { localStorage.setItem('hyu_auto_sync_interval', String(autoSyncIntervalMin)); } catch(e){}
+      }
+      updateAutoSyncUI();
+    }
+    if (changed) {
+      rebuildRepoMeta();
+      if (typeof pendingLegacyFavIds !== 'undefined' && pendingLegacyFavIds.size > 0) {
+        migrateLegacyFavoritesToPerRepo(pendingLegacyFavIds, true);
+      }
+      if (favRepoScope !== 'all' && !repoMeta[favRepoScope]) {
+        favRepoScope = (currentRepo !== 'home' && repoMeta[currentRepo]) ? currentRepo : 'all';
+      }
+      if (currentRepo !== 'home' && !repoMeta[currentRepo]) {
+        switchRepo('home');
+      } else {
+        renderSidebarRepos();
+        updateNavBadges();
+  if (typeof renderChannelRail === 'function') renderChannelRail();
+        if (currentRepo !== 'home' && typeof refreshCurrentRepoFavChipAndStats === 'function') {
+          refreshCurrentRepoFavChipAndStats();
+        }
+        renderCurrentRepo();
+      }
+    }
+  }, err => {
+    console.warn('Firebase meta listener error:', err && err.message);
+  });
+}
+
+// ================== DATA STORE ==================
+const defaultStore = {
+  manhua_review: [],
+  manhua_short: [],
+  ggggg: [],
+  gggg_short: [],
+  truyen_tranh: []
+};
+let defaultStoreLoaded = false;
+let defaultStoreLoadPromise = null;
+
+async function ensureDefaultReposLoaded(forceRender = true) {
+  if (defaultStoreLoaded) return defaultStore;
+  if (defaultStoreLoadPromise) return defaultStoreLoadPromise;
+  defaultStoreLoadPromise = (async () => {
+    try {
+      const res = await fetch('./data/default-repos.json');
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      if (data && typeof data === 'object') {
+        for (const k of Object.keys(data)) {
+          if (Array.isArray(data[k])) defaultStore[k] = data[k];
+        }
+        defaultStoreLoaded = true;
+        if (forceRender && typeof updateNavBadges === 'function') {
+          updateNavBadges();
+          if (typeof renderSidebarRepos === 'function') renderSidebarRepos();
+          if (typeof renderChannelRail === 'function') renderChannelRail();
+          if (currentRepo === 'home' && !showOnlyFav) {
+            if (typeof renderHomePage === 'function') renderHomePage();
+          } else if (typeof setupRepoControls === 'function' && typeof renderCurrentRepo === 'function') {
+            setupRepoControls();
+            renderCurrentRepo();
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('[DefaultStore] Lazy load warning:', e && e.message);
+    }
+    return defaultStore;
+  })();
+  return defaultStoreLoadPromise;
+}
+
+const DEFAULT_REPO_META = {
+  home: {
+    type: 'portal',
+    name: 'Đại Sảnh Trang Chủ',
+    sub: 'Cổng vũ trụ & tổng quan',
+    icon: '🌌',
+    accent: '#38bdf8',
+    desc: 'Cổng Khám Phá Toàn Diện Đa Vũ Trụ Hyu Multiverse & Trung Tâm Điều Khiển Chức Năng.',
+    builtin: true
+  },
+  manhua_review: {
+    type: 'video',
+    name: 'Kho Manhua Review',
+    sub: 'Full bộ review siêu dài',
+    icon: '🎬',
+    accent: '#38bdf8',
+    unit: 'bộ',
+    youtubePlaylistId: 'PLiRIDCLG9ywgG1ICxbFRo6Jd_oo3_VedK',
+    isShort: false,
+    desc: '844+ Bộ Video Review Manhua / Manhwa Trọn Bộ Siêu Dài Tập. Tự động sắp xếp thời lượng và phân loại thông minh.',
+    builtin: true
+  },
+  manhua_short: {
+    type: 'video',
+    name: 'Kho Manhua Short',
+    sub: 'Recap & highlight nhanh',
+    icon: '⚡',
+    accent: '#818cf8',
+    unit: 'clip',
+    youtubePlaylistId: 'PLSrwH1M5cNVI',
+    isShort: true,
+    desc: 'Kho Video Manhua / Manhwa Ngắn, Highlight & Recap Nhanh dưới 30 phút.',
+    builtin: true
+  },
+  ggggg: {
+    type: 'video',
+    name: 'Kho GGGGG',
+    sub: 'Series tuyển tập đặc biệt',
+    icon: '🔥',
+    accent: '#f59e0b',
+    unit: 'video',
+    youtubePlaylistId: 'PLHoJ3mnZpj-M',
+    isShort: false,
+    desc: 'Kho Tuyển Tập Đặc Biệt GGGGG Series Dài Tập & Siêu Phẩm Chọn Lọc.',
+    builtin: true
+  },
+  gggg_short: {
+    type: 'video',
+    name: 'Kho gggg short',
+    sub: 'Clip ngắn & shorts',
+    icon: '📱',
+    accent: '#ec4899',
+    unit: 'shorts',
+    youtubePlaylistId: 'PLcTLFRFPWUHQ',
+    isShort: true,
+    desc: 'Tuyển tập các video ngắn, clip highlight và shorts của series gggg.',
+    builtin: true
+  },
+  truyen_tranh: {
+    type: 'comic',
+    name: 'Kho Lọc Truyện Tranh',
+    sub: 'Web Comics, Chap & Status',
+    icon: '📚',
+    accent: '#10b981',
+    unit: 'truyện',
+    desc: 'Tổng hợp danh sách truyện tranh từ các trang đọc truyện (NetTruyen, MangaDex...). Hiển thị số chap, tình trạng, ngày update mới nhất và bộ lọc đa năng.',
+    builtin: true
+  }
+};
+
+// Dynamic custom repositories, metadata overrides & delete state (synced via localStorage + Firebase Cloud)
+let customReposMeta = {};
+let repoMetaOverrides = {};
+let hiddenBuiltinRepos = [];
+let deletedItemIdsByRepo = {};
+try {
+  const savedCustom = localStorage.getItem('hyu_custom_repos_meta');
+  if (savedCustom) customReposMeta = JSON.parse(savedCustom) || {};
+} catch(e) { customReposMeta = {}; }
+try {
+  const savedOverrides = localStorage.getItem('hyu_repo_meta_overrides');
+  if (savedOverrides) repoMetaOverrides = JSON.parse(savedOverrides) || {};
+} catch(e) { repoMetaOverrides = {}; }
+try {
+  const savedHidden = localStorage.getItem('hyu_hidden_builtin_repos');
+  if (savedHidden) hiddenBuiltinRepos = JSON.parse(savedHidden) || [];
+} catch(e) { hiddenBuiltinRepos = []; }
+try {
+  const savedDel = localStorage.getItem('hyu_deleted_item_ids');
+  if (savedDel) deletedItemIdsByRepo = JSON.parse(savedDel) || {};
+} catch(e) { deletedItemIdsByRepo = {}; }
+
+const repoMeta = {};
+
+function rebuildRepoMeta() {
+  for (let k in repoMeta) delete repoMeta[k];
+  const hiddenSet = new Set(Array.isArray(hiddenBuiltinRepos) ? hiddenBuiltinRepos : []);
+  for (let k in DEFAULT_REPO_META) {
+    if (k !== 'home' && hiddenSet.has(k)) continue;
+    repoMeta[k] = {
+      ...DEFAULT_REPO_META[k],
+      ...(repoMetaOverrides[k] || {}),
+      builtin: true
+    };
+  }
+  for (let k in customReposMeta) {
+    if (!customReposMeta[k] || k === 'home' || DEFAULT_REPO_META[k]) continue;
+    repoMeta[k] = {
+      type: 'video',
+      icon: '🎬',
+      accent: '#38bdf8',
+      sub: 'Kho tự tạo',
+      unit: customReposMeta[k].type === 'comic' ? 'truyện' : 'video',
+      ...customReposMeta[k],
+      builtin: false
+    };
+  }
+}
+
+function getContentRepoKeys() {
+  return Object.keys(repoMeta).filter(k => k !== 'home');
+}
+
+function saveRepoMetaToStorageAndCloud() {
+  try {
+    localStorage.setItem('hyu_custom_repos_meta', JSON.stringify(customReposMeta));
+    localStorage.setItem('hyu_repo_meta_overrides', JSON.stringify(repoMetaOverrides));
+    localStorage.setItem('hyu_hidden_builtin_repos', JSON.stringify(hiddenBuiltinRepos));
+  } catch(e) {}
+  rebuildRepoMeta();
+  renderSidebarRepos();
+  updateNavBadges();
+  if (typeof renderChannelRail === 'function') renderChannelRail();
+
+  if (cloudDb) {
+    cloudDb.ref('meta/customRepos').set(customReposMeta).catch(err => {
+      console.warn('Cloud save customRepos failed:', err && err.message);
+    });
+    cloudDb.ref('meta/overrides').set(repoMetaOverrides).catch(err => {
+      console.warn('Cloud save overrides failed:', err && err.message);
+    });
+    cloudDb.ref('meta/hiddenBuiltinRepos').set(hiddenBuiltinRepos).catch(err => {
+      console.warn('Cloud save hiddenBuiltinRepos failed:', err && err.message);
+    });
+  }
+}
+
+function saveDeletedItemIdsToStorageAndCloud() {
+  try {
+    localStorage.setItem('hyu_deleted_item_ids', JSON.stringify(deletedItemIdsByRepo));
+  } catch(e) {}
+  if (cloudDb) {
+    cloudDb.ref('meta/deletedItemIds').set(deletedItemIdsByRepo).catch(() => {});
+  }
+}
+
+rebuildRepoMeta();
+
+// Current active states
+let currentRepo = localStorage.getItem('hyu_active_repo') || 'home';
+if (!repoMeta[currentRepo]) currentRepo = 'home';
+
+let currentSearch = '';
+let currentPrimaryFilter = 'all';
+let currentCategory = 'all';
+let currentSort = 'default';
+let currentView = 'grid';
+let showOnlyFav = false;
+
+// Per-Repository Favorites System (each repo keeps its own independent favorites list!)
+let favorites = new Set();
+let repoFavorites = {}; // { [repoKey]: [itemId1, itemId2, ...] }
+let pendingLegacyFavIds = new Set();
+try {
+  const savedLegacy = localStorage.getItem('yt_truyen_favs');
+  if (savedLegacy) favorites = new Set(JSON.parse(savedLegacy));
+} catch(e) {}
+try {
+  const savedMap = localStorage.getItem('hyu_repo_favorites_map');
+  if (savedMap) repoFavorites = JSON.parse(savedMap) || {};
+} catch(e) { repoFavorites = {}; }
+
+function rebuildLegacyFavoritesSet() {
+  favorites = new Set();
+  for (let k in repoFavorites) {
+    if (Array.isArray(repoFavorites[k])) {
+      repoFavorites[k].forEach(id => favorites.add(id));
+    }
+  }
+}
+
+function migrateLegacyFavoritesToPerRepo(sourceSet = favorites, additive = false) {
+  if (!sourceSet || sourceSet.size === 0) return;
+  const keys = getContentRepoKeys();
+  let migratedAny = false;
+  keys.forEach(k => {
+    const data = getRepoData(k);
+    const existingSet = new Set(additive && Array.isArray(repoFavorites[k]) ? repoFavorites[k] : []);
+    const beforeSize = existingSet.size;
+    data.forEach(item => {
+      const id = item.vid_id || item.id;
+      if (id && sourceSet.has(id)) {
+        existingSet.add(id);
+      }
+    });
+    if (existingSet.size > 0) {
+      repoFavorites[k] = Array.from(existingSet);
+      if (existingSet.size > beforeSize) migratedAny = true;
+    }
+  });
+  try { localStorage.setItem('hyu_repo_favorites_map', JSON.stringify(repoFavorites)); } catch(e) {}
+  if (migratedAny && typeof cloudDb !== 'undefined' && cloudDb && currentUser) {
+    cloudDb.ref('meta/repoFavorites').set(repoFavorites).catch(() => {});
+  }
+}
+
+// One-time migration from legacy flat favorites set if per-repo map hasn't been initialized yet
+if (localStorage.getItem('hyu_repo_favorites_map') === null && favorites.size > 0) {
+  pendingLegacyFavIds = new Set(favorites);
+  migrateLegacyFavoritesToPerRepo(pendingLegacyFavIds, true);
+} else if (localStorage.getItem('hyu_repo_favorites_map') !== null) {
+  rebuildLegacyFavoritesSet();
+}
+
+function isItemFavorited(itemId, repoKey = null) {
+  if (!itemId) return false;
+  if (repoKey && repoKey !== 'all' && repoKey !== 'home') {
+    const arr = repoFavorites[repoKey];
+    return Array.isArray(arr) && arr.includes(itemId);
+  }
+  for (let k of getContentRepoKeys()) {
+    const arr = repoFavorites[k];
+    if (Array.isArray(arr) && arr.includes(itemId)) return true;
+  }
+  return false;
+}
+
+function setItemFavorited(itemId, repoKey, shouldFav) {
+  if (!itemId) return;
+  let targetKey = (repoKey && repoKey !== 'all' && repoKey !== 'home' && repoMeta[repoKey])
+    ? repoKey
+    : (currentRepo && currentRepo !== 'home' && repoMeta[currentRepo] ? currentRepo : null);
+  if (!targetKey) {
+    targetKey = getContentRepoKeys().find(k => getRepoData(k).some(it => (it.vid_id || it.id) === itemId));
+  }
+  if (!targetKey) return;
+
+  const set = new Set(Array.isArray(repoFavorites[targetKey]) ? repoFavorites[targetKey] : []);
+  if (shouldFav) set.add(itemId);
+  else set.delete(itemId);
+  repoFavorites[targetKey] = Array.from(set);
+  rebuildLegacyFavoritesSet();
+  saveFavoritesToStorageAndCloud();
+}
+
+// ================== FAVORITE CATEGORIES SYSTEM ==================
+const DEFAULT_FAV_CATEGORIES = [
+  { id: 'cao_vo', name: 'Cao Võ', icon: '⚡' },
+  { id: 'vo_hoc', name: 'Võ Học', icon: '🥋' },
+  { id: 'mat_the', name: 'Tận Thế', icon: '🧟' },
+  { id: 'tu_tien', name: 'Tu Tiên', icon: '⚔️' },
+  { id: 'ngu_thu', name: 'Ngự Thú', icon: '🐾' },
+  { id: 'trong_sinh', name: 'Trọng Sinh', icon: '🔄' },
+  { id: 'khac', name: 'Mục Khác', icon: '📁' }
+];
+
+let currentFavCategory = 'all'; // 'all' or category ID
+let favRepoScope = (currentRepo && currentRepo !== 'home') ? currentRepo : 'all'; // specific repoKey or 'all'
+
+function getEffectiveFavRepoScope() {
+  if (favRepoScope === 'all') return 'all';
+  if (favRepoScope && favRepoScope !== 'home' && repoMeta[favRepoScope]) return favRepoScope;
+  if (currentRepo && currentRepo !== 'home' && repoMeta[currentRepo]) return currentRepo;
+  return 'all';
+}
+
+function getRepoFavoritesCount(repoKey) {
+  if (!repoKey || repoKey === 'home' || !repoMeta[repoKey]) return 0;
+  const favArr = repoFavorites[repoKey];
+  if (!Array.isArray(favArr) || favArr.length === 0) return 0;
+  const favSet = new Set(favArr);
+  const list = getRepoData(repoKey);
+  let cnt = 0;
+  list.forEach(item => {
+    const id = item.vid_id || item.id;
+    if (favSet.has(id)) cnt++;
+  });
+  return cnt;
+}
+
+function getTotalFavoritesCount() {
+  return getContentRepoKeys().reduce((sum, k) => sum + getRepoFavoritesCount(k), 0);
+}
+
+function getAllFavoritedItemsAcrossRepos() {
+  const combined = [];
+  for (let key of getContentRepoKeys()) {
+    const favArr = repoFavorites[key];
+    if (!Array.isArray(favArr) || favArr.length === 0) continue;
+    const favSet = new Set(favArr);
+    const list = getRepoData(key);
+    list.forEach(item => {
+      const id = item.vid_id || item.id;
+      if (favSet.has(id)) {
+        combined.push({ ...item, _repoType: repoMeta[key].type, _repoKey: key });
+      }
+    });
+  }
+  return combined;
+}
+
+function saveFavoritesToStorageAndCloud() {
+  const arr = Array.from(favorites);
+  try {
+    localStorage.setItem('hyu_repo_favorites_map', JSON.stringify(repoFavorites));
+    localStorage.setItem('yt_truyen_favs', JSON.stringify(arr));
+  } catch(e) {}
+  if (cloudDb) {
+    cloudDb.ref('meta/repoFavorites').set(repoFavorites).catch(() => {});
+    cloudDb.ref('meta/favorites').set(arr).catch(() => {});
+  }
+}
+
+// Mapping from itemId -> categoryId
+let favItemCategories = {};
+try {
+  const savedCatMap = localStorage.getItem('yt_truyen_fav_categories_map');
+  if (savedCatMap) favItemCategories = JSON.parse(savedCatMap);
+} catch(e) {}
+
+function getCustomFavCategories() {
+  try {
+    const saved = localStorage.getItem('yt_truyen_custom_fav_categories');
+    if (saved) return JSON.parse(saved);
+  } catch(e) {}
+  return [];
+}
+
+function saveCustomFavCategories(cats) {
+  try {
+    localStorage.setItem('yt_truyen_custom_fav_categories', JSON.stringify(cats));
+  } catch(e) {}
+  if (cloudDb) {
+    cloudDb.ref('meta/customFavCategories').set(cats).catch(() => {});
+  }
+}
+
+function getAllFavCategories() {
+  return [...DEFAULT_FAV_CATEGORIES, ...getCustomFavCategories()];
+}
+
+function saveFavItemCategories() {
+  try {
+    localStorage.setItem('yt_truyen_fav_categories_map', JSON.stringify(favItemCategories));
+  } catch(e) {}
+  if (cloudDb) {
+    cloudDb.ref('meta/favItemCategories').set(favItemCategories).catch(() => {});
+  }
+}
+
+// Auto-detect best category based on content keywords
+function detectFavCategory(item) {
+  const text = ((item.title || '') + ' ' + (item.genre || '') + ' ' + (item.desc || '') + ' ' + (item.genres ? item.genres.join(' ') : '')).toLowerCase();
+  
+  if (/cao võ|dị năng|thần thoại đô thị|toàn cầu cao võ|toàn cầu|siêu năng|thức tỉnh|dị nhân|pháp sư/i.test(text)) {
+    return 'cao_vo';
+  }
+  if (/tận thế|mạt thế|zombie|virus|đóng băng|thảm họa|sinh tồn/i.test(text)) {
+    return 'mat_the';
+  }
+  if (/ngự thú|dị thú|thần sủng|sủng vật|nuôi rồng|ngự long|tiến hóa|thuần thú/i.test(text)) {
+    return 'ngu_thu';
+  }
+  if (/tu tiên|tiên hiệp|tiên võ|tiên tôn|tiên đế|luyện khí|đan thần|trúc cơ|tu chân|hỗn độn|thần thạch|đan điền|ma tôn|ma đạo/i.test(text)) {
+    return 'tu_tien';
+  }
+  if (/võ học|võ đạo|võ hiệp|cổ võ|kiếm đạo|thần công|quyền vương|tông sư|võ thần|luyện thể|bách luyện/i.test(text)) {
+    return 'vo_hoc';
+  }
+  if (/trọng sinh|trùng sinh|tái sinh|hệ thống|level|thăng cấp|out trình|chuyển sinh|xuyên không|game/i.test(text)) {
+    return 'trong_sinh';
+  }
+  return 'khac';
+}
+
+function getFavItemCategory(itemId, item) {
+  if (favItemCategories[itemId]) return favItemCategories[itemId];
+  const detected = detectFavCategory(item || {});
+  favItemCategories[itemId] = detected;
+  saveFavItemCategories();
+  return detected;
+}
+
+// Combine all repos data for comprehensive favorites view
+function getAllReposData() {
+  const combined = [];
+  const seen = new Set();
+  for (let key in repoMeta) {
+    const list = getRepoData(key);
+    list.forEach(item => {
+      const id = item.vid_id || item.id;
+      if (!seen.has(id)) {
+        seen.add(id);
+        combined.push({ ...item, _repoType: repoMeta[key].type, _repoKey: key });
+      }
+    });
+  }
+  return combined;
+}
+
+// Toast notification
+let toastTimer = null;
+function showToast(msg, icon = '✨') {
+  const toast = document.getElementById('hyuToast');
+  if (!toast) return;
+  document.getElementById('hyuToastIcon').innerText = icon;
+  document.getElementById('hyuToastMsg').innerText = msg;
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toast.classList.remove('show');
+  }, 2500);
+}
+
+// Change category for a specific item directly
+function changeFavItemCategory(e, itemId, newCatId) {
+  if (e) e.stopPropagation();
+  favItemCategories[itemId] = newCatId;
+  saveFavItemCategories();
+  const allCats = getAllFavCategories();
+  const catObj = allCats.find(c => c.id === newCatId) || { name: 'Mục Khác', icon: '📁' };
+  showToast(`Đã chuyển sang "${catObj.icon} ${catObj.name}"`, catObj.icon);
+  renderCurrentRepo();
+}
+
+function renderFavCategoriesPanel() {
+  const container = document.getElementById('favCategoriesBarContainer');
+  if (!container) return;
+
+  if (!showOnlyFav) {
+    container.style.display = 'none';
+    container.innerHTML = '';
+    return;
+  }
+
+  container.style.display = 'block';
+
+  // Determine active repo scope (per-repo by default when inside a repo!)
+  const activeScope = getEffectiveFavRepoScope();
+  const favItems = (activeScope === 'all')
+    ? getAllFavoritedItemsAcrossRepos()
+    : getRepoData(activeScope).filter(item => isItemFavorited(item.vid_id || item.id, activeScope));
+
+  const allCats = getAllFavCategories();
+
+  // Count items per category inside the active repo scope
+  const catCounts = { all: favItems.length };
+  allCats.forEach(c => { catCounts[c.id] = 0; });
+
+  favItems.forEach(item => {
+    const id = item.vid_id || item.id;
+    const catId = getFavItemCategory(id, item);
+    catCounts[catId] = (catCounts[catId] || 0) + 1;
+  });
+
+  const customs = getCustomFavCategories();
+
+  // Build per-repo switcher tabs so user can clearly see & switch favorites per repository
+  const repoKeys = getContentRepoKeys();
+  const totalAllFavs = getTotalFavoritesCount();
+  let repoTabsHtml = repoKeys.map(k => {
+    const rm = repoMeta[k];
+    const cnt = getRepoFavoritesCount(k);
+    const isAct = activeScope === k;
+    return `
+      <button class="fav-repo-tab-btn ${isAct ? 'active' : ''}" title="${escapeAttr(rm.name)}" onclick="setFavRepoScope('${escapeAttr(k)}')">
+        <span class="fav-repo-tab-label">${escapeHtml(rm.icon || '📁')} ${escapeHtml(rm.name)}</span>
+        <span class="fav-repo-tab-count">${cnt}</span>
+      </button>
+    `;
+  }).join('');
+
+  repoTabsHtml += `
+    <button class="fav-repo-tab-btn ${activeScope === 'all' ? 'active' : ''}" onclick="setFavRepoScope('all')">
+      <span>🌐 Tất Cả Kho</span>
+      <span class="fav-repo-tab-count">${totalAllFavs}</span>
+    </button>
+  `;
+
+  let tabsHtml = `
+    <button class="fav-tab-btn ${currentFavCategory === 'all' ? 'active' : ''}" onclick="setFavCategory('all')">
+      🌟 Tất Cả <span class="fav-tab-count">${catCounts.all || 0}</span>
+    </button>
+  `;
+
+  allCats.forEach(c => {
+    const count = catCounts[c.id] || 0;
+    const isCustom = customs.some(cust => cust.id === c.id);
+    const delBtn = isCustom ? `<span class="fav-tab-del" title="Xóa danh mục này" onclick="deleteCustomFavCategory(event, '${c.id}')">✕</span>` : '';
+    tabsHtml += `
+      <button class="fav-tab-btn ${currentFavCategory === c.id ? 'active' : ''}" onclick="setFavCategory('${c.id}')">
+        <span>${c.icon} ${c.name}</span>
+        <span class="fav-tab-count">${count}</span>
+        ${delBtn}
+      </button>
+    `;
+  });
+
+  const activeRepoMeta = activeScope !== 'all' ? repoMeta[activeScope] : null;
+  const panelTitle = activeRepoMeta
+    ? `Yêu Thích — ${escapeHtml(activeRepoMeta.icon || '❤️')} ${escapeHtml(activeRepoMeta.name)}`
+    : 'Tủ Sách Yêu Thích — Toàn Bộ Các Kho';
+  const panelSub = activeRepoMeta
+    ? `Đang hiển thị riêng <strong>${favItems.length}</strong> tác phẩm yêu thích thuộc <strong>${escapeHtml(activeRepoMeta.name)}</strong>`
+    : `Đang gộp <strong>${favItems.length}</strong> tác phẩm yêu thích từ tất cả các kho`;
+
+  container.innerHTML = `
+    <div class="fav-categories-panel">
+      <div class="fav-panel-header">
+        <div class="fav-panel-title">
+          <div class="fav-panel-icon">❤️</div>
+          <div>
+            <h3>${panelTitle}</h3>
+            <p>${panelSub}</p>
+          </div>
+        </div>
+        <div class="fav-panel-actions">
+          <button class="btn-create-fav-cat" onclick="openCreateFavCategoryModal()">
+            ➕ Tạo Mục Mới
+          </button>
+        </div>
+      </div>
+      <div class="fav-repo-tabs" title="Chọn kho để xem yêu thích riêng từng kho">
+        ${repoTabsHtml}
+      </div>
+      <div class="fav-cat-tabs">
+        ${tabsHtml}
+      </div>
+    </div>
+  `;
+}
+
+function setFavCategory(catId) {
+  currentFavCategory = catId;
+  renderCurrentRepo();
+}
+
+function setFavRepoScope(scopeKey) {
+  favRepoScope = scopeKey;
+  currentFavCategory = 'all';
+  renderCurrentRepo();
+}
+
+function toggleFavRepoScope() {
+  if (favRepoScope === 'all') {
+    favRepoScope = (currentRepo && currentRepo !== 'home') ? currentRepo : (getContentRepoKeys()[0] || 'all');
+  } else {
+    favRepoScope = 'all';
+  }
+  currentFavCategory = 'all';
+  renderCurrentRepo();
+}
+
+let selectedFavIcon = '⭐';
+function openCreateFavCategoryModal() {
+  selectedFavIcon = '⭐';
+  const nameInput = document.getElementById('newFavCatName');
+  if (nameInput) nameInput.value = '';
+  document.querySelectorAll('#favIconGrid .fav-icon-btn').forEach((b, idx) => {
+    b.classList.toggle('active', idx === 0);
+  });
+  const modal = document.getElementById('createFavCategoryModal');
+  if (modal) modal.classList.add('active');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeCreateFavCategoryModal(e) {
+  const modal = document.getElementById('createFavCategoryModal');
+  if (modal) modal.classList.remove('active');
+  document.body.style.overflow = '';
+}
+
+function selectFavIcon(btn, icon) {
+  selectedFavIcon = icon;
+  document.querySelectorAll('#favIconGrid .fav-icon-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function confirmCreateFavCategory() {
+  const name = document.getElementById('newFavCatName').value.trim();
+  if (!name) return alert('Vui lòng nhập tên mục yêu thích!');
+  const newCat = {
+    id: 'user_cat_' + Date.now(),
+    name: name,
+    icon: selectedFavIcon
+  };
+  const customs = getCustomFavCategories();
+  customs.push(newCat);
+  saveCustomFavCategories(customs);
+  closeCreateFavCategoryModal();
+  showToast(`Đã tạo mục "${newCat.icon} ${newCat.name}" thành công!`, newCat.icon);
+  currentFavCategory = newCat.id;
+  renderCurrentRepo();
+}
+
+function deleteCustomFavCategory(e, catId) {
+  if (e) e.stopPropagation();
+  const customs = getCustomFavCategories();
+  const target = customs.find(c => c.id === catId);
+  if (!target) return;
+  if (!confirm(`Bạn có chắc muốn xóa mục "${target.name}"? Các truyện trong mục này sẽ được chuyển về "Mục Khác".`)) return;
+  const filtered = customs.filter(c => c.id !== catId);
+  saveCustomFavCategories(filtered);
+  for (let k in favItemCategories) {
+    if (favItemCategories[k] === catId) favItemCategories[k] = 'khac';
+  }
+  saveFavItemCategories();
+  if (currentFavCategory === catId) currentFavCategory = 'all';
+  showToast(`Đã xóa mục "${target.name}"`, '🗑️');
+  renderCurrentRepo();
+}
+
+function populateFavCatSelect(selectEl, currentCatId) {
+  if (!selectEl) return;
+  const allCats = getAllFavCategories();
+  selectEl.innerHTML = allCats.map(c => `
+    <option value="${c.id}" ${c.id === currentCatId ? 'selected' : ''}>${c.icon} ${c.name}</option>
+  `).join('');
+}
+
+function changeCurrentVideoFavCat(newCatId) {
+  if (!currentVideoObj) return;
+  favItemCategories[currentVideoObj.vid_id] = newCatId;
+  saveFavItemCategories();
+  const allCats = getAllFavCategories();
+  const catObj = allCats.find(c => c.id === newCatId) || { name: 'Mục Khác', icon: '📁' };
+  showToast(`Đã lưu video vào mục "${catObj.icon} ${catObj.name}"`, catObj.icon);
+  renderCurrentRepo();
+}
+
+function changeCurrentComicFavCat(newCatId) {
+  if (!currentComicObj) return;
+  favItemCategories[currentComicObj.id] = newCatId;
+  saveFavItemCategories();
+  const allCats = getAllFavCategories();
+  const catObj = allCats.find(c => c.id === newCatId) || { name: 'Mục Khác', icon: '📁' };
+  showToast(`Đã lưu truyện vào mục "${catObj.icon} ${catObj.name}"`, catObj.icon);
+  renderCurrentRepo();
+}
+
+// Storage Version Migration to sync 2,253 authentic items across all devices
+const APP_STORAGE_VERSION = 'v3_full_database_2253_items';
+if (localStorage.getItem('hyu_app_ver') !== APP_STORAGE_VERSION) {
+  for (let k in repoMeta) {
+    localStorage.removeItem('hyu_repo_' + k);
+  }
+  localStorage.setItem('hyu_app_ver', APP_STORAGE_VERSION);
+}
+
+function getRepoData(repoKey) {
+  if (cloudDataCache && Array.isArray(cloudDataCache[repoKey])) {
+    return cloudDataCache[repoKey];
+  }
+  try {
+    const saved = localStorage.getItem('hyu_repo_' + repoKey);
+    if (saved !== null) {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch(e) {}
+  const def = defaultStore[repoKey] || [];
+  return [...def];
+}
+
+function saveRepoData(repoKey, data, silentToast = false) {
+  if (!cloudDataCache) cloudDataCache = {};
+  cloudDataCache[repoKey] = data;
+  try {
+    localStorage.setItem('hyu_repo_' + repoKey, JSON.stringify(data));
+  } catch(e) {}
+  updateNavBadges();
+  if (typeof renderChannelRail === 'function') renderChannelRail();
+
+  if (cloudDb) {
+    cloudDb.ref('repos/' + repoKey).set(data).then(() => {
+      cloudPermissionError = false;
+      updateCloudStatusBadge('Cloud Online', '#10b981');
+      if (!silentToast) showToast('☁️ Đã đồng bộ trực tiếp lên Cloud Database!', '☁️');
+    }).catch(err => {
+      console.warn('Firebase save error:', err && err.message);
+      if (err && (err.code === 'PERMISSION_DENIED' || String(err.message).toLowerCase().includes('permission'))) {
+        if (!currentAuthUser) {
+          updateCloudStatusBadge('Đăng nhập để lưu ☁️', '#f59e0b');
+          if (!silentToast) showToast('💾 Đã lưu trên máy! (Đăng nhập Google để đồng bộ Cloud)', '💾');
+        } else {
+          cloudPermissionError = true;
+          updateCloudStatusBadge('Cần mở Rule ☁️', '#f59e0b');
+          if (!silentToast) showToast('💾 Đã lưu trên máy! (Kiểm tra lại Firebase Rules)', '💾');
+        }
+      } else if (!silentToast) {
+        showToast('⚠️ Đã lưu trên máy (Cloud tạm lỗi)', '⚠️');
+      }
+    });
+  }
+}
+
+function renderSidebarRepos() {
+  const container = document.getElementById('dynamicRepoNavList');
+  if (!container) return;
+  const keys = getContentRepoKeys();
+  container.innerHTML = keys.map(key => {
+    const m = repoMeta[key];
+    const data = getRepoData(key);
+    const isActive = (!showOnlyFav && currentRepo === key);
+    const badgeText = m.type === 'comic' ? (data.length + ' truyện') : data.length;
+    const badgeStyle = m.type === 'comic' ? 'background:#10b981; color:#06080e;' : '';
+    const ytDot = (m.type === 'video' && m.youtubePlaylistId) ? ' title="Đã liên kết YouTube Playlist"' : '';
+    return `
+      <div class="nav-item ${isActive ? 'active' : ''}" id="nav-${escapeAttr(key)}" onclick="switchRepo('${escapeAttr(key)}')"${ytDot}>
+        <div class="nav-item-left" style="min-width:0; flex:1;">
+          <span class="nav-icon">${escapeHtml(m.icon || (m.type === 'comic' ? '📚' : '🎬'))}</span>
+          <div class="nav-text-col">
+            <span class="nav-name">${escapeHtml(m.name)}</span>
+            <span class="nav-sub">${escapeHtml(m.sub || (m.type === 'comic' ? 'Kho truyện tranh' : 'Kho video YouTube'))}</span>
+          </div>
+        </div>
+        <div class="nav-item-right">
+          <button class="nav-edit-btn" title="Cài đặt / Sửa kho" onclick="event.stopPropagation(); openRepoManagerModal('${escapeAttr(key)}')">⚙️</button>
+          <button class="nav-del-btn" title="Xóa kho này" onclick="event.stopPropagation(); confirmDeleteRepo('${escapeAttr(key)}')">🗑️</button>
+          <span class="nav-badge" id="badge-${escapeAttr(key)}" style="${badgeStyle}">${badgeText}</span>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function updateNavBadges() {
+  let totalAll = 0;
+  for (let key of getContentRepoKeys()) {
+    const data = getRepoData(key);
+    totalAll += data.length;
+    const badge = document.getElementById('badge-' + key);
+    if (badge) {
+      if (repoMeta[key] && repoMeta[key].type === 'comic') {
+        badge.innerText = data.length + ' truyện';
+      } else {
+        badge.innerText = data.length;
+      }
+    }
+  }
+  const totalFavs = getTotalFavoritesCount();
+  const favBadge = document.getElementById('favSidebarBadge');
+  if (favBadge) favBadge.innerText = totalFavs;
+  const guildFavBadge = document.getElementById('guildFavBadge');
+  if (guildFavBadge) {
+    guildFavBadge.innerText = totalFavs > 99 ? '99+' : String(totalFavs);
+    guildFavBadge.style.display = totalFavs > 0 ? 'flex' : 'none';
+  }
+  const totalText = document.getElementById('sidebarTotalCountText');
+  if (totalText) totalText.innerText = `Dữ liệu (${totalAll.toLocaleString('vi-VN')} mục)`;
+  const expBadge = document.getElementById('exportTotalBadge');
+  if (expBadge) expBadge.innerText = totalAll >= 1000 ? (totalAll / 1000).toFixed(1) + 'K' : String(totalAll);
+}
+
+// ================== HOMEPAGE / DASHBOARD RENDERER ==================
+function renderHomePage() {
+  const displayArea = document.getElementById('contentDisplayArea');
+  if (!displayArea) return;
+
+  const repoKeys = getContentRepoKeys();
+
+  // Aggregate stats across all repositories
+  let totalItems = 0;
+  let totalSeconds = 0;
+  let totalComics = 0;
+  let totalVideos = 0;
+  const repoCounts = {};
+
+  for (let key of repoKeys) {
+    const data = getRepoData(key);
+    repoCounts[key] = data.length;
+    totalItems += data.length;
+    if (repoMeta[key].type === 'comic') {
+      totalComics += data.length;
+    } else {
+      totalVideos += data.length;
+      data.forEach(v => {
+        totalSeconds += (v.seconds || 0);
+      });
+    }
+  }
+
+  const totalHours = Math.round(totalSeconds / 3600);
+  const totalHoursFormatted = totalHours.toLocaleString('vi-VN');
+
+  // Spotlight items (Landmark heavyweights)
+  const manhuaData = getRepoData('manhua_review');
+  const comicData = getRepoData('truyen_tranh');
+
+  const spotlight1 = manhuaData.find(v => v.vid_id === 't9S2RpcPPnY') || manhuaData[0] || {};
+  const spotlight2 = manhuaData.find(v => v.vid_id === 'UJ-0yTG4Cfo') || manhuaData[1] || {};
+  const spotlightComic = comicData.find(c => (c.title || '').toLowerCase().includes('ma hoàng')) || comicData[0] || {};
+
+  // Gather up to 4 real spotlight artworks for the scroll-driven parallax stage
+  const firstVideoRepoKey = repoKeys.find(k => repoMeta[k] && repoMeta[k].type === 'video' && getRepoData(k).length > 0);
+  const firstVideoPool = firstVideoRepoKey ? getRepoData(firstVideoRepoKey) : manhuaData;
+  const parallaxArtUrls = [
+    spotlight1.thumb_high || spotlight1.thumb || (firstVideoPool[0] && (firstVideoPool[0].thumb_high || firstVideoPool[0].thumb)) || '',
+    spotlight2.thumb_high || spotlight2.thumb || (firstVideoPool[1] && (firstVideoPool[1].thumb_high || firstVideoPool[1].thumb)) || '',
+    spotlightComic.cover || (firstVideoPool[2] && (firstVideoPool[2].thumb_high || firstVideoPool[2].thumb)) || '',
+    (firstVideoPool[3] && (firstVideoPool[3].thumb_high || firstVideoPool[3].thumb)) || (firstVideoPool[0] && firstVideoPool[0].thumb) || ''
+  ].filter(Boolean);
+
+  const parallaxSlots = [
+    { cls: 'slot-tl', speed: '0.18', rot: '-6deg' },
+    { cls: 'slot-tr', speed: '0.24', rot: '6deg' },
+    { cls: 'slot-bl', speed: '-0.14', rot: '4deg' },
+    { cls: 'slot-br', speed: '-0.20', rot: '-5deg' }
+  ];
+  const parallaxStageHtml = parallaxArtUrls.length > 0
+    ? `<div class="fx-parallax-stage" aria-hidden="true">${parallaxSlots.map((slot, idx) => {
+        const src = parallaxArtUrls[idx % parallaxArtUrls.length];
+        return `<div class="fx-parallax-card ${slot.cls}" data-parallax-speed="${slot.speed}" data-parallax-rot="${slot.rot}"><img src="${escapeAttr(src)}" alt="" loading="lazy"></div>`;
+      }).join('')}</div>`
+    : '';
+
+  // Build dynamic Dimension Portal cards for ALL builtin + custom repos
+  const portalCardsHtml = repoKeys.map(key => {
+    const m = repoMeta[key];
+    const count = repoCounts[key] || 0;
+    const unit = m.unit || (m.type === 'comic' ? 'truyện' : 'video');
+    const accent = m.accent || (m.type === 'comic' ? '#10b981' : '#38bdf8');
+    const ytBadge = (m.type === 'video' && m.youtubePlaylistId)
+      ? `<span style="font-size:0.68rem; color:#fca5a5; background:rgba(239,68,68,0.14); border:1px solid rgba(239,68,68,0.3); padding:2px 7px; border-radius:99px; white-space:nowrap;">📺 YT</span>`
+      : '';
+    return `
+      <div class="portal-card" style="--portal-accent:${escapeAttr(accent)};" onclick="switchRepo('${escapeAttr(key)}')">
+        <div>
+          <div class="portal-card-top">
+            <div class="portal-card-icon">${escapeHtml(m.icon || '🎬')}</div>
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
+              ${ytBadge}
+              <span class="portal-card-count">${count.toLocaleString('vi-VN')} ${escapeHtml(unit)}</span>
+            </div>
+          </div>
+          <h3 class="portal-card-name" style="margin-top:14px;">${escapeHtml(m.name)}</h3>
+          <p class="portal-card-desc">${escapeHtml(m.desc || m.sub || 'Kho lưu trữ nội dung cá nhân.')}</p>
+        </div>
+        <div class="portal-card-btn">
+          <span>Bước Vào Kho</span>
+          <div style="display:flex; align-items:center; gap:10px;">
+            <span title="Cài đặt kho" style="opacity:0.75; font-size:0.85rem;" onclick="event.stopPropagation(); openRepoManagerModal('${escapeAttr(key)}')">⚙️</span>
+            <span title="Xóa kho này" style="opacity:0.75; font-size:0.85rem;" onclick="event.stopPropagation(); confirmDeleteRepo('${escapeAttr(key)}')">🗑️</span>
+            <span>➔</span>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  const ytStatusLabel = currentAuthUser ? 'YouTube Ready 📺' : (cloudPermissionError ? 'Local Mode 💾' : 'Online ☁️');
+  const ytStatusColor = currentAuthUser ? '#10b981' : (cloudPermissionError ? '#f59e0b' : '#10b981');
+
+  displayArea.innerHTML = `
+    <div class="home-portal-container">
+      <!-- HERO WELCOME BANNER -->
+      <div class="portal-hero-box">
+        ${parallaxStageHtml}
+        <div class="portal-hero-badge">HYU MULTIVERSE • PERSONAL MEDIA HUB</div>
+        <h1 class="portal-hero-title">HYU MULTIVERSE</h1>
+        <p class="portal-hero-desc">
+          Đại Kho Lưu Trữ Đa Vũ Trụ Cá Nhân Quy Mô Nhất. Nơi lưu trữ trọn vẹn hơn <strong>${totalItems.toLocaleString('vi-VN')}</strong> tác phẩm review truyện tranh siêu dài, clip highlight tuyển chọn và hệ thống truyện tranh bản gốc.
+        </p>
+
+        <!-- LIVE METRICS -->
+        <div class="portal-metrics-grid">
+          <div class="metric-card">
+            <div class="metric-value">${totalItems.toLocaleString('vi-VN')}</div>
+            <div class="metric-label">Tác Phẩm Lưu Trữ</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-value">+${totalHoursFormatted}h</div>
+            <div class="metric-label">Tổng Thời Lượng Phát</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-value">${repoKeys.length} Chiều</div>
+            <div class="metric-label">Kho Nội Dung Riêng</div>
+          </div>
+          <div class="metric-card" style="cursor:pointer;" onclick="openYouTubeHub()">
+            <div class="metric-value" style="color:${ytStatusColor};">${ytStatusLabel}</div>
+            <div class="metric-label">YouTube &amp; Cloud Sync</div>
+          </div>
+        </div>
+
+        <!-- ACTION BUTTONS -->
+        <div class="portal-hero-actions">
+          <button class="btn-portal-primary" onclick="openYouTubeHub()">
+            <span>📺</span> ${currentAuthUser ? 'Đồng Bộ Từ YouTube' : 'Đăng Nhập & Kéo Từ YouTube'}
+          </button>
+          <button class="btn-portal-secondary" onclick="openRepoManagerModal()">
+            <span>➕</span> Thêm Kho Mới
+          </button>
+          <button class="btn-portal-secondary" style="border-color:rgba(239,68,68,0.4); color:#fca5a5;" onclick="openDeleteReposModal()">
+            <span>🗑️</span> Xóa Kho
+          </button>
+          <button class="btn-portal-secondary" onclick="toggleOnlyFavorites()">
+            <span>❤️</span> Tủ Sách (${getTotalFavoritesCount()})
+          </button>
+        </div>
+      </div>
+
+      <!-- SECTION 1: DYNAMIC PORTAL DIMENSION GATEWAYS -->
+      <div class="portal-gateways-section" id="portalGatewaysSection">
+        <div class="portal-section-header">
+          <div>
+            <h2><span>🌌</span> Các Chiều Không Gian Lưu Trữ (Dimension Portals)</h2>
+            <p>Nhấp vào bất kỳ kho nào để bước vào hoặc tự tạo thêm kho lưu trữ không giới hạn</p>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span style="font-size:0.85rem; color:var(--text-muted); font-weight:700;">${repoKeys.length} KHO TÁCH BIỆT</span>
+            <button class="btn-action-hero highlight" style="padding:7px 14px; font-size:0.8rem;" onclick="openRepoManagerModal()">➕ Thêm Kho</button>
+            <button class="btn-action-hero btn-danger-hero" style="padding:7px 14px; font-size:0.8rem;" onclick="openDeleteReposModal()">🗑️ Xóa Kho</button>
+          </div>
+        </div>
+
+        <div class="portals-grid">
+          ${portalCardsHtml}
+          <div class="portal-card-add" onclick="openRepoManagerModal()">
+            <div class="portal-card-add-icon">➕</div>
+            <div style="font-family:'Plus Jakarta Sans',sans-serif; font-size:1.05rem; font-weight:800; color:#fff;">Tạo Kho Lưu Trữ Mới</div>
+            <div style="font-size:0.82rem; color:var(--text-muted); max-width:220px;">Thêm kho Video YouTube (gắn thẳng Playlist) hoặc kho Truyện Tranh riêng của bạn</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SECTION 2: LANDMARK SPOTLIGHT HEAVYWEIGHTS -->
+      <div class="portal-gateways-section">
+        <div class="portal-section-header">
+          <div>
+            <h2><span>🔥</span> Siêu Phẩm Trấn Kho Tiêu Biểu</h2>
+            <p>Những thiên truyện có thời lượng đồ sộ và sức ảnh hưởng lớn nhất trong hệ thống</p>
+          </div>
+          <div style="font-size:0.85rem; color:var(--text-muted); font-weight:700;">CHỌN LỌC ĐẶC BIỆT</div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:22px;">
+          <!-- Spotlight 1: Võ Luyện -->
+          <div class="card" onclick="openVideoById('${spotlight1.vid_id || 't9S2RpcPPnY'}', 1)">
+            <div class="thumb-wrap">
+              <img src="${spotlight1.thumb || 'https://img.youtube.com/vi/t9S2RpcPPnY/hqdefault.jpg'}" alt="Spotlight 1" loading="lazy">
+              <div class="thumb-gradient"></div>
+              <span class="rank-badge top-1">👑 TRẤN KHO TOP 1</span>
+              <span class="duration-pill epic">⏱ ${spotlight1.duration || '122:16:57'}</span>
+            </div>
+            <div class="card-body">
+              <div class="meta-top">
+                <span class="channel-badge">📺 ${escapeHtml(spotlight1.channel || 'Tài Nguyễn Review')}</span>
+                <span class="genre-badge">TU CHÂN GIỚI</span>
+              </div>
+              <h3 class="card-title">${escapeHtml(spotlight1.title || '120 Giờ | Võ Luyện Đỉnh Phong | 01-2257')}</h3>
+              <div class="card-footer">
+                <span class="detail-hint">▶ Xem Trực Tiếp Trên Web</span>
+                <span class="btn-read-now" style="color:var(--primary); border-color:var(--primary);">Mở Phim</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Spotlight 2: Lookism -->
+          <div class="card" onclick="openVideoById('${spotlight2.vid_id || 'UJ-0yTG4Cfo'}', 2)">
+            <div class="thumb-wrap">
+              <img src="${spotlight2.thumb || 'https://img.youtube.com/vi/UJ-0yTG4Cfo/hqdefault.jpg'}" alt="Spotlight 2" loading="lazy">
+              <div class="thumb-gradient"></div>
+              <span class="rank-badge top-2">🔥 SIÊU PHẨM 96H</span>
+              <span class="duration-pill epic">⏱ ${spotlight2.duration || '96:55:19'}</span>
+            </div>
+            <div class="card-body">
+              <div class="meta-top">
+                <span class="channel-badge">📺 ${escapeHtml(spotlight2.channel || 'Hhn Romcom')}</span>
+                <span class="genre-badge">ĐÔ THỊ HÀNH ĐỘNG</span>
+              </div>
+              <h3 class="card-title">${escapeHtml(spotlight2.title || 'SIÊU PHẨM 96H - LOOKISM | Hoán Đổi Diệu Kỳ')}</h3>
+              <div class="card-footer">
+                <span class="detail-hint">▶ Xem Trực Tiếp Trên Web</span>
+                <span class="btn-read-now" style="color:var(--primary); border-color:var(--primary);">Mở Phim</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Spotlight 3: Đại Quản Gia Ma Hoàng -->
+          <div class="card" onclick="openComicById('${spotlightComic.id || ''}')">
+            <div class="thumb-wrap" style="aspect-ratio:16/9;">
+              <img src="${spotlightComic.cover || 'https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx111867-yEODkH4jZlG9.jpg'}" alt="Spotlight Comic" loading="lazy">
+              <div class="thumb-gradient"></div>
+              <span class="rank-badge top-3">📚 ĐỆ NHẤT MA HOÀNG</span>
+              <span class="comic-chap-badge" style="bottom:10px; right:10px; left:auto;">📖 ${(spotlightComic.chapters || 3790).toLocaleString()} chap</span>
+            </div>
+            <div class="card-body">
+              <div class="meta-top">
+                <span class="channel-badge" style="color:#10b981; border-color:rgba(16,185,129,0.3);">⭐ Đánh Giá ${spotlightComic.rating || 9.9}</span>
+                <span class="genre-badge">TRỌNG SINH MA ĐẠO</span>
+              </div>
+              <h3 class="card-title">${escapeHtml(spotlightComic.title || 'Đại Quản Gia Là Ma Hoàng')}</h3>
+              <div class="card-footer">
+                <span class="detail-hint" style="color:#34d399;">📖 Xem Thông Tin & Đọc Truyện</span>
+                <span class="btn-read-now">Chi Tiết</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SECTION 3: SYSTEM CAPABILITIES MATRIX -->
+      <div class="portal-gateways-section">
+        <div class="portal-section-header">
+          <div>
+            <h2><span>🛠️</span> Trung Tâm Tính Năng Hệ Thống (Dashboard Core)</h2>
+            <p>Các công cụ thông minh được tích hợp trực tiếp hỗ trợ trải nghiệm giải trí tối đa</p>
+          </div>
+        </div>
+
+        <div class="capabilities-grid">
+          <div class="capability-box" style="cursor:pointer;" onclick="openYouTubeHub()">
+            <div class="capability-icon-col">📺</div>
+            <div class="capability-info">
+              <h4>Kéo Thẳng Playlist Từ YouTube</h4>
+              <p>Đăng nhập Google 1 chạm để quét toàn bộ Playlist YouTube (cả riêng tư &amp; video đã thích) lấy đủ thời lượng &amp; tên kênh.</p>
+            </div>
+          </div>
+
+          <div class="capability-box" style="cursor:pointer;" onclick="openRepoManagerModal()">
+            <div class="capability-icon-col">➕</div>
+            <div class="capability-info">
+              <h4>Tạo Kho Lưu Trữ Không Giới Hạn</h4>
+              <p>Tự tạo thêm kho Video YouTube hoặc Truyện Tranh với icon, màu sắc và liên kết playlist riêng, đồng bộ mọi thiết bị.</p>
+            </div>
+          </div>
+
+          <div class="capability-box">
+            <div class="capability-icon-col">🎬</div>
+            <div class="capability-info">
+              <h4>Trình Chiếu Cinema Mode</h4>
+              <p>Xem video YouTube trực tiếp trên giao diện website không chuyển hướng, kèm tóm tắt nội dung và bộ lọc thời lượng tức thì.</p>
+            </div>
+          </div>
+
+          <div class="capability-box">
+            <div class="capability-icon-col">❤️</div>
+            <div class="capability-info">
+              <h4>Tủ Sách Phân Loại Đa Mục</h4>
+              <p>Hệ thống tự động nhận diện và gán tác phẩm vào các tủ riêng: Tu Tiên, Cao Võ, Mạt Thế, Ngự Thú, hoặc tự tạo mục mới.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  if (window.HyuFX) {
+    window.HyuFX.observeNewCards(displayArea);
+    if (parallaxArtUrls[0]) window.HyuFX.setAmbientArtwork(parallaxArtUrls[0]);
+  }
+  updateDiscordTopbar();
+}
+
+// ================== DISCORD v2 SHELL SYNC (GUILD RAIL & TOPBAR) ==================
+function handleTopbarSearch(val) {
+  handleSearch(false, val);
+}
+
+function syncGuildRailActive() {
+  document.querySelectorAll('.dc-guild-rail .dc-guild-item').forEach(el => {
+    if (el.id !== 'guild-fx') el.classList.remove('active');
+  });
+
+  if (liveFeedMode) {
+    const el = document.getElementById('guild-live');
+    if (el) el.classList.add('active');
+  } else if (showOnlyFav) {
+    const el = document.getElementById('guild-favs');
+    if (el) el.classList.add('active');
+  } else if (currentRepo === 'home') {
+    const el = document.getElementById('guild-home');
+    if (el) el.classList.add('active');
+  } else {
+    const meta = repoMeta[currentRepo];
+    const targetId = (meta && meta.type === 'comic') ? 'guild-comics' : 'guild-videos';
+    const el = document.getElementById(targetId);
+    if (el) el.classList.add('active');
+  }
+
+  const railBtn = document.getElementById('btnTopbarMemberRail');
+  if (railBtn) railBtn.classList.toggle('active', !channelRailCollapsed);
+}
+
+function updateDiscordTopbar() {
+  const titleEl = document.getElementById('dcTopbarTitle');
+  const topicEl = document.getElementById('dcTopbarTopic');
+  const searchInp = document.getElementById('dcTopbarSearchInput');
+  if (!titleEl || !topicEl) return;
+
+  if (activeLiveChannelName) {
+    titleEl.textContent = `Kênh • ${activeLiveChannelName}`;
+    topicEl.textContent = 'Đang xem trực tiếp toàn bộ video của kênh ngay trên web';
+  } else if (liveFeedMode) {
+    titleEl.textContent = 'Live Feed Tất Cả Kênh';
+    topicEl.textContent = 'Luồng phát trực tiếp & video mới nhất từ danh sách kênh đã lưu';
+  } else if (showOnlyFav) {
+    const scopeName = (favRepoScope && favRepoScope !== 'all' && repoMeta[favRepoScope])
+      ? repoMeta[favRepoScope].name
+      : 'Tất cả kho';
+    titleEl.textContent = `Tủ Sách Yêu Thích`;
+    topicEl.textContent = `Đang xem mục yêu thích • ${scopeName}`;
+  } else if (currentRepo === 'home') {
+    titleEl.textContent = 'Đại Sảnh Trang Chủ';
+    topicEl.textContent = 'Cổng điều hướng vũ trụ giải trí & quản lý kho nội dung';
+  } else {
+    const meta = repoMeta[currentRepo] || {};
+    titleEl.textContent = meta.name || currentRepo;
+    topicEl.textContent = meta.desc || meta.sub || 'Kho lưu trữ cá nhân';
+  }
+
+  if (searchInp && searchInp.value !== currentSearch) {
+    searchInp.value = currentSearch || '';
+  }
+  syncGuildRailActive();
+}
+
+function switchGuildShortcut(mode) {
+  if (mode === 'home') {
+    switchRepo('home');
+    return;
+  }
+  if (mode === 'live') {
+    openAllChannelsLiveFeed();
+    return;
+  }
+  if (mode === 'favs') {
+    if (activeLiveChannelName || liveFeedMode) {
+      resetChannelLiveViewState();
+    }
+    if (!showOnlyFav) toggleOnlyFavorites();
+    else updateDiscordTopbar();
+    return;
+  }
+  if (mode === 'comics') {
+    const comicKey = getContentRepoKeys().find(k => repoMeta[k] && repoMeta[k].type === 'comic') || 'truyen_tranh';
+    switchRepo(comicKey);
+    return;
+  }
+  if (mode === 'videos') {
+    const curMeta = repoMeta[currentRepo];
+    if (curMeta && curMeta.type === 'video' && !showOnlyFav && !liveFeedMode && !activeLiveChannelName) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    const vidKey = getContentRepoKeys().find(k => repoMeta[k] && repoMeta[k].type === 'video') || 'manhua_review';
+    switchRepo(vidKey);
+  }
+}
+
+// Switch repository
+function switchRepo(repoKey) {
+  if (!repoMeta[repoKey]) repoKey = 'home';
+  currentRepo = repoKey;
+  localStorage.setItem('hyu_active_repo', repoKey);
+
+  // Update sidebar active classes
+  document.querySelectorAll('.sidebar .nav-item').forEach(el => el.classList.remove('active'));
+  const activeNav = document.getElementById('nav-' + repoKey);
+  if (activeNav) activeNav.classList.add('active');
+
+  // Update Mobile Bottom Bar active classes
+  document.querySelectorAll('.mobile-bottom-tab').forEach(el => el.classList.remove('active'));
+  const activeMTab = document.getElementById('mTab-' + repoKey);
+  if (activeMTab) activeMTab.classList.add('active');
+
+  // Update Hero Titles & Linked Playlist Pill
+  const meta = repoMeta[repoKey] || repoMeta['home'];
+  if (document.getElementById('repoTitleDisplay')) document.getElementById('repoTitleDisplay').innerText = meta.name;
+  if (document.getElementById('repoDescDisplay')) document.getElementById('repoDescDisplay').innerText = meta.desc || '';
+
+  const linkedBar = document.getElementById('repoLinkedPlaylistBar');
+  const ytQuickBtn = document.getElementById('heroYtQuickSyncBtn');
+  if (meta.type === 'video') {
+    if (ytQuickBtn) ytQuickBtn.style.display = 'inline-flex';
+    if (linkedBar) {
+      if (meta.youtubePlaylistId) {
+        const plUrl = meta.youtubePlaylistId === 'LL'
+          ? 'https://www.youtube.com/playlist?list=LL'
+          : `https://www.youtube.com/playlist?list=${encodeURIComponent(meta.youtubePlaylistId)}`;
+        linkedBar.style.display = 'block';
+        linkedBar.innerHTML = `
+          <span class="linked-playlist-pill">
+            <span>📺 Đã liên kết YouTube:</span>
+            <a href="${plUrl}" target="_blank" style="color:#fff; text-decoration:underline;">${escapeHtml(meta.youtubePlaylistTitle || meta.youtubePlaylistId)}</a>
+          </span>
+        `;
+      } else {
+        linkedBar.style.display = 'none';
+        linkedBar.innerHTML = '';
+      }
+    }
+  } else {
+    if (ytQuickBtn) ytQuickBtn.style.display = 'none';
+    if (linkedBar) {
+      linkedBar.style.display = 'none';
+      linkedBar.innerHTML = '';
+    }
+  }
+
+  // Reset filters
+  currentSearch = '';
+  if (document.getElementById('searchInput')) document.getElementById('searchInput').value = '';
+  if (document.getElementById('dcTopbarSearchInput')) document.getElementById('dcTopbarSearchInput').value = '';
+  if (document.getElementById('clearSearchBtn')) document.getElementById('clearSearchBtn').style.display = 'none';
+  currentPrimaryFilter = 'all';
+  currentCategory = 'all';
+  currentSort = 'default';
+  showOnlyFav = false;
+  favRepoScope = (repoKey && repoKey !== 'home') ? repoKey : 'all';
+  bulkDeleteMode = false;
+  selectedDeleteIds.clear();
+  const delModeBtn = document.getElementById('btnToggleDeleteMode');
+  if (delModeBtn) delModeBtn.classList.remove('active');
+  const bulkBar = document.getElementById('bulkDeleteBarContainer');
+  if (bulkBar) { bulkBar.style.display = 'none'; bulkBar.innerHTML = ''; }
+  if (typeof resetChannelLiveViewState === 'function') resetChannelLiveViewState();
+
+  const heroBanner = document.querySelector('.repo-hero-banner');
+  const statsContainer = document.getElementById('statsBarContainer');
+  const controlHub = document.querySelector('.control-hub');
+  const statusLine = document.querySelector('.status-line');
+  const favContainer = document.getElementById('favCategoriesBarContainer');
+
+  if (repoKey === 'home') {
+    if (heroBanner) heroBanner.style.display = 'none';
+    if (statsContainer) statsContainer.style.display = 'none';
+    if (controlHub) controlHub.style.display = 'none';
+    if (statusLine) statusLine.style.display = 'none';
+    if (favContainer) favContainer.style.display = 'none';
+    renderHomePage();
+  } else {
+    if (heroBanner) heroBanner.style.display = 'flex';
+    if (statsContainer) statsContainer.style.display = 'flex';
+    if (controlHub) controlHub.style.display = 'block';
+    if (statusLine) statusLine.style.display = 'flex';
+    setupRepoControls();
+    renderCurrentRepo();
+  }
+
+  // Close mobile sidebar if open
+  closeMobileSidebar();
+  if (typeof renderChannelRail === 'function') {
+    renderChannelRail();
+    scheduleChannelRailHydration(false);
+  }
+  updateDiscordTopbar();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// Setup controls specifically for Video or Comic repos
+function setupRepoControls() {
+  const meta = repoMeta[currentRepo];
+  if (!meta) return;
+  const data = getRepoData(currentRepo);
+  const sel1 = document.getElementById('primaryFilterSelect');
+  const selSort = document.getElementById('sortSelect');
+  const tagGroup = document.getElementById('genreTagGroup');
+  const statsContainer = document.getElementById('statsBarContainer');
+
+  // Clear
+  sel1.innerHTML = '';
+  selSort.innerHTML = '';
+  tagGroup.innerHTML = '';
+  statsContainer.innerHTML = '';
+
+  if (meta.type === 'video') {
+    // Stat chips
+    statsContainer.innerHTML = `
+      <div class="stat-chip highlight">Tổng video: <strong>${data.length}</strong></div>
+      <div class="stat-chip">Dài nhất: <strong>${data[0] ? data[0].duration : '00:00'}</strong></div>
+      <div class="stat-chip">Trên 30h: <strong>${data.filter(v => v.seconds >= 30*3600).length}</strong></div>
+      <div class="stat-chip">Yêu thích: <strong>${getRepoFavoritesCount(currentRepo)}</strong></div>
+    `;
+
+    // Channels dropdown
+    const chMap = {};
+    data.forEach(v => {
+      const ch = v.channel || 'Kênh mới';
+      chMap[ch] = (chMap[ch] || 0) + 1;
+    });
+    sel1.innerHTML = `<option value="all">📺 Tất cả ${Object.keys(chMap).length} kênh (${data.length} video)</option>`;
+    Object.entries(chMap).sort((a,b) => b[1] - a[1]).forEach(([ch, count]) => {
+      sel1.innerHTML += `<option value="${ch}">${ch} (${count})</option>`;
+    });
+
+    // Sort select
+    selSort.innerHTML = `
+      <option value="time-desc">⏳ Dài nhất ➔ Ngắn</option>
+      <option value="time-asc">⚡ Ngắn nhất ➔ Dài</option>
+      <option value="name-asc">🔤 Tên A ➔ Z</option>
+    `;
+
+    const repoFavCount = getRepoFavoritesCount(currentRepo);
+    // Category chips
+    tagGroup.innerHTML = `
+      <button class="filter-chip active" onclick="setCategory('all', this)">Tất cả thể loại</button>
+      <button class="filter-chip" onclick="setCategory('nguthu', this)">🐾 Ngự Thú</button>
+      <button class="filter-chip" onclick="setCategory('over50', this)">🔥 Trên 50 Giờ</button>
+      <button class="filter-chip" onclick="setCategory('30to50', this)">⚡ 30h - 50h</button>
+      <button class="filter-chip" onclick="setCategory('tutien', this)">⚔️ Tu Tiên / Võ Hiệp</button>
+      <button class="filter-chip" onclick="setCategory('matthe', this)">🧟 Mạt Thế</button>
+      <button class="filter-chip" onclick="setCategory('satthu', this)">🎯 Sát Thủ</button>
+      <button class="filter-chip fav-chip ${showOnlyFav ? 'active' : ''}" id="favFilterBtn" onclick="toggleFavFilter(this)">❤️ Yêu thích (${repoFavCount})</button>
+    `;
+  } else {
+    // COMIC CATALOG REPO
+    const repoFavCount = getRepoFavoritesCount(currentRepo);
+    statsContainer.innerHTML = `
+      <div class="stat-chip highlight" style="border-color:rgba(16,185,129,0.3);">Tổng truyện: <strong>${data.length} bộ</strong></div>
+      <div class="stat-chip">Đang ra: <strong>${data.filter(c => c.status === 'Đang tiến hành').length}</strong></div>
+      <div class="stat-chip">Hoàn thành: <strong>${data.filter(c => c.status === 'Đã hoàn thành').length}</strong></div>
+      <div class="stat-chip">Yêu thích: <strong>${repoFavCount} bộ</strong></div>
+    `;
+
+    // Status filter dropdown
+    sel1.innerHTML = `
+      <option value="all">📚 Tất cả tình trạng (${data.length} truyện)</option>
+      <option value="ongoing">🟢 Đang tiến hành</option>
+      <option value="completed">🏁 Đã hoàn thành</option>
+      <option value="over1000">📖 Trên 1,000 chap</option>
+      <option value="over500">⚡ 500 - 1,000 chap</option>
+    `;
+
+    // Sort select
+    selSort.innerHTML = `
+      <option value="update-new">⏱ Mới cập nhật nhất</option>
+      <option value="chap-desc">📖 Số chap nhiều nhất</option>
+      <option value="rating-desc">⭐ Đánh giá cao nhất</option>
+      <option value="name-asc">🔤 Tên truyện A ➔ Z</option>
+    `;
+
+    // Category chips for comics
+    tagGroup.innerHTML = `
+      <button class="filter-chip active" onclick="setCategory('all', this)">Tất cả thể loại</button>
+      <button class="filter-chip" onclick="setCategory('Tu Tiên', this)">⚔️ Tu Tiên</button>
+      <button class="filter-chip" onclick="setCategory('Huyền Huyễn', this)">✨ Huyền Huyễn</button>
+      <button class="filter-chip" onclick="setCategory('Ngự Thú', this)">🐾 Ngự Thú</button>
+      <button class="filter-chip" onclick="setCategory('Trọng Sinh', this)">🔄 Trọng Sinh</button>
+      <button class="filter-chip" onclick="setCategory('Hệ Thống', this)">🎰 Hệ Thống</button>
+      <button class="filter-chip" onclick="setCategory('Hài Hước', this)">😂 Hài Hước</button>
+      <button class="filter-chip" onclick="setCategory('Manhwa', this)">🇰🇷 Manhwa</button>
+      <button class="filter-chip fav-chip ${showOnlyFav ? 'active' : ''}" id="favFilterBtn" onclick="toggleFavFilter(this)">❤️ Yêu thích (${repoFavCount})</button>
+    `;
+  }
+}
+
+// Render active repository
+function renderCurrentRepo() {
+  if (currentRepo === 'home' && !showOnlyFav) {
+    const heroBanner = document.querySelector('.repo-hero-banner');
+    const statsContainer = document.getElementById('statsBarContainer');
+    const controlHub = document.querySelector('.control-hub');
+    const statusLine = document.querySelector('.status-line');
+    const favContainer = document.getElementById('favCategoriesBarContainer');
+    if (heroBanner) heroBanner.style.display = 'none';
+    if (statsContainer) statsContainer.style.display = 'none';
+    if (controlHub) controlHub.style.display = 'none';
+    if (statusLine) statusLine.style.display = 'none';
+    if (favContainer) favContainer.style.display = 'none';
+    renderHomePage();
+    return;
+  }
+
+  const meta = repoMeta[currentRepo] || repoMeta['manhua_review'];
+  renderFavCategoriesPanel();
+
+  // If viewing favorites, strictly scope to the active repository (or 'all' only when explicitly chosen)
+  const activeFavScope = showOnlyFav ? getEffectiveFavRepoScope() : currentRepo;
+  const effectiveMeta = (activeFavScope !== 'all' && repoMeta[activeFavScope]) ? repoMeta[activeFavScope] : meta;
+  let data;
+  if (showOnlyFav && activeFavScope === 'all') {
+    data = getAllFavoritedItemsAcrossRepos();
+  } else {
+    const scopeKey = activeFavScope !== 'all' ? activeFavScope : currentRepo;
+    data = getRepoData(scopeKey).map(it => ({ ...it, _repoType: effectiveMeta.type, _repoKey: scopeKey }));
+  }
+
+  const displayArea = document.getElementById('contentDisplayArea');
+  const resultInfo = document.getElementById('resultInfo');
+  displayArea.innerHTML = '';
+
+  const query = currentSearch.toLowerCase().trim();
+  const normQuery = query ? stripViAccents(query) : '';
+  const allCats = getAllFavCategories();
+
+  let filtered = data.filter(item => {
+    const itemId = item.vid_id || item.id;
+    const itemRepoKey = item._repoKey || (activeFavScope !== 'all' ? activeFavScope : currentRepo);
+    // Favorites filter (strictly per-repository!)
+    if (showOnlyFav) {
+      if (!isItemFavorited(itemId, itemRepoKey)) return false;
+      if (currentFavCategory !== 'all') {
+        const itemCat = getFavItemCategory(itemId, item);
+        if (itemCat !== currentFavCategory) return false;
+      }
+    } else {
+      // Normal repo filters
+      const itemType = item._repoType || meta.type;
+      if (itemType === 'video') {
+        if (currentPrimaryFilter !== 'all' && (item.channel || 'Kênh mới') !== currentPrimaryFilter) return false;
+
+        if (currentCategory === 'nguthu') {
+          if (!/ngự thú|sủng|ngự long|nuôi rồng|thuần thú/i.test(item.title)) return false;
+        } else if (currentCategory === 'over50') {
+          if (item.seconds < 50 * 3600) return false;
+        } else if (currentCategory === '30to50') {
+          if (item.seconds < 30 * 3600 || item.seconds >= 50 * 3600) return false;
+        } else if (currentCategory === 'tutien') {
+          if (!/tu tiên|tiên tôn|tiên đế|lão tổ|luyện khí|đan thần|võ lâm|kiếm thần/i.test(item.title)) return false;
+        } else if (currentCategory === 'matthe') {
+          if (!/mạt thế|zombie|tận thế|virus|đóng băng/i.test(item.title)) return false;
+        } else if (currentCategory === 'satthu') {
+          if (!/sát thủ|lính đánh thuê|báo thù|đặc vụ|giang hồ/i.test(item.title)) return false;
+        }
+      } else {
+        if (currentPrimaryFilter === 'ongoing' && item.status !== 'Đang tiến hành') return false;
+        if (currentPrimaryFilter === 'completed' && item.status !== 'Đã hoàn thành') return false;
+        if (currentPrimaryFilter === 'over1000' && item.chapters < 1000) return false;
+        if (currentPrimaryFilter === 'over500' && (item.chapters < 500 || item.chapters >= 1000)) return false;
+
+        if (currentCategory !== 'all') {
+          if (!item.genres || !item.genres.some(g => g.toLowerCase().includes(currentCategory.toLowerCase()))) {
+            return false;
+          }
+        }
+      }
+    }
+
+    // Text search (fast accent-insensitive pre-indexed!)
+    if (query) {
+      if (!item._normSearch) {
+        item._normSearch = stripViAccents(
+          (item.title || '') + ' ' +
+          (item.desc || '') + ' ' +
+          (item.channel || '') + ' ' +
+          (item.author || '') + ' ' +
+          (Array.isArray(item.genres) ? item.genres.join(' ') : '')
+        );
+      }
+      if (!item._normSearch.includes(normQuery)) return false;
+    }
+    return true;
+  });
+
+  // Sort
+  if (effectiveMeta.type === 'video' || (showOnlyFav && activeFavScope === 'all' && filtered.some(i => i.seconds !== undefined))) {
+    if (currentSort === 'time-asc') {
+      filtered.sort((a, b) => (a.seconds || 0) - (b.seconds || 0));
+    } else if (currentSort === 'name-asc') {
+      filtered.sort((a, b) => a.title.localeCompare(b.title, 'vi'));
+    } else if (currentSort === 'chap-desc') {
+      filtered.sort((a, b) => (b.chapters || 0) - (a.chapters || 0));
+    } else {
+      filtered.sort((a, b) => (b.seconds || 0) - (a.seconds || 0));
+    }
+  } else {
+    if (currentSort === 'chap-desc') {
+      filtered.sort((a, b) => (b.chapters || 0) - (a.chapters || 0));
+    } else if (currentSort === 'rating-desc') {
+      filtered.sort((a, b) => (b.rating || 0) - (a.rating || 0));
+    } else if (currentSort === 'name-asc') {
+      filtered.sort((a, b) => a.title.localeCompare(b.title, 'vi'));
+    }
+  }
+
+  // Track currently filtered IDs & render Bulk Delete Mode bar if active
+  lastFilteredItemsForBulk = filtered.map(item => ({
+    id: item.vid_id || item.id,
+    repoKey: item._repoKey || currentRepo
+  }));
+  renderBulkDeleteBar();
+
+  // Result info
+  if (showOnlyFav) {
+    const curCatObj = allCats.find(c => c.id === currentFavCategory);
+    const catName = curCatObj ? `${curCatObj.icon} ${curCatObj.name}` : 'Tất Cả';
+    const scopeName = activeFavScope === 'all' ? 'Toàn bộ các kho' : effectiveMeta.name;
+    resultInfo.innerHTML = `Đang hiển thị <strong>${filtered.length}</strong> mục yêu thích ${currentFavCategory !== 'all' ? `thuộc mục <strong>${catName}</strong> ` : ''}(<strong>${escapeHtml(scopeName)}</strong>)`;
+  } else {
+    resultInfo.innerHTML = `Đang hiển thị <strong>${filtered.length}</strong> / ${data.length} ${meta.type === 'video' ? 'video' : 'truyện'}`;
+  }
+
+  if (filtered.length === 0) {
+    displayArea.innerHTML = `
+      <div style="text-align:center; padding:70px 20px; color:var(--text-muted);">
+        <h3 style="color:#fff; font-size:1.3rem; margin-bottom:8px;">${showOnlyFav ? 'Chưa có tác phẩm nào trong mục này!' : 'Không tìm thấy kết quả nào phù hợp!'}</h3>
+        <p>${showOnlyFav ? 'Hãy đổi mục cho truyện yêu thích của bạn hoặc bấm "🌟 Tất Cả" để xem toàn bộ nhé.' : 'Hãy thử thay đổi từ khóa tìm kiếm hoặc chọn lại bộ lọc thể loại khác nhé.'}</p>
+      </div>
+    `;
+    return;
+  }
+
+  // Helper to build category tag & select dropdown
+  function buildFavCatBadgeHtml(itemId, item) {
+    const catId = getFavItemCategory(itemId, item);
+    const catObj = allCats.find(c => c.id === catId) || { name: 'Mục Khác', icon: '📁' };
+    const optionsHtml = allCats.map(c => `<option value="${c.id}" ${c.id === catId ? 'selected' : ''}>${c.icon} ${c.name}</option>`).join('');
+    return `
+      <div class="fav-cat-tag-wrap" title="Nhấp để đổi mục yêu thích" onclick="event.stopPropagation()">
+        <span class="fav-cat-badge">${catObj.icon} ${catObj.name} ▾</span>
+        <select class="fav-cat-select" onchange="changeFavItemCategory(event, '${itemId}', this.value)">
+          ${optionsHtml}
+        </select>
+      </div>
+    `;
+  }
+
+  // Create Video Card helper
+  function createVideoCard(v, origRank) {
+    const targetRepoKey = v._repoKey || (activeFavScope !== 'all' ? activeFavScope : currentRepo);
+    const isFav = isItemFavorited(v.vid_id, targetRepoKey);
+    const isSelectedDel = bulkDeleteMode && selectedDeleteIds.has(v.vid_id);
+    let rankClass = 'normal';
+    if (origRank === 1) rankClass = 'top-1';
+    else if (origRank === 2) rankClass = 'top-2';
+    else if (origRank === 3) rankClass = 'top-3';
+    const isEpic = (v.seconds || 0) >= 40 * 3600 ? 'epic' : '';
+
+    const card = document.createElement('div');
+    card.className = 'card' + (isSelectedDel ? ' bulk-selected' : '');
+    card.onclick = () => {
+      if (bulkDeleteMode) toggleSelectForDelete(v.vid_id);
+      else openVideoModal({ ...v, _repoKey: targetRepoKey }, origRank);
+    };
+    card.innerHTML = `
+      <div class="thumb-wrap">
+        <img src="${v.thumb}" alt="Thumbnail" loading="lazy" onerror="this.src='https://via.placeholder.com/320x180/1e293b/ffffff?text=Video'">
+        <div class="thumb-gradient"></div>
+        ${bulkDeleteMode
+          ? `<div class="bulk-check-badge">${isSelectedDel ? '✓' : ''}</div>`
+          : `<div class="play-hover-overlay"><div class="play-circle"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div></div><span class="rank-badge ${rankClass}">#${origRank}</span>`
+        }
+        ${!bulkDeleteMode ? `<button class="card-del-btn" title="Xóa video này khỏi kho" onclick="deleteSingleItem(event, '${escapeAttr(v.vid_id)}', '${escapeAttr(targetRepoKey)}')">🗑️</button>` : ''}
+        <button class="fav-btn ${isFav ? 'is-fav' : ''}" title="Lưu yêu thích vào kho này" onclick="toggleFavVideo(event, '${escapeAttr(v.vid_id)}', '${escapeAttr(targetRepoKey)}')">
+          ${isFav ? '❤️' : '🤍'}
+        </button>
+        <span class="duration-pill ${isEpic}">⏱ ${v.duration}</span>
+      </div>
+      <div class="card-body">
+        <div class="meta-top">
+          <span class="channel-badge">📺 ${escapeHtml(v.channel || 'Kênh mới')}</span>
+          <span class="genre-badge">${escapeHtml((v.genre || 'Review').split('/')[0])}</span>
+        </div>
+        ${isFav ? buildFavCatBadgeHtml(v.vid_id, v) : ''}
+        <h3 class="card-title">${escapeHtml(v.title)}</h3>
+        <div class="card-footer">
+          <span class="detail-hint">${bulkDeleteMode ? (isSelectedDel ? '✅ Đã chọn để xóa' : '☐ Bấm để chọn xóa') : 'ℹ️ Xem tóm tắt'}</span>
+          <a href="${v.link}" target="_blank" class="yt-button" onclick="event.stopPropagation()">▶ YouTube</a>
+        </div>
+      </div>
+    `;
+    return card;
+  }
+
+  // Create Comic Card helper
+  function createComicCard(c) {
+    const targetRepoKey = c._repoKey || (activeFavScope !== 'all' ? activeFavScope : currentRepo);
+    const isFav = isItemFavorited(c.id, targetRepoKey);
+    const isSelectedDel = bulkDeleteMode && selectedDeleteIds.has(c.id);
+    const isCompleted = c.status === 'Đã hoàn thành';
+    const card = document.createElement('div');
+    card.className = 'comic-card' + (isSelectedDel ? ' bulk-selected' : '');
+    card.onclick = () => {
+      if (bulkDeleteMode) toggleSelectForDelete(c.id);
+      else openComicModal({ ...c, _repoKey: targetRepoKey });
+    };
+    const genresHtml = (c.genres || []).slice(0, 3).map(g => `<span class="comic-genre-tag">${escapeHtml(g)}</span>`).join('');
+
+    card.innerHTML = `
+      <div class="comic-poster-box">
+        <img class="comic-poster-img" src="${c.cover}" alt="${escapeAttr(c.title)}" loading="lazy" onerror="this.src='https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=400&q=80'">
+        <div class="comic-gradient"></div>
+        ${bulkDeleteMode
+          ? `<div class="bulk-check-badge">${isSelectedDel ? '✓' : ''}</div>`
+          : `<span class="comic-status-pill ${isCompleted ? 'completed' : ''}">${escapeHtml(c.status || 'Đang tiến hành')}</span>`
+        }
+        ${!bulkDeleteMode ? `<button class="card-del-btn" title="Xóa truyện này khỏi kho" onclick="deleteSingleItem(event, '${escapeAttr(c.id)}', '${escapeAttr(targetRepoKey)}')">🗑️</button>` : ''}
+        <button class="fav-btn ${isFav ? 'is-fav' : ''}" style="top:10px; right:10px;" title="Lưu yêu thích vào kho này" onclick="toggleFavComic(event, '${escapeAttr(c.id)}', '${escapeAttr(targetRepoKey)}')">
+          ${isFav ? '❤️' : '🤍'}
+        </button>
+        <span class="comic-chap-badge">📖 ${(c.chapters || 0).toLocaleString()} chap</span>
+        <span class="comic-update-time">⏱ ${escapeHtml(c.last_update || 'Mới')}</span>
+      </div>
+      <div class="comic-body">
+        <div class="comic-meta-row">
+          <span class="comic-rating">⭐ ${c.rating || 9.8}</span>
+          <span>👁️ ${escapeHtml(c.views || '10M')}</span>
+        </div>
+        ${isFav ? buildFavCatBadgeHtml(c.id, c) : ''}
+        <h3 class="comic-title">${escapeHtml(c.title)}</h3>
+        <div class="comic-genres-pills">${genresHtml}</div>
+        <div class="comic-footer">
+          <span style="font-size:0.75rem; color:var(--text-muted);">${bulkDeleteMode ? (isSelectedDel ? '✅ Đã chọn xóa' : '☐ Bấm chọn') : escapeHtml(c.author || 'Tác giả')}</span>
+          <a href="${c.read_url || '#'}" target="_blank" class="btn-read-now" onclick="event.stopPropagation()">Đọc ngay</a>
+        </div>
+      </div>
+    `;
+    return card;
+  }
+
+  // O(1) rank lookup (replaces O(N^2) data.indexOf) + Progressive Chunked Render (40 cards/batch via DocumentFragment!)
+  const rankMap = new Map();
+  data.forEach((it, idx) => rankMap.set(it, idx + 1));
+
+  function createVideoListItem(v, origRank) {
+    const targetRepoKey = v._repoKey || (activeFavScope !== 'all' ? activeFavScope : currentRepo);
+    const isFav = isItemFavorited(v.vid_id, targetRepoKey);
+    const isSelectedDel = bulkDeleteMode && selectedDeleteIds.has(v.vid_id);
+    const item = document.createElement('div');
+    item.className = 'list-item' + (isSelectedDel ? ' bulk-selected' : '');
+    item.onclick = () => {
+      if (bulkDeleteMode) toggleSelectForDelete(v.vid_id);
+      else openVideoModal({ ...v, _repoKey: targetRepoKey }, origRank);
+    };
+    item.innerHTML = `
+      <div class="list-rank">${bulkDeleteMode ? (isSelectedDel ? '✅' : '☐') : ('#' + origRank)}</div>
+      <div class="list-thumb"><img src="${v.thumb}" alt="Thumbnail" loading="lazy"></div>
+      <div class="list-title">
+        ${escapeHtml(v.title)}
+        ${isFav ? buildFavCatBadgeHtml(v.vid_id, v) : ''}
+      </div>
+      <div class="list-channel">📺 ${escapeHtml(v.channel || 'Kênh mới')}</div>
+      <div class="list-time">⏱ ${v.duration}</div>
+      <div class="list-btn-col" style="display:flex; gap:6px; align-items:center;">
+        <a href="${v.link}" target="_blank" class="yt-button" onclick="event.stopPropagation()">▶ Xem</a>
+        <button class="list-del-btn" title="Xóa video này" onclick="deleteSingleItem(event, '${escapeAttr(v.vid_id)}', '${escapeAttr(targetRepoKey)}')">🗑️</button>
+      </div>
+    `;
+    return item;
+  }
+
+  let containerClass = 'video-grid';
+  let renderMode = 'video-grid';
+  if (effectiveMeta.type === 'video' && (!showOnlyFav || activeFavScope !== 'all')) {
+    if (currentView === 'grid') {
+      containerClass = 'video-grid';
+      renderMode = 'video-grid';
+    } else {
+      containerClass = 'video-list-view';
+      renderMode = 'video-list';
+    }
+  } else if (effectiveMeta.type === 'comic' && (!showOnlyFav || activeFavScope !== 'all')) {
+    containerClass = 'comic-grid';
+    renderMode = 'comic-grid';
+  } else {
+    containerClass = 'video-grid';
+    renderMode = 'mixed-grid';
+  }
+
+  const container = document.createElement('div');
+  container.className = containerClass;
+  container.id = 'repoActiveContainer';
+  displayArea.appendChild(container);
+
+  if (window.__repoRenderObserver) {
+    window.__repoRenderObserver.disconnect();
+    window.__repoRenderObserver = null;
+  }
+
+  const REPO_RENDER_BATCH = 40;
+  let renderedOffset = 0;
+
+  const sentinel = document.createElement('div');
+  sentinel.id = 'repoInfiniteSentinel';
+  sentinel.className = 'live-infinite-sentinel';
+
+  function appendNextChunk() {
+    if (renderedOffset >= filtered.length) {
+      sentinel.remove();
+      return;
+    }
+    const end = Math.min(filtered.length, renderedOffset + REPO_RENDER_BATCH);
+    const frag = document.createDocumentFragment();
+    for (let i = renderedOffset; i < end; i++) {
+      const it = filtered[i];
+      let node;
+      if (renderMode === 'video-grid') {
+        node = createVideoCard(it, rankMap.get(it) || (i + 1));
+      } else if (renderMode === 'video-list') {
+        node = createVideoListItem(it, rankMap.get(it) || (i + 1));
+      } else if (renderMode === 'comic-grid') {
+        node = createComicCard(it);
+      } else {
+        if (it.vid_id || it._repoType === 'video' || it.seconds !== undefined) {
+          node = createVideoCard(it, rankMap.get(it) || (i + 1));
+        } else {
+          node = createComicCard(it);
+        }
+      }
+      frag.appendChild(node);
+    }
+    container.appendChild(frag);
+    renderedOffset = end;
+
+    if (window.HyuFX && typeof window.HyuFX.observeNewCards === 'function') {
+      window.HyuFX.observeNewCards(container);
+    }
+
+    if (renderedOffset < filtered.length) {
+      sentinel.innerHTML = `<span class="live-inf-spinner"></span><span>Đang hiện ${renderedOffset} / ${filtered.length} — cuộn xuống để tự tải tiếp...</span>`;
+    } else {
+      sentinel.remove();
+      if (window.__repoRenderObserver) {
+        window.__repoRenderObserver.disconnect();
+        window.__repoRenderObserver = null;
+      }
+    }
+  }
+
+  window.__appendNextRepoChunk = appendNextChunk;
+  appendNextChunk();
+
+  if (renderedOffset < filtered.length) {
+    displayArea.appendChild(sentinel);
+    if (typeof IntersectionObserver !== 'undefined') {
+      window.__repoRenderObserver = new IntersectionObserver((entries) => {
+        if (entries.some(e => e.isIntersecting)) {
+          appendNextChunk();
+        }
+      }, { rootMargin: '600px 0px', threshold: 0.01 });
+      window.__repoRenderObserver.observe(sentinel);
+    }
+  }
+
+  if (typeof updateDiscordTopbar === 'function') updateDiscordTopbar();
+}
+
+// ================== MODAL CONTROLS ==================
+function openVideoById(vidId, rank = 1) {
+  const allData = getAllReposData();
+  let v = allData.find(item => item.vid_id === vidId);
+  if (!v && typeof liveVideoObjLookup !== 'undefined' && liveVideoObjLookup.has(vidId)) {
+    v = liveVideoObjLookup.get(vidId);
+  }
+  if (v) openVideoModal(v, rank);
+}
+
+function openComicById(comicId) {
+  const allData = getAllReposData();
+  let c = allData.find(item => item.id === comicId);
+  if (!c) {
+    const list = getRepoData('truyen_tranh');
+    c = list.find(item => (item.title || '').toLowerCase().includes('ma hoàng')) || list[0];
+  }
+  if (c) openComicModal(c);
+}
+
+let currentVideoObj = null;
+let currentVideoModalSessionId = 0;
+let currentVideoFullDescText = '';
+let currentVideoDescExpanded = false;
+let currentVideoChannelId = '';
+let currentCommentOrder = 'relevance'; // 'relevance' | 'time'
+let currentCommentSearchQuery = '';
+let currentCommentThreads = [];
+let currentCommentNextPageToken = '';
+let currentCommentTotalEstimate = null;
+let isLoadingComments = false;
+let isLoadingAllComments = false;
+let stopLoadingAllCommentsFlag = false;
+
+const ytVideoDetailCache = new Map(); // vidId -> { description, viewCount, likeCount, commentCount, publishedAt, channelId, channelTitle, tags }
+const ytVideoCommentsCache = new Map(); // `${vidId}|${order}` -> { threads, nextPageToken, commentsDisabled }
+
+function openVideoModal(video, rank) {
+  currentVideoObj = video;
+  currentVideoModalSessionId++;
+  stopLoadingAllCommentsFlag = true;
+  isLoadingAllComments = false;
+  isLoadingComments = false;
+  currentVideoFullDescText = video.desc || '';
+  currentVideoDescExpanded = false;
+  currentVideoChannelId = '';
+  currentCommentSearchQuery = '';
+  currentCommentThreads = [];
+  currentCommentNextPageToken = '';
+  currentCommentTotalEstimate = null;
+
+  document.getElementById('modalRank').innerText = '#' + rank;
+  document.getElementById('modalDuration').innerText = '⏱ ' + video.duration;
+  document.getElementById('modalChannel').innerText = '📺 ' + (video.channel || 'Kênh mới');
+  document.getElementById('modalGenre').innerText = (video.genre || 'Review').toUpperCase();
+  document.getElementById('modalTitle').innerText = video.title;
+  document.getElementById('modalDescLabel').innerText = '📖 Mô Tả Video Chi Tiết (đang tải mô tả gốc YouTube...)';
+  document.getElementById('modalSynopsis').className = 'yt-desc-content';
+  document.getElementById('modalSynopsis').innerHTML = formatYouTubeRichText(video.desc || 'Đang tải mô tả chi tiết từ YouTube...');
+  document.getElementById('modalToggleDescBtn').style.display = 'none';
+  document.getElementById('modalCopyDescBtn').style.display = 'none';
+  document.getElementById('modalYtTagsWrap').style.display = 'none';
+  document.getElementById('modalYtStatsBar').style.display = 'none';
+  document.getElementById('modalYtStatsBar').innerHTML = '';
+  if (typeof renderVideoModalChannelCard === 'function') {
+    renderVideoModalChannelCard(video.channel || 'Kênh mới', video.channelId || '');
+  }
+
+  document.getElementById('modalHeroImg').src = video.thumb_high || video.thumb;
+  document.getElementById('modalYtLink').href = video.link;
+
+  document.getElementById('modalHeroBox').style.display = 'block';
+  document.getElementById('modalPlayerBox').style.display = 'none';
+  document.getElementById('modalIframe').src = '';
+  document.getElementById('playerBtnText').innerText = '▶ Xem Trước Trên Web';
+
+  // Reset Comments UI
+  const searchInp = document.getElementById('modalCommentSearchInput');
+  if (searchInp) searchInp.value = '';
+  document.getElementById('commentSortRelevanceBtn')?.classList.toggle('active', currentCommentOrder === 'relevance');
+  document.getElementById('commentSortTimeBtn')?.classList.toggle('active', currentCommentOrder === 'time');
+  document.getElementById('modalCommentsHeading').innerText = '💬 Bình Luận YouTube';
+  document.getElementById('modalCommentsLoadedBadge').innerText = '';
+  document.getElementById('modalCommentsAuthBanner').style.display = 'none';
+  document.getElementById('modalCommentsAuthBanner').innerHTML = '';
+  document.getElementById('modalCommentsStatus').innerHTML = '⏳ Đang tải mô tả &amp; bình luận từ YouTube...';
+  document.getElementById('modalCommentsList').innerHTML = '';
+  document.getElementById('modalCommentsFooter').innerHTML = '';
+
+  // Favorite button & Category in Video Modal (per-repository!)
+  const videoRepoKey = video._repoKey || currentRepo;
+  const isFav = isItemFavorited(video.vid_id, videoRepoKey);
+  const favText = document.getElementById('videoModalFavText');
+  if (favText) favText.innerText = isFav ? '💔 Bỏ Khỏi Tủ Sách' : '❤️ Lưu Vào Tủ Sách';
+  const favRow = document.getElementById('videoModalFavCatRow');
+  if (favRow) favRow.style.display = isFav ? 'flex' : 'none';
+  if (isFav) {
+    const catId = getFavItemCategory(video.vid_id, video);
+    populateFavCatSelect(document.getElementById('videoModalFavCatSelect'), catId);
+  }
+
+  document.getElementById('modalVideoOverlay').classList.add('active');
+  document.body.style.overflow = 'hidden';
+
+  if (video.vid_id) {
+    loadVideoModalYouTubeData(video.vid_id, currentVideoModalSessionId, false);
+  } else {
+    document.getElementById('modalDescLabel').innerText = '📖 Tóm Tắt Cốt Truyện:';
+    document.getElementById('modalCommentsStatus').innerText = 'Video này không có YouTube Video ID hợp lệ.';
+  }
+}
+
+function toggleVideoPlayer(startSeconds = 0) {
+  const hero = document.getElementById('modalHeroBox');
+  const player = document.getElementById('modalPlayerBox');
+  const iframe = document.getElementById('modalIframe');
+  const btnText = document.getElementById('playerBtnText');
+  if (!currentVideoObj || !currentVideoObj.vid_id) return;
+
+  if (player.style.display === 'none' || startSeconds > 0) {
+    hero.style.display = 'none';
+    player.style.display = 'block';
+    const startParam = startSeconds > 0 ? `&start=${Math.floor(startSeconds)}` : '';
+    iframe.src = `https://www.youtube-nocookie.com/embed/${currentVideoObj.vid_id}?autoplay=1${startParam}`;
+    btnText.innerText = 'Ẩn Trình Phát';
+  } else {
+    hero.style.display = 'block';
+    player.style.display = 'none';
+    iframe.src = '';
+    btnText.innerText = '▶ Xem Trước Trên Web';
+  }
+}
+
+function jumpVideoPlayerTo(seconds) {
+  if (!currentVideoObj || !currentVideoObj.vid_id) return;
+  toggleVideoPlayer(seconds);
+  const container = document.querySelector('#modalVideoOverlay .modal-container');
+  if (container) container.scrollTo({ top: 0, behavior: 'smooth' });
+  showToast(`⏩ Đã tua tới mốc ${formatDurationSec(seconds)}`, '⏱️');
+}
+
+function closeVideoModal(e) {
+  currentVideoModalSessionId++;
+  stopLoadingAllCommentsFlag = true;
+  isLoadingAllComments = false;
+  document.getElementById('modalVideoOverlay').classList.remove('active');
+  document.body.style.overflow = '';
+  document.getElementById('modalIframe').src = '';
+}
+
+function formatViNumber(num) {
+  const n = Number(num);
+  if (!Number.isFinite(n)) return '0';
+  return n.toLocaleString('vi-VN');
+}
+
+function formatYtDateVi(isoStr) {
+  if (!isoStr) return '';
+  try {
+    const d = new Date(isoStr);
+    if (isNaN(d.getTime())) return '';
+    const diffSec = Math.max(0, Math.floor((Date.now() - d.getTime()) / 1000));
+    if (diffSec < 60) return 'vừa xong';
+    if (diffSec < 3600) return `${Math.floor(diffSec / 60)} phút trước`;
+    if (diffSec < 86400) return `${Math.floor(diffSec / 3600)} giờ trước`;
+    if (diffSec < 2592000) return `${Math.floor(diffSec / 86400)} ngày trước`;
+    if (diffSec < 31536000) return `${Math.floor(diffSec / 2592000)} tháng trước`;
+    return `${Math.floor(diffSec / 31536000)} năm trước`;
+  } catch(e) { return ''; }
+}
+
+function formatYtExactDate(isoStr) {
+  if (!isoStr) return '';
+  try {
+    const d = new Date(isoStr);
+    if (isNaN(d.getTime())) return '';
+    return d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  } catch(e) { return ''; }
+}
+
+function parseTimestampToSec(ts) {
+  const parts = String(ts || '').split(':').map(n => parseInt(n, 10));
+  if (parts.some(n => !Number.isFinite(n))) return 0;
+  if (parts.length === 2) return parts[0] * 60 + parts[1];
+  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  return 0;
+}
+
+function formatYouTubeRichText(rawText) {
+  const safe = escapeHtml(rawText || '');
+  // 1. Auto-link http/https URLs cleanly
+  const withLinks = safe.replace(/(https?:\/\/[^\s<]+)/g, url => {
+    const cleanUrl = url.replace(/[.,;!?)]+$/, '');
+    const trailing = url.slice(cleanUrl.length);
+    return `<a href="${cleanUrl}" target="_blank" rel="noopener noreferrer" class="yt-rich-link">${cleanUrl}</a>${trailing}`;
+  });
+  // 2. Convert timestamps (e.g. 00:00, 12:34, 1:23:45, 104:08:48) outside links & HTML tags into clickable jump buttons
+  return withLinks.replace(/(<a\b[^>]*>[\s\S]*?<\/a>|<[^>]+>)|(\b(?:\d{1,3}:)?[0-5]?\d:[0-5]\d\b)/g, (match, htmlTag, ts) => {
+    if (htmlTag) return htmlTag;
+    const sec = parseTimestampToSec(ts);
+    return `<button type="button" class="yt-timestamp-btn" onclick="jumpVideoPlayerTo(${sec})" title="Tua trình phát tới ${ts}">${ts}</button>`;
+  });
+}
+
+function renderVideoDescriptionFromYT(detail) {
+  const statsBar = document.getElementById('modalYtStatsBar');
+  const descLabel = document.getElementById('modalDescLabel');
+  const descEl = document.getElementById('modalSynopsis');
+  const toggleBtn = document.getElementById('modalToggleDescBtn');
+  const copyBtn = document.getElementById('modalCopyDescBtn');
+  const tagsWrap = document.getElementById('modalYtTagsWrap');
+
+  currentVideoChannelId = detail.channelId || '';
+  if (detail.channelTitle) {
+    document.getElementById('modalChannel').innerText = '📺 ' + detail.channelTitle;
+  }
+  if (typeof updateVideoModalChannelFromYT === 'function') {
+    updateVideoModalChannelFromYT(detail);
+  }
+
+  // Stats strip
+  const pills = [];
+  if (detail.viewCount !== null && detail.viewCount !== undefined) {
+    pills.push(`<span class="yt-stat-pill">👁️ <strong>${formatViNumber(detail.viewCount)}</strong> lượt xem</span>`);
+  }
+  if (detail.likeCount !== null && detail.likeCount !== undefined) {
+    pills.push(`<span class="yt-stat-pill">👍 <strong>${formatViNumber(detail.likeCount)}</strong> thích</span>`);
+  }
+  if (detail.commentCount !== null && detail.commentCount !== undefined) {
+    currentCommentTotalEstimate = Number(detail.commentCount);
+    pills.push(`<span class="yt-stat-pill">💬 <strong>${formatViNumber(detail.commentCount)}</strong> bình luận</span>`);
+    document.getElementById('modalCommentsHeading').innerText = `💬 Bình Luận YouTube (${formatViNumber(detail.commentCount)})`;
+  }
+  if (detail.publishedAt) {
+    pills.push(`<span class="yt-stat-pill" title="${escapeAttr(formatYtExactDate(detail.publishedAt))}">📅 Đăng: <strong>${escapeHtml(formatYtExactDate(detail.publishedAt))}</strong> (${escapeHtml(formatYtDateVi(detail.publishedAt))})</span>`);
+  }
+  if (pills.length > 0) {
+    statsBar.innerHTML = pills.join('');
+    statsBar.style.display = 'flex';
+  }
+
+  // Full description
+  const fullDesc = (detail.description || '').trim();
+  currentVideoFullDescText = fullDesc || (currentVideoObj ? currentVideoObj.desc : '') || 'Video này không có mô tả trên YouTube.';
+  descLabel.innerText = fullDesc ? '📖 Mô Tả Đầy Đủ Từ YouTube (Bấm mốc giờ để tua nhanh):' : '📖 Mô Tả Video:';
+  descEl.innerHTML = formatYouTubeRichText(currentVideoFullDescText);
+
+  const isLong = currentVideoFullDescText.split('\n').length > 6 || currentVideoFullDescText.length > 380;
+  currentVideoDescExpanded = !isLong;
+  descEl.classList.toggle('collapsed', isLong);
+  toggleBtn.style.display = isLong ? 'inline-flex' : 'none';
+  toggleBtn.innerText = '▼ Xem toàn bộ mô tả';
+  copyBtn.style.display = fullDesc ? 'inline-flex' : 'none';
+
+  // Tags
+  const tags = Array.isArray(detail.tags) ? detail.tags.slice(0, 14) : [];
+  if (tags.length > 0) {
+    tagsWrap.innerHTML = tags.map(t => `<span class="yt-tag-chip">#${escapeHtml(t)}</span>`).join('');
+    tagsWrap.style.display = 'flex';
+  } else {
+    tagsWrap.style.display = 'none';
+  }
+}
+
+function toggleFullVideoDesc() {
+  const descEl = document.getElementById('modalSynopsis');
+  const toggleBtn = document.getElementById('modalToggleDescBtn');
+  currentVideoDescExpanded = !currentVideoDescExpanded;
+  descEl.classList.toggle('collapsed', !currentVideoDescExpanded);
+  toggleBtn.innerText = currentVideoDescExpanded ? '▲ Thu gọn mô tả' : '▼ Xem toàn bộ mô tả';
+}
+
+function copyFullVideoDesc() {
+  if (!currentVideoFullDescText) return;
+  navigator.clipboard.writeText(currentVideoFullDescText).then(() => {
+    showToast('📋 Đã copy toàn bộ mô tả video!', '📋');
+  }).catch(() => {});
+}
+
+function renderVideoAuthPromptBox(reasonCode, customMsg) {
+  const banner = document.getElementById('modalCommentsAuthBanner');
+  if (!banner) return;
+  const needScope = reasonCode === 'insufficient_scope';
+  const titleText = needScope
+    ? '🔐 Cần cấp thêm quyền đọc bình luận (hoặc dán YouTube API Key để dùng VĨNH VIỄN không cần đăng nhập lại!)'
+    : '🔑 Cài YouTube API Key 1 lần để xem Mô tả & Tất cả bình luận VĨNH VIỄN (không bao giờ hỏi đăng nhập nữa!)';
+
+  banner.style.display = 'block';
+  banner.innerHTML = `
+    <div class="yt-apikey-card">
+      <div style="font-weight:800; color:#fff; font-size:0.88rem; margin-bottom:6px;">${titleText}</div>
+      ${customMsg ? `<div style="font-size:0.78rem; color:#fcd34d; margin-bottom:8px;">ℹ️ ${escapeHtml(customMsg)}</div>` : ''}
+      <div style="font-size:0.8rem; color:var(--text-secondary); line-height:1.55;">
+        <strong>Cách 1 (Khuyên dùng — Vĩnh viễn 0 lần đăng nhập):</strong> Vào
+        <a href="https://console.cloud.google.com/apis/credentials?project=huy-truyen" target="_blank" rel="noopener" class="yt-rich-link">Google Cloud Credentials (huy-truyen)</a>
+        ➔ bấm <strong>+ Create Credentials → API Key</strong> (hoặc mở khóa cũ và thêm quyền <em>YouTube Data API v3</em>) ➔ dán vào ô dưới đây (tự lưu lên Cloud cho mọi máy):
+      </div>
+      <div class="yt-apikey-row">
+        <input type="text" id="modalYtApiKeyInput" class="yt-apikey-input" placeholder="Dán YouTube API Key (AIzaSy...) vào đây..." value="${escapeAttr(ytPublicApiKey)}">
+        <button type="button" class="btn-action-hero highlight" style="padding:8px 14px; font-size:0.8rem;" onclick="saveAndVerifyYtPublicApiKey('modalYtApiKeyInput')">💾 Lưu &amp; Tải Ngay</button>
+      </div>
+      <div style="margin-top:10px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.08); display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+        <span style="font-size:0.78rem; color:var(--text-muted);">Hoặc dùng tạm tài khoản Google (sẽ hỏi lại sau ~1 tiếng):</span>
+        <button type="button" class="btn-action-hero" style="padding:6px 12px; font-size:0.78rem;" onclick="connectGoogleForVideoModal(${needScope ? 'true' : 'false'})">
+          🔐 ${needScope ? 'Cấp quyền đọc bình luận Google' : 'Đăng nhập Google tạm thời'}
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+async function connectGoogleForVideoModal(forceConsent = false) {
+  const ok = await signInWithGoogleYouTube(forceConsent);
+  if (ok && currentVideoObj && currentVideoObj.vid_id) {
+    loadVideoModalYouTubeData(currentVideoObj.vid_id, currentVideoModalSessionId, true);
+  }
+}
+
+async function reloadCurrentVideoYouTubeData(forceRefresh = true) {
+  if (!currentVideoObj || !currentVideoObj.vid_id) return;
+  loadVideoModalYouTubeData(currentVideoObj.vid_id, currentVideoModalSessionId, forceRefresh);
+}
+
+async function loadVideoModalYouTubeData(vidId, sessionId, forceRefresh = false) {
+  if (!vidId || sessionId !== currentVideoModalSessionId) return;
+
+  const statusEl = document.getElementById('modalCommentsStatus');
+  const authBanner = document.getElementById('modalCommentsAuthBanner');
+  authBanner.style.display = 'none';
+
+  // 1. Fetch full video details (description, views, likes, commentCount, tags)
+  let detailLoaded = false;
+  if (!forceRefresh && ytVideoDetailCache.has(vidId)) {
+    renderVideoDescriptionFromYT(ytVideoDetailCache.get(vidId));
+    detailLoaded = true;
+  } else {
+    try {
+      const res = await ytApiFetchPublic('videos', { part: 'snippet,statistics', id: vidId });
+      if (sessionId !== currentVideoModalSessionId) return;
+      if (res && res.items && res.items.length > 0) {
+        const item = res.items[0];
+        const sn = item.snippet || {};
+        const st = item.statistics || {};
+        const detail = {
+          description: sn.description || '',
+          publishedAt: sn.publishedAt || '',
+          channelId: sn.channelId || '',
+          channelTitle: sn.channelTitle || '',
+          tags: Array.isArray(sn.tags) ? sn.tags : [],
+          viewCount: st.viewCount !== undefined ? Number(st.viewCount) : null,
+          likeCount: st.likeCount !== undefined ? Number(st.likeCount) : null,
+          commentCount: st.commentCount !== undefined ? Number(st.commentCount) : null
+        };
+        ytVideoDetailCache.set(vidId, detail);
+        renderVideoDescriptionFromYT(detail);
+        detailLoaded = true;
+      } else {
+        document.getElementById('modalDescLabel').innerText = '📖 Mô Tả Video (video có thể ở chế độ riêng tư/đã ẩn):';
+      }
+    } catch (err) {
+      if (sessionId !== currentVideoModalSessionId) return;
+      document.getElementById('modalDescLabel').innerText = '📖 Tóm Tắt Sẵn Có (chưa kết nối được mô tả gốc YouTube):';
+      if (err && (err.reason === 'auth_needed' || err.reason === 'api_disabled' || err.httpStatus === 401 || err.httpStatus === 403)) {
+        renderVideoAuthPromptBox(err.reason === 'insufficient_scope' ? 'insufficient_scope' : 'auth_needed', err.message);
+        statusEl.innerHTML = '';
+        return;
+      }
+    }
+  }
+
+  // 2. Fetch comments (cached or fresh page 1)
+  const cacheKey = `${vidId}|${currentCommentOrder}`;
+  if (!forceRefresh && ytVideoCommentsCache.has(cacheKey)) {
+    const cached = ytVideoCommentsCache.get(cacheKey);
+    currentCommentThreads = cached.threads.slice();
+    currentCommentNextPageToken = cached.nextPageToken || '';
+    if (cached.commentsDisabled) {
+      statusEl.innerHTML = '🔕 Chủ kênh đã tắt bình luận cho video này.';
+      document.getElementById('modalCommentsList').innerHTML = '';
+      document.getElementById('modalCommentsFooter').innerHTML = '';
+      return;
+    }
+    statusEl.innerHTML = '';
+    renderCommentsList();
+    return;
+  }
+
+  currentCommentThreads = [];
+  currentCommentNextPageToken = '';
+  await loadVideoCommentsPage(vidId, sessionId, true);
+}
+
+async function loadVideoCommentsPage(vidId, sessionId, isFirstPage = false) {
+  if (!vidId || sessionId !== currentVideoModalSessionId || isLoadingComments) return false;
+  isLoadingComments = true;
+
+  const statusEl = document.getElementById('modalCommentsStatus');
+  if (isFirstPage) {
+    statusEl.innerHTML = '⏳ Đang tải bình luận từ YouTube...';
+  }
+  renderCommentsFooter();
+
+  try {
+    const params = {
+      part: 'snippet,replies',
+      videoId: vidId,
+      maxResults: '100',
+      order: currentCommentOrder,
+      textFormat: 'plainText'
+    };
+    if (!isFirstPage && currentCommentNextPageToken) {
+      params.pageToken = currentCommentNextPageToken;
+    }
+
+    const res = await ytApiFetchPublic('commentThreads', params);
+    if (sessionId !== currentVideoModalSessionId) return false;
+
+    const items = Array.isArray(res.items) ? res.items : [];
+    const seenIds = new Set(currentCommentThreads.map(t => t.id));
+    items.forEach(item => {
+      if (!item || !item.id || seenIds.has(item.id)) return;
+      seenIds.add(item.id);
+      const top = item.snippet && item.snippet.topLevelComment && item.snippet.topLevelComment.snippet || {};
+      const inlineReplies = ((item.replies && item.replies.comments) || []).map(rc => {
+        const rs = rc.snippet || {};
+        return {
+          id: rc.id,
+          author: rs.authorDisplayName || 'Người xem',
+          authorAvatar: rs.authorProfileImageUrl || '',
+          authorChannelId: (rs.authorChannelId && rs.authorChannelId.value) || '',
+          text: rs.textOriginal || rs.textDisplay || '',
+          likeCount: Number(rs.likeCount) || 0,
+          publishedAt: rs.publishedAt || '',
+          updatedAt: rs.updatedAt || ''
+        };
+      });
+      currentCommentThreads.push({
+        id: item.id,
+        author: top.authorDisplayName || 'Người xem',
+        authorAvatar: top.authorProfileImageUrl || '',
+        authorChannelId: (top.authorChannelId && top.authorChannelId.value) || '',
+        text: top.textOriginal || top.textDisplay || '',
+        likeCount: Number(top.likeCount) || 0,
+        publishedAt: top.publishedAt || '',
+        updatedAt: top.updatedAt || '',
+        totalReplyCount: Number(item.snippet && item.snippet.totalReplyCount) || inlineReplies.length,
+        replies: inlineReplies,
+        allRepliesLoaded: inlineReplies.length >= (Number(item.snippet && item.snippet.totalReplyCount) || 0),
+        repliesExpanded: false,
+        loadingReplies: false
+      });
+    });
+
+    currentCommentNextPageToken = res.nextPageToken || '';
+    const cacheKey = `${vidId}|${currentCommentOrder}`;
+    ytVideoCommentsCache.set(cacheKey, {
+      threads: currentCommentThreads.slice(),
+      nextPageToken: currentCommentNextPageToken,
+      commentsDisabled: false
+    });
+
+    statusEl.innerHTML = '';
+    isLoadingComments = false;
+    renderCommentsList();
+    return Boolean(currentCommentNextPageToken);
+  } catch (err) {
+    isLoadingComments = false;
+    if (sessionId !== currentVideoModalSessionId) return false;
+    const cacheKey = `${vidId}|${currentCommentOrder}`;
+    if (err && err.reason === 'comments_disabled') {
+      ytVideoCommentsCache.set(cacheKey, { threads: [], nextPageToken: '', commentsDisabled: true });
+      statusEl.innerHTML = '🔕 Chủ kênh đã tắt bình luận cho video này.';
+      document.getElementById('modalCommentsList').innerHTML = '';
+      document.getElementById('modalCommentsFooter').innerHTML = '';
+      return false;
+    }
+    if (err && (err.reason === 'insufficient_scope' || err.reason === 'auth_needed' || err.reason === 'api_disabled' || err.httpStatus === 401 || err.httpStatus === 403)) {
+      renderVideoAuthPromptBox(err.reason === 'insufficient_scope' ? 'insufficient_scope' : 'auth_needed', err.message);
+      statusEl.innerHTML = '';
+      renderCommentsFooter();
+      return false;
+    }
+    statusEl.innerHTML = `<span style="color:#fca5a5;">⚠️ Không tải được bình luận: ${escapeHtml(err && err.message || 'Lỗi mạng')}</span>`;
+    renderCommentsFooter();
+    return false;
+  }
+}
+
+async function loadMoreVideoComments() {
+  if (!currentVideoObj || !currentVideoObj.vid_id || !currentCommentNextPageToken) return;
+  await loadVideoCommentsPage(currentVideoObj.vid_id, currentVideoModalSessionId, false);
+}
+
+async function loadAllVideoComments() {
+  if (!currentVideoObj || !currentVideoObj.vid_id || isLoadingAllComments) return;
+  const vidId = currentVideoObj.vid_id;
+  const sessionId = currentVideoModalSessionId;
+  isLoadingAllComments = true;
+  stopLoadingAllCommentsFlag = false;
+  renderCommentsFooter();
+
+  let safetyPages = 0;
+  while (!stopLoadingAllCommentsFlag && sessionId === currentVideoModalSessionId && currentCommentNextPageToken && safetyPages < 40) {
+    safetyPages++;
+    const hasMore = await loadVideoCommentsPage(vidId, sessionId, false);
+    if (!hasMore) break;
+    await new Promise(r => setTimeout(r, 120));
+  }
+
+  if (sessionId === currentVideoModalSessionId) {
+    isLoadingAllComments = false;
+    renderCommentsFooter();
+    if (!currentCommentNextPageToken) {
+      showToast(`✅ Đã tải toàn bộ ${currentCommentThreads.length} bình luận gốc của video!`, '💬');
+    } else if (stopLoadingAllCommentsFlag) {
+      showToast(`⏹️ Đã dừng — hiện đang có ${currentCommentThreads.length} bình luận!`, '💬');
+    }
+  }
+}
+
+function stopLoadingAllComments() {
+  stopLoadingAllCommentsFlag = true;
+}
+
+function setCommentSortOrder(order) {
+  if (order !== 'relevance' && order !== 'time') return;
+  if (currentCommentOrder === order) return;
+  currentCommentOrder = order;
+  stopLoadingAllCommentsFlag = true;
+  isLoadingAllComments = false;
+  document.getElementById('commentSortRelevanceBtn')?.classList.toggle('active', order === 'relevance');
+  document.getElementById('commentSortTimeBtn')?.classList.toggle('active', order === 'time');
+  if (currentVideoObj && currentVideoObj.vid_id) {
+    loadVideoModalYouTubeData(currentVideoObj.vid_id, currentVideoModalSessionId, false);
+  }
+}
+
+function filterLoadedComments(query) {
+  currentCommentSearchQuery = (query || '').trim().toLowerCase();
+  renderCommentsList();
+}
+
+async function toggleCommentReplies(threadId) {
+  const th = currentCommentThreads.find(t => t.id === threadId);
+  if (!th) return;
+
+  if (th.repliesExpanded) {
+    th.repliesExpanded = false;
+    renderCommentsList();
+    return;
+  }
+
+  th.repliesExpanded = true;
+  if (!th.allRepliesLoaded && th.totalReplyCount > th.replies.length) {
+    th.loadingReplies = true;
+    renderCommentsList();
+    const sessionId = currentVideoModalSessionId;
+    try {
+      const fetched = [];
+      let pageTok = '';
+      let guard = 0;
+      do {
+        guard++;
+        const params = { part: 'snippet', parentId: threadId, maxResults: '100', textFormat: 'plainText' };
+        if (pageTok) params.pageToken = pageTok;
+        const res = await ytApiFetchPublic('comments', params);
+        if (sessionId !== currentVideoModalSessionId) return;
+        (res.items || []).forEach(rc => {
+          const rs = rc.snippet || {};
+          fetched.push({
+            id: rc.id,
+            author: rs.authorDisplayName || 'Người xem',
+            authorAvatar: rs.authorProfileImageUrl || '',
+            authorChannelId: (rs.authorChannelId && rs.authorChannelId.value) || '',
+            text: rs.textOriginal || rs.textDisplay || '',
+            likeCount: Number(rs.likeCount) || 0,
+            publishedAt: rs.publishedAt || '',
+            updatedAt: rs.updatedAt || ''
+          });
+        });
+        pageTok = res.nextPageToken || '';
+      } while (pageTok && guard < 10);
+
+      th.replies = fetched;
+      th.allRepliesLoaded = true;
+    } catch (err) {
+      showToast('⚠️ Không tải thêm được phản hồi: ' + (err.message || ''), '⚠️');
+    } finally {
+      th.loadingReplies = false;
+    }
+  }
+  renderCommentsList();
+}
+
+function renderCommentAvatarHtml(avatarUrl, authorName) {
+  const initial = escapeHtml((authorName || '?').trim().charAt(0).toUpperCase() || '?');
+  if (avatarUrl) {
+    return `<img class="yt-comment-avatar" src="${escapeAttr(avatarUrl)}" loading="lazy" alt="${initial}" onerror="this.outerHTML='<div class=yt-comment-avatar>${initial}</div>'">`;
+  }
+  return `<div class="yt-comment-avatar">${initial}</div>`;
+}
+
+function renderCommentsList() {
+  const listEl = document.getElementById('modalCommentsList');
+  const badgeEl = document.getElementById('modalCommentsLoadedBadge');
+  const statusEl = document.getElementById('modalCommentsStatus');
+  if (!listEl) return;
+
+  const q = currentCommentSearchQuery;
+  const visible = q
+    ? currentCommentThreads.filter(t => {
+        const inTop = (t.author + ' ' + t.text).toLowerCase().includes(q);
+        const inRep = (t.replies || []).some(r => (r.author + ' ' + r.text).toLowerCase().includes(q));
+        return inTop || inRep;
+      })
+    : currentCommentThreads;
+
+  if (badgeEl) {
+    const totalTxt = currentCommentTotalEstimate !== null ? ` / ${formatViNumber(currentCommentTotalEstimate)}` : '';
+    badgeEl.innerText = currentCommentThreads.length > 0
+      ? (q ? `Khớp ${visible.length} trong ${currentCommentThreads.length} bình luận đã tải` : `Đã tải ${currentCommentThreads.length}${totalTxt}`)
+      : '';
+  }
+
+  if (currentCommentThreads.length === 0) {
+    listEl.innerHTML = '';
+    if (!statusEl.innerHTML) {
+      statusEl.innerHTML = '💬 Video này chưa có bình luận nào.';
+    }
+    renderCommentsFooter();
+    return;
+  }
+
+  if (visible.length === 0) {
+    listEl.innerHTML = `<div style="padding:16px; text-align:center; color:var(--text-muted); font-size:0.86rem;">Không tìm thấy bình luận nào chứa "${escapeHtml(q)}" trong ${currentCommentThreads.length} bình luận đã tải.${currentCommentNextPageToken ? ' Hãy bấm "Tải tất cả bình luận" để tìm sâu hơn!' : ''}</div>`;
+    renderCommentsFooter();
+    return;
+  }
+
+  listEl.innerHTML = visible.map(th => {
+    const isOwner = Boolean(currentVideoChannelId && th.authorChannelId === currentVideoChannelId);
+    const editedTag = th.updatedAt && th.publishedAt && th.updatedAt !== th.publishedAt ? ' (đã chỉnh sửa)' : '';
+    const replyBtnHtml = th.totalReplyCount > 0
+      ? `<button type="button" class="yt-replies-toggle-btn" onclick="toggleCommentReplies('${escapeAttr(th.id)}')">
+          ${th.repliesExpanded ? '▲ Ẩn' : '💬 Xem'} ${th.totalReplyCount} phản hồi
+        </button>`
+      : '';
+
+    let repliesBlockHtml = '';
+    if (th.repliesExpanded) {
+      if (th.loadingReplies) {
+        repliesBlockHtml = `<div class="yt-replies-list"><div style="font-size:0.78rem; color:var(--primary);">⏳ Đang tải toàn bộ ${th.totalReplyCount} phản hồi...</div></div>`;
+      } else {
+        repliesBlockHtml = `<div class="yt-replies-list">` + (th.replies || []).map(rp => {
+          const rpOwner = Boolean(currentVideoChannelId && rp.authorChannelId === currentVideoChannelId);
+          return `
+            <div class="yt-reply-card">
+              ${renderCommentAvatarHtml(rp.authorAvatar, rp.author)}
+              <div class="yt-comment-body">
+                <div class="yt-comment-meta">
+                  <span class="yt-comment-author">${escapeHtml(rp.author)}</span>
+                  ${rpOwner ? '<span class="yt-comment-owner-badge">✓ Chủ kênh</span>' : ''}
+                  <span class="yt-comment-time" title="${escapeAttr(formatYtExactDate(rp.publishedAt))}">${escapeHtml(formatYtDateVi(rp.publishedAt))}</span>
+                </div>
+                <div class="yt-comment-text">${formatYouTubeRichText(rp.text)}</div>
+                ${rp.likeCount > 0 ? `<div class="yt-comment-footer"><span>👍 ${formatViNumber(rp.likeCount)}</span></div>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('') + `</div>`;
+      }
+    }
+
+    return `
+      <div class="yt-comment-card">
+        ${renderCommentAvatarHtml(th.authorAvatar, th.author)}
+        <div class="yt-comment-body">
+          <div class="yt-comment-meta">
+            <span class="yt-comment-author">${escapeHtml(th.author)}</span>
+            ${isOwner ? '<span class="yt-comment-owner-badge">✓ Chủ kênh</span>' : ''}
+            <span class="yt-comment-time" title="${escapeAttr(formatYtExactDate(th.publishedAt))}">${escapeHtml(formatYtDateVi(th.publishedAt))}${editedTag}</span>
+          </div>
+          <div class="yt-comment-text">${formatYouTubeRichText(th.text)}</div>
+          <div class="yt-comment-footer">
+            <span>👍 ${formatViNumber(th.likeCount)}</span>
+            ${replyBtnHtml}
+          </div>
+          ${repliesBlockHtml}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  renderCommentsFooter();
+}
+
+function renderCommentsFooter() {
+  const footer = document.getElementById('modalCommentsFooter');
+  if (!footer) return;
+
+  if (isLoadingAllComments) {
+    const estTxt = currentCommentTotalEstimate ? ` / ~${formatViNumber(currentCommentTotalEstimate)}` : '';
+    footer.innerHTML = `
+      <span style="font-size:0.82rem; color:var(--primary); font-weight:700;">⏳ Đang tải toàn bộ bình luận (${currentCommentThreads.length}${estTxt})...</span>
+      <button type="button" class="btn-action-hero btn-danger-hero" style="padding:7px 14px; font-size:0.8rem;" onclick="stopLoadingAllComments()">⏹️ Dừng tải</button>
+    `;
+    return;
+  }
+
+  if (currentCommentNextPageToken) {
+    footer.innerHTML = `
+      <button type="button" class="btn-action-hero" style="padding:8px 16px; font-size:0.82rem;" onclick="loadMoreVideoComments()" ${isLoadingComments ? 'disabled' : ''}>
+        ${isLoadingComments ? '⏳ Đang tải...' : '⬇️ Tải thêm (+100 bình luận)'}
+      </button>
+      <button type="button" class="btn-action-hero highlight" style="padding:8px 16px; font-size:0.82rem;" onclick="loadAllVideoComments()" ${isLoadingComments ? 'disabled' : ''}>
+        ⚡ Tải TẤT CẢ bình luận
+      </button>
+    `;
+  } else if (currentCommentThreads.length > 0) {
+    footer.innerHTML = `<span style="font-size:0.78rem; color:var(--text-muted);">✓ Đã hiển thị toàn bộ ${currentCommentThreads.length} bình luận gốc của video này.</span>`;
+  } else {
+    footer.innerHTML = '';
+  }
+}
+
+function toggleFavoriteVideoCurrent() {
+  if (!currentVideoObj) return;
+  const repoKey = currentVideoObj._repoKey || currentRepo;
+  toggleFavVideo(null, currentVideoObj.vid_id, repoKey);
+  const isFav = isItemFavorited(currentVideoObj.vid_id, repoKey);
+  const favText = document.getElementById('videoModalFavText');
+  if (favText) favText.innerText = isFav ? '💔 Bỏ Khỏi Tủ Sách' : '❤️ Lưu Vào Tủ Sách';
+  const favRow = document.getElementById('videoModalFavCatRow');
+  if (favRow) favRow.style.display = isFav ? 'flex' : 'none';
+  if (isFav) {
+    const catId = getFavItemCategory(currentVideoObj.vid_id, currentVideoObj);
+    populateFavCatSelect(document.getElementById('videoModalFavCatSelect'), catId);
+  }
+}
+
+// Comic Modal
+let currentComicObj = null;
+function openComicModal(comic) {
+  currentComicObj = comic;
+  document.getElementById('comicModalCover').src = comic.cover;
+  document.getElementById('comicModalStatus').innerText = comic.status || 'Đang tiến hành';
+  document.getElementById('comicModalChaps').innerText = '📖 ' + (comic.chapters || 0).toLocaleString() + ' chap';
+  document.getElementById('comicModalRating').innerText = '⭐ ' + (comic.rating || 9.8);
+  document.getElementById('comicModalTitle').innerText = comic.title;
+  document.getElementById('comicModalAuthor').innerText = comic.author || 'Đang cập nhật';
+  document.getElementById('comicModalUpdate').innerText = comic.last_update || 'Gần đây';
+  document.getElementById('comicModalDesc').innerText = comic.desc || 'Tóm tắt cốt truyện đang được cập nhật.';
+  document.getElementById('comicModalReadLink').href = comic.read_url || '#';
+
+  const genresContainer = document.getElementById('comicModalGenres');
+  genresContainer.innerHTML = (comic.genres || []).map(g => `<span class="comic-genre-tag" style="padding:4px 8px; font-size:0.75rem;">${g}</span>`).join('');
+
+  // Favorite & Category in Comic Modal (per-repository!)
+  const comicRepoKey = comic._repoKey || currentRepo;
+  const isFav = isItemFavorited(comic.id, comicRepoKey);
+  const favText = document.getElementById('comicModalFavText');
+  if (favText) favText.innerText = isFav ? '💔 Bỏ Khỏi Tủ Sách' : '❤️ Lưu Vào Tủ Sách';
+  const favRow = document.getElementById('comicModalFavCatRow');
+  if (favRow) favRow.style.display = isFav ? 'flex' : 'none';
+  if (isFav) {
+    const catId = getFavItemCategory(comic.id, comic);
+    populateFavCatSelect(document.getElementById('comicModalFavCatSelect'), catId);
+  }
+
+  document.getElementById('modalComicOverlay').classList.add('active');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeComicModal(e) {
+  document.getElementById('modalComicOverlay').classList.remove('active');
+  document.body.style.overflow = '';
+}
+
+function toggleFavoriteComicCurrent() {
+  if (!currentComicObj) return;
+  const repoKey = currentComicObj._repoKey || currentRepo;
+  toggleFavComic(null, currentComicObj.id, repoKey);
+  const isFav = isItemFavorited(currentComicObj.id, repoKey);
+  const favText = document.getElementById('comicModalFavText');
+  if (favText) favText.innerText = isFav ? '💔 Bỏ Khỏi Tủ Sách' : '❤️ Lưu Vào Tủ Sách';
+  const favRow = document.getElementById('comicModalFavCatRow');
+  if (favRow) favRow.style.display = isFav ? 'flex' : 'none';
+  if (isFav) {
+    const catId = getFavItemCategory(currentComicObj.id, currentComicObj);
+    populateFavCatSelect(document.getElementById('comicModalFavCatSelect'), catId);
+  }
+}
+
+// Favorite Handlers
+function refreshCurrentRepoFavChipAndStats() {
+  if (currentRepo === 'home' || !repoMeta[currentRepo]) return;
+  const cnt = getRepoFavoritesCount(currentRepo);
+  const favBtn = document.getElementById('favFilterBtn');
+  if (favBtn) favBtn.innerText = `❤️ Yêu thích (${cnt})`;
+}
+
+function toggleFavVideo(e, vidId, repoKeyOverride = null) {
+  if (e) e.stopPropagation();
+  const targetRepoKey = (repoKeyOverride && repoKeyOverride !== 'all' && repoKeyOverride !== 'home' && repoMeta[repoKeyOverride])
+    ? repoKeyOverride
+    : (currentRepo && currentRepo !== 'home' ? currentRepo : getContentRepoKeys().find(k => getRepoData(k).some(it => it.vid_id === vidId)));
+
+  let vObj = targetRepoKey ? getRepoData(targetRepoKey).find(item => item.vid_id === vidId) : null;
+  if (!vObj) {
+    vObj = getAllReposData().find(item => item.vid_id === vidId);
+  }
+
+  if (isItemFavorited(vidId, targetRepoKey)) {
+    setItemFavorited(vidId, targetRepoKey, false);
+    showToast(`Đã bỏ yêu thích khỏi ${targetRepoKey && repoMeta[targetRepoKey] ? repoMeta[targetRepoKey].name : 'tủ sách'}`, '💔');
+  } else {
+    setItemFavorited(vidId, targetRepoKey, true);
+    const catId = getFavItemCategory(vidId, vObj || {});
+    const allCats = getAllFavCategories();
+    const catObj = allCats.find(c => c.id === catId) || { name: 'Mục Khác', icon: '📁' };
+    const rName = targetRepoKey && repoMeta[targetRepoKey] ? ` (${repoMeta[targetRepoKey].name})` : '';
+    showToast(`Đã lưu vào "${catObj.icon} ${catObj.name}"${rName}`, catObj.icon);
+  }
+  updateNavBadges();
+  if (typeof renderChannelRail === 'function') renderChannelRail();
+  refreshCurrentRepoFavChipAndStats();
+  if (currentRepo !== 'home' && !showOnlyFav) setupRepoControls();
+  renderCurrentRepo();
+}
+
+function toggleFavComic(e, comicId, repoKeyOverride = null) {
+  if (e) e.stopPropagation();
+  const targetRepoKey = (repoKeyOverride && repoKeyOverride !== 'all' && repoKeyOverride !== 'home' && repoMeta[repoKeyOverride])
+    ? repoKeyOverride
+    : (currentRepo && currentRepo !== 'home' ? currentRepo : getContentRepoKeys().find(k => getRepoData(k).some(it => it.id === comicId)));
+
+  let cObj = targetRepoKey ? getRepoData(targetRepoKey).find(item => item.id === comicId) : null;
+  if (!cObj) {
+    cObj = getAllReposData().find(item => item.id === comicId);
+  }
+
+  if (isItemFavorited(comicId, targetRepoKey)) {
+    setItemFavorited(comicId, targetRepoKey, false);
+    showToast(`Đã bỏ yêu thích khỏi ${targetRepoKey && repoMeta[targetRepoKey] ? repoMeta[targetRepoKey].name : 'tủ sách'}`, '💔');
+  } else {
+    setItemFavorited(comicId, targetRepoKey, true);
+    const catId = getFavItemCategory(comicId, cObj || {});
+    const allCats = getAllFavCategories();
+    const catObj = allCats.find(c => c.id === catId) || { name: 'Mục Khác', icon: '📁' };
+    const rName = targetRepoKey && repoMeta[targetRepoKey] ? ` (${repoMeta[targetRepoKey].name})` : '';
+    showToast(`Đã lưu vào "${catObj.icon} ${catObj.name}"${rName}`, catObj.icon);
+  }
+  updateNavBadges();
+  if (typeof renderChannelRail === 'function') renderChannelRail();
+  refreshCurrentRepoFavChipAndStats();
+  if (currentRepo !== 'home' && !showOnlyFav) setupRepoControls();
+  renderCurrentRepo();
+}
+
+function toggleOnlyFavorites() {
+  showOnlyFav = !showOnlyFav;
+  currentFavCategory = 'all';
+
+  if (showOnlyFav) {
+    // Strictly scope favorites to the current repository when inside a repo!
+    if (currentRepo && currentRepo !== 'home' && repoMeta[currentRepo]) {
+      favRepoScope = currentRepo;
+    } else {
+      // From Homepage, pick the first repo that has favorites (or first repo) so favorites stay neatly separated by repo
+      const keys = getContentRepoKeys();
+      const firstWithFav = keys.find(k => getRepoFavoritesCount(k) > 0);
+      favRepoScope = firstWithFav || keys[0] || 'all';
+    }
+  }
+
+  document.querySelectorAll('.sidebar .nav-item').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.mobile-bottom-tab').forEach(el => el.classList.remove('active'));
+
+  const heroBanner = document.querySelector('.repo-hero-banner');
+  const statsContainer = document.getElementById('statsBarContainer');
+  const controlHub = document.querySelector('.control-hub');
+  const statusLine = document.querySelector('.status-line');
+  const favContainer = document.getElementById('favCategoriesBarContainer');
+
+  if (showOnlyFav) {
+    const favNav = document.getElementById('nav-favorites');
+    if (favNav) favNav.classList.add('active');
+    const favMTab = document.getElementById('mTab-favorites');
+    if (favMTab) favMTab.classList.add('active');
+
+    if (heroBanner) heroBanner.style.display = 'none';
+    if (statsContainer) statsContainer.style.display = 'none';
+    if (controlHub) controlHub.style.display = 'block';
+    if (statusLine) statusLine.style.display = 'flex';
+  } else {
+    const repoNav = document.getElementById('nav-' + currentRepo);
+    if (repoNav) repoNav.classList.add('active');
+    const mTab = document.getElementById('mTab-' + currentRepo);
+    if (mTab) mTab.classList.add('active');
+
+    if (currentRepo === 'home') {
+      if (heroBanner) heroBanner.style.display = 'none';
+      if (statsContainer) statsContainer.style.display = 'none';
+      if (controlHub) controlHub.style.display = 'none';
+      if (statusLine) statusLine.style.display = 'none';
+      if (favContainer) favContainer.style.display = 'none';
+    } else {
+      if (heroBanner) heroBanner.style.display = 'flex';
+      if (statsContainer) statsContainer.style.display = 'flex';
+      if (controlHub) controlHub.style.display = 'block';
+      if (statusLine) statusLine.style.display = 'flex';
+    }
+  }
+
+  const favBtn = document.getElementById('favFilterBtn');
+  if (favBtn) favBtn.classList.toggle('active', showOnlyFav);
+
+  renderCurrentRepo();
+  updateDiscordTopbar();
+  closeMobileSidebar();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function toggleFavFilter(btn) {
+  showOnlyFav = !showOnlyFav;
+  currentFavCategory = 'all';
+  // Inside a repo, clicking "❤️ Yêu thích" ALWAYS shows ONLY favorites of THIS repository!
+  if (showOnlyFav && currentRepo && currentRepo !== 'home' && repoMeta[currentRepo]) {
+    favRepoScope = currentRepo;
+  }
+  if (btn) btn.classList.toggle('active', showOnlyFav);
+
+  document.querySelectorAll('.sidebar .nav-item').forEach(el => el.classList.remove('active'));
+  const repoNav = document.getElementById('nav-' + currentRepo);
+  if (repoNav) repoNav.classList.add('active');
+
+  renderCurrentRepo();
+}
+
+// ================== DYNAMIC REPO MANAGER (CREATE / EDIT / DELETE) ==================
+let editingRepoKey = null;
+let selectedRepoType = 'video';
+let selectedRepoIcon = '🎬';
+let selectedRepoColor = '#38bdf8';
+
+function openRepoManagerModal(editKey = null) {
+  if (editKey === 'home') editKey = null;
+  editingRepoKey = (editKey && repoMeta[editKey]) ? editKey : null;
+
+  const titleEl = document.getElementById('repoManagerModalTitle');
+  const subEl = document.getElementById('repoManagerModalSubtitle');
+  const submitBtn = document.getElementById('repoManagerSubmitBtn');
+  const deleteBtn = document.getElementById('repoManagerDeleteBtn');
+  const typeGroup = document.getElementById('repoTypeSelectorGroup');
+  const autoSyncLabel = document.getElementById('repoFormAutoSyncLabel');
+  const picker = document.getElementById('repoFormYtPicker');
+  if (picker) picker.classList.remove('open');
+
+  const restoreBox = document.getElementById('restoreHiddenBuiltinsBox');
+
+  if (editingRepoKey) {
+    const m = repoMeta[editingRepoKey];
+    titleEl.innerText = '⚙️ Cài Đặt Kho: ' + m.name;
+    subEl.innerText = m.builtin
+      ? 'Chỉnh sửa tên hiển thị, biểu tượng, màu sắc, liên kết YouTube Playlist hoặc ẩn/xóa kho này.'
+      : 'Chỉnh sửa thông tin, liên kết YouTube Playlist hoặc xóa kho tự tạo này.';
+    submitBtn.innerText = '💾 Lưu Thay Đổi';
+    deleteBtn.style.display = 'inline-flex';
+    deleteBtn.innerText = m.builtin ? '🗑️ Xóa / Ẩn Kho Này' : '🗑️ Xóa Kho Này';
+    typeGroup.style.display = 'none';
+    if (restoreBox) restoreBox.style.display = 'none';
+
+    selectRepoManagerType(m.type === 'comic' ? 'comic' : 'video');
+    document.getElementById('repoFormName').value = m.name || '';
+    document.getElementById('repoFormSub').value = m.sub || '';
+    document.getElementById('repoFormDesc').value = m.desc || '';
+    document.getElementById('repoFormPlaylist').value = m.youtubePlaylistId || '';
+    document.getElementById('repoFormAutoSync').checked = false;
+    if (autoSyncLabel) autoSyncLabel.style.display = m.type === 'video' ? 'flex' : 'none';
+
+    selectedRepoIcon = m.icon || (m.type === 'comic' ? '📚' : '🎬');
+    selectedRepoColor = m.accent || '#38bdf8';
+  } else {
+    titleEl.innerText = '➕ Tạo Kho Nội Dung Mới';
+    subEl.innerText = 'Tạo kho lưu trữ riêng trên web, tự hiện trên thanh bên & Đại Sảnh Trang Chủ và đồng bộ Cloud.';
+    submitBtn.innerText = '✨ Tạo Kho Ngay';
+    deleteBtn.style.display = 'none';
+    typeGroup.style.display = 'block';
+
+    // Show hidden builtin repos restore chips if user previously deleted any builtin repo
+    if (restoreBox) {
+      const hiddenList = (hiddenBuiltinRepos || []).filter(k => DEFAULT_REPO_META[k]);
+      if (hiddenList.length > 0) {
+        restoreBox.style.display = 'block';
+        restoreBox.innerHTML = `
+          <div style="font-weight:700; color:var(--primary); margin-bottom:4px;">♻️ Khôi phục kho mặc định đã xóa/ẩn:</div>
+          <div>${hiddenList.map(k => {
+            const bm = DEFAULT_REPO_META[k];
+            return `<button type="button" class="restore-hidden-chip" onclick="restoreHiddenBuiltinRepo('${escapeAttr(k)}')">+ ${escapeHtml(bm.icon)} ${escapeHtml(bm.name)}</button>`;
+          }).join('')}</div>
+        `;
+      } else {
+        restoreBox.style.display = 'none';
+      }
+    }
+
+    selectRepoManagerType('video');
+    document.getElementById('repoFormName').value = '';
+    document.getElementById('repoFormSub').value = '';
+    document.getElementById('repoFormDesc').value = '';
+    document.getElementById('repoFormPlaylist').value = '';
+    document.getElementById('repoFormAutoSync').checked = true;
+    if (autoSyncLabel) autoSyncLabel.style.display = 'flex';
+
+    selectedRepoIcon = '🎬';
+    selectedRepoColor = '#38bdf8';
+  }
+
+  // Sync icon & color picker highlights
+  document.querySelectorAll('#repoIconGrid .fav-icon-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.textContent.trim() === selectedRepoIcon);
+  });
+  document.querySelectorAll('#repoColorGrid .color-swatch-btn').forEach(btn => {
+    const bg = btn.getAttribute('onclick') || '';
+    btn.classList.toggle('active', bg.includes(selectedRepoColor));
+  });
+
+  document.getElementById('repoManagerModal').classList.add('active');
+  document.body.style.overflow = 'hidden';
+  setTimeout(() => {
+    const inp = document.getElementById('repoFormName');
+    if (inp) inp.focus();
+  }, 80);
+}
+
+function closeRepoManagerModal(e) {
+  const modal = document.getElementById('repoManagerModal');
+  if (modal) modal.classList.remove('active');
+  document.body.style.overflow = '';
+}
+
+function selectRepoManagerType(type) {
+  selectedRepoType = type;
+  const vCard = document.getElementById('repoTypeCard-video');
+  const cCard = document.getElementById('repoTypeCard-comic');
+  const ytGroup = document.getElementById('repoFormYtGroup');
+  if (vCard) vCard.classList.toggle('active', type === 'video');
+  if (cCard) cCard.classList.toggle('active', type === 'comic');
+  if (ytGroup) ytGroup.style.display = type === 'video' ? 'block' : 'none';
+}
+
+function selectRepoIcon(btn, icon) {
+  selectedRepoIcon = icon;
+  document.querySelectorAll('#repoIconGrid .fav-icon-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function selectRepoColor(btn, color) {
+  selectedRepoColor = color;
+  document.querySelectorAll('#repoColorGrid .color-swatch-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+async function toggleInlineYtPlaylistPicker() {
+  const picker = document.getElementById('repoFormYtPicker');
+  if (!picker) return;
+  if (picker.classList.contains('open')) {
+    picker.classList.remove('open');
+    return;
+  }
+  picker.classList.add('open');
+
+  if (!hasValidYouTubeToken()) {
+    picker.innerHTML = `
+      <div style="padding:12px; text-align:center;">
+        <div style="font-size:0.82rem; color:var(--text-secondary); margin-bottom:10px;">
+          Đăng nhập Google/YouTube để hiển thị toàn bộ Playlist (công khai &amp; riêng tư) của bạn:
+        </div>
+        <button type="button" class="btn-google-signin" style="padding:8px 16px; font-size:0.82rem;" onclick="signInAndOpenInlinePicker()">
+          🔐 Đăng Nhập Google &amp; Tải Playlist
+        </button>
+      </div>
+    `;
+    return;
+  }
+
+  if (myYouTubePlaylists.length === 0) {
+    picker.innerHTML = `<div style="padding:12px; color:var(--primary); font-size:0.82rem;">⏳ Đang tải danh sách phát từ YouTube...</div>`;
+    await loadMyYouTubePlaylists(false);
+  }
+  renderInlineYtPlaylistPicker();
+}
+
+async function signInAndOpenInlinePicker() {
+  const ok = await signInWithGoogleYouTube();
+  if (ok) {
+    await loadMyYouTubePlaylists(true);
+    renderInlineYtPlaylistPicker();
+  }
+}
+
+function renderInlineYtPlaylistPicker() {
+  const picker = document.getElementById('repoFormYtPicker');
+  if (!picker) return;
+  if (myYouTubePlaylists.length === 0) {
+    picker.innerHTML = `<div style="padding:10px; font-size:0.8rem; color:var(--text-muted);">Không tìm thấy danh sách phát nào trong tài khoản này.</div>`;
+    return;
+  }
+  picker.innerHTML = myYouTubePlaylists.map(pl => {
+    const privIcon = pl.privacy === 'private' ? '🔒' : (pl.privacy === 'unlisted' ? '🔗' : '🌐');
+    return `
+      <div class="yt-inline-item" onclick="pickInlineYtPlaylist('${escapeAttr(pl.id)}')">
+        <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${privIcon} ${escapeHtml(pl.title)}</span>
+        <span style="font-size:0.74rem; color:var(--primary); flex-shrink:0;">${pl.itemCount || 0} video</span>
+      </div>
+    `;
+  }).join('');
+}
+
+function pickInlineYtPlaylist(plId) {
+  const pl = myYouTubePlaylists.find(p => p.id === plId);
+  const input = document.getElementById('repoFormPlaylist');
+  if (input) input.value = plId;
+  const nameInput = document.getElementById('repoFormName');
+  if (pl && nameInput && !nameInput.value.trim()) {
+    nameInput.value = pl.title;
+  }
+  const picker = document.getElementById('repoFormYtPicker');
+  if (picker) picker.classList.remove('open');
+  showToast('📺 Đã chọn playlist: ' + (pl ? pl.title : plId), '📺');
+}
+
+async function saveRepoManagerForm() {
+  const name = document.getElementById('repoFormName').value.trim();
+  if (!name) {
+    alert('Vui lòng nhập tên kho!');
+    return;
+  }
+  const sub = document.getElementById('repoFormSub').value.trim() || (selectedRepoType === 'comic' ? 'Kho truyện tranh tự tạo' : 'Kho video YouTube tự tạo');
+  const desc = document.getElementById('repoFormDesc').value.trim() || sub;
+  const rawPl = document.getElementById('repoFormPlaylist').value.trim();
+  const playlistId = selectedRepoType === 'video' ? extractPlaylistId(rawPl) : '';
+  const matchedPl = myYouTubePlaylists.find(p => p.id === playlistId);
+  const autoSync = document.getElementById('repoFormAutoSync').checked;
+
+  let targetKey = editingRepoKey;
+
+  if (editingRepoKey) {
+    const existing = repoMeta[editingRepoKey];
+    const patch = {
+      name,
+      sub,
+      desc,
+      icon: selectedRepoIcon,
+      accent: selectedRepoColor,
+      youtubePlaylistId: existing.type === 'video' ? playlistId : '',
+      youtubePlaylistTitle: matchedPl ? matchedPl.title : (existing.youtubePlaylistId === playlistId ? (existing.youtubePlaylistTitle || '') : '')
+    };
+    if (existing.builtin) {
+      repoMetaOverrides[editingRepoKey] = { ...(repoMetaOverrides[editingRepoKey] || {}), ...patch };
+    } else {
+      customReposMeta[editingRepoKey] = { ...(customReposMeta[editingRepoKey] || {}), ...patch };
+    }
+    saveRepoMetaToStorageAndCloud();
+    closeRepoManagerModal();
+    showToast(`✅ Đã cập nhật kho "${name}"`, selectedRepoIcon);
+    switchRepo(editingRepoKey);
+  } else {
+    targetKey = 'custom_' + Date.now();
+    customReposMeta[targetKey] = {
+      type: selectedRepoType,
+      name,
+      sub,
+      desc,
+      icon: selectedRepoIcon,
+      accent: selectedRepoColor,
+      unit: selectedRepoType === 'comic' ? 'truyện' : 'video',
+      youtubePlaylistId: playlistId,
+      youtubePlaylistTitle: matchedPl ? matchedPl.title : '',
+      isShort: /short|clip|ngắn/i.test(name),
+      createdAt: Date.now()
+    };
+    saveRepoMetaToStorageAndCloud();
+    saveRepoData(targetKey, [], true);
+    closeRepoManagerModal();
+    showToast(`🎉 Đã tạo kho mới "${name}"!`, selectedRepoIcon);
+    switchRepo(targetKey);
+  }
+
+  if (autoSync && playlistId && repoMeta[targetKey]?.type === 'video') {
+    openYouTubeHub('yt-direct', targetKey);
+    await syncPlaylistIntoRepo(playlistId, targetKey, matchedPl ? matchedPl.title : name);
+  }
+}
+
+function confirmDeleteRepo(repoKey) {
+  if (!repoKey || repoKey === 'home' || !repoMeta[repoKey]) return;
+  const m = repoMeta[repoKey];
+  const count = getRepoData(repoKey).length;
+
+  if (m.builtin) {
+    if (!confirm(`Bạn muốn XÓA/ẨN kho mặc định "${m.name}" (${count} mục) khỏi giao diện?\n(Bạn luôn có thể khôi phục lại bất cứ lúc nào trong nút "➕ Thêm Kho Mới").`)) return;
+    if (!hiddenBuiltinRepos.includes(repoKey)) {
+      hiddenBuiltinRepos.push(repoKey);
+    }
+  } else {
+    if (!confirm(`Bạn có chắc muốn XÓA vĩnh viễn kho "${m.name}" (${count} mục)? Hành động này không thể hoàn tác.`)) return;
+    delete customReposMeta[repoKey];
+    delete cloudDataCache[repoKey];
+    delete deletedItemIdsByRepo[repoKey];
+    if (repoFavorites[repoKey]) {
+      delete repoFavorites[repoKey];
+      saveFavoritesToStorageAndCloud();
+    }
+    if (favRepoScope === repoKey) favRepoScope = 'all';
+    try { localStorage.removeItem('hyu_repo_' + repoKey); } catch(e) {}
+    saveDeletedItemIdsToStorageAndCloud();
+    if (cloudDb) {
+      cloudDb.ref('repos/' + repoKey).remove().catch(() => {});
+    }
+  }
+
+  saveRepoMetaToStorageAndCloud();
+  closeRepoManagerModal();
+  showToast(`🗑️ Đã xóa kho "${m.name}"`, '🗑️');
+  if (currentRepo === repoKey) {
+    switchRepo('home');
+  } else {
+    renderCurrentRepo();
+  }
+}
+
+function deleteEditingRepo() {
+  if (!editingRepoKey) return;
+  confirmDeleteRepo(editingRepoKey);
+}
+
+function restoreHiddenBuiltinRepo(repoKey) {
+  if (!DEFAULT_REPO_META[repoKey]) return;
+  hiddenBuiltinRepos = (hiddenBuiltinRepos || []).filter(k => k !== repoKey);
+  saveRepoMetaToStorageAndCloud();
+  closeRepoManagerModal();
+  if (document.getElementById('deleteReposModal')?.classList.contains('active')) {
+    renderDeleteReposModalList();
+  }
+  showToast(`♻️ Đã khôi phục kho "${DEFAULT_REPO_META[repoKey].name}"!`, '♻️');
+  switchRepo(repoKey);
+}
+
+function openDeleteReposModal() {
+  renderDeleteReposModalList();
+  document.getElementById('deleteReposModal').classList.add('active');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeDeleteReposModal(e) {
+  const modal = document.getElementById('deleteReposModal');
+  if (modal) modal.classList.remove('active');
+  document.body.style.overflow = '';
+}
+
+function renderDeleteReposModalList() {
+  const listEl = document.getElementById('deleteReposModalList');
+  const restoreEl = document.getElementById('deleteReposRestoreSection');
+  if (!listEl) return;
+
+  const keys = getContentRepoKeys();
+  if (keys.length === 0) {
+    listEl.innerHTML = `<div style="text-align:center; padding:24px; color:var(--text-muted);">Hiện không còn kho nào. Bạn có thể tạo kho mới hoặc khôi phục kho mặc định bên dưới.</div>`;
+  } else {
+    listEl.innerHTML = keys.map(key => {
+      const m = repoMeta[key];
+      const count = getRepoData(key).length;
+      const unit = m.unit || (m.type === 'comic' ? 'truyện' : 'video');
+      return `
+        <div class="del-repo-list-row">
+          <div style="display:flex; align-items:center; gap:10px; min-width:0; flex:1;">
+            <span style="font-size:1.4rem;">${escapeHtml(m.icon || '🎬')}</span>
+            <div style="min-width:0;">
+              <div style="font-weight:800; color:#fff; font-size:0.92rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(m.name)}</div>
+              <div style="font-size:0.75rem; color:var(--text-muted);">${count.toLocaleString('vi-VN')} ${escapeHtml(unit)} • ${m.builtin ? 'Kho mặc định' : 'Kho tự tạo'}</div>
+            </div>
+          </div>
+          <div style="display:flex; gap:6px; flex-shrink:0;">
+            <button type="button" class="btn-action-hero" style="padding:6px 10px; font-size:0.76rem;" onclick="closeDeleteReposModal(); openRepoManagerModal('${escapeAttr(key)}')">⚙️ Sửa</button>
+            <button type="button" class="btn-delete-mode active" style="padding:6px 12px; font-size:0.76rem;" onclick="confirmDeleteRepo('${escapeAttr(key)}'); renderDeleteReposModalList();">🗑️ Xóa</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  if (restoreEl) {
+    const hiddenList = (hiddenBuiltinRepos || []).filter(k => DEFAULT_REPO_META[k]);
+    if (hiddenList.length > 0) {
+      restoreEl.style.display = 'block';
+      restoreEl.innerHTML = `
+        <div style="font-weight:700; color:var(--primary); margin-bottom:4px;">♻️ Khôi phục kho mặc định đã xóa/ẩn:</div>
+        <div>${hiddenList.map(k => {
+          const bm = DEFAULT_REPO_META[k];
+          return `<button type="button" class="restore-hidden-chip" onclick="restoreHiddenBuiltinRepo('${escapeAttr(k)}')">+ ${escapeHtml(bm.icon)} ${escapeHtml(bm.name)}</button>`;
+        }).join('')}</div>
+      `;
+    } else {
+      restoreEl.style.display = 'none';
+    }
+  }
+}
+
+// ================== ITEM DELETE & BULK DELETE MODE ==================
+let bulkDeleteMode = false;
+let selectedDeleteIds = new Set();
+let lastFilteredItemsForBulk = [];
+
+function toggleBulkDeleteMode(forceState) {
+  bulkDeleteMode = typeof forceState === 'boolean' ? forceState : !bulkDeleteMode;
+  selectedDeleteIds.clear();
+  const btn = document.getElementById('btnToggleDeleteMode');
+  if (btn) btn.classList.toggle('active', bulkDeleteMode);
+  renderCurrentRepo();
+}
+
+function renderBulkDeleteBar() {
+  const container = document.getElementById('bulkDeleteBarContainer');
+  if (!container) return;
+  if (!bulkDeleteMode || (currentRepo === 'home' && !showOnlyFav)) {
+    container.style.display = 'none';
+    container.innerHTML = '';
+    return;
+  }
+
+  const meta = repoMeta[currentRepo] || {};
+  const unit = meta.type === 'comic' ? 'truyện' : 'video';
+  const totalInRepo = showOnlyFav ? lastFilteredItemsForBulk.length : getRepoData(currentRepo).length;
+
+  container.style.display = 'block';
+  container.innerHTML = `
+    <div class="bulk-delete-bar">
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <span style="font-size:1.25rem;">🗑️</span>
+        <div>
+          <strong style="color:#fff; font-size:0.92rem;">Chế Độ Xóa Nhanh — Đã chọn <span style="color:#fca5a5;">${selectedDeleteIds.size}</span> ${unit}</strong>
+          <div style="font-size:0.76rem; color:var(--text-secondary);">Nhấp vào từng thẻ bên dưới để đánh dấu chọn xóa nhiều mục cùng lúc</div>
+        </div>
+      </div>
+      <div class="bulk-delete-actions">
+        <button type="button" class="btn-action-hero" style="padding:7px 12px; font-size:0.78rem;" onclick="selectAllFilteredForDelete()">☑️ Chọn tất cả (${lastFilteredItemsForBulk.length})</button>
+        ${selectedDeleteIds.size > 0 ? `<button type="button" class="btn-action-hero" style="padding:7px 12px; font-size:0.78rem;" onclick="clearDeleteSelection()">Bỏ chọn</button>` : ''}
+        <button type="button" class="btn-delete-mode active" style="padding:7px 14px; font-size:0.8rem;" onclick="executeBulkDeleteSelected()">🗑️ Xóa đã chọn (${selectedDeleteIds.size})</button>
+        ${!showOnlyFav && totalInRepo > 0 ? `<button type="button" class="btn-action-hero btn-danger-hero" style="padding:7px 12px; font-size:0.78rem;" onclick="clearAllItemsInCurrentRepo()">💣 Xóa sạch kho</button>` : ''}
+        <button type="button" class="btn-action-hero" style="padding:7px 12px; font-size:0.78rem;" onclick="toggleBulkDeleteMode(false)">✕ Xong</button>
+      </div>
+    </div>
+  `;
+}
+
+function toggleSelectForDelete(itemId) {
+  if (!itemId) return;
+  if (selectedDeleteIds.has(itemId)) selectedDeleteIds.delete(itemId);
+  else selectedDeleteIds.add(itemId);
+  renderCurrentRepo();
+}
+
+function selectAllFilteredForDelete() {
+  lastFilteredItemsForBulk.forEach(x => { if (x.id) selectedDeleteIds.add(x.id); });
+  renderCurrentRepo();
+}
+
+function clearDeleteSelection() {
+  selectedDeleteIds.clear();
+  renderCurrentRepo();
+}
+
+function removeItemFromRepoData(repoKey, idsToRemoveSet) {
+  if (!repoKey || !repoMeta[repoKey]) return 0;
+  const curData = getRepoData(repoKey);
+  const nextData = curData.filter(item => {
+    const id = item.vid_id || item.id;
+    return !idsToRemoveSet.has(id);
+  });
+  const removed = curData.length - nextData.length;
+  if (removed > 0) {
+    // Remember deleted IDs so background Auto-Sync won't resurrect them
+    const prevDel = new Set(deletedItemIdsByRepo[repoKey] || []);
+    idsToRemoveSet.forEach(id => prevDel.add(id));
+    deletedItemIdsByRepo[repoKey] = Array.from(prevDel);
+    saveDeletedItemIdsToStorageAndCloud();
+
+    saveRepoData(repoKey, nextData, true);
+  }
+  return removed;
+}
+
+function deleteSingleItem(e, itemId, repoKeyOverride = null) {
+  if (e) e.stopPropagation();
+  if (!itemId) return;
+
+  // Locate target repo(s)
+  let targetKey = repoKeyOverride && repoMeta[repoKeyOverride] ? repoKeyOverride : currentRepo;
+  if (targetKey === 'home' || !repoMeta[targetKey]) {
+    targetKey = getContentRepoKeys().find(k => getRepoData(k).some(it => (it.vid_id || it.id) === itemId));
+  }
+  if (!targetKey || !repoMeta[targetKey]) return;
+
+  const list = getRepoData(targetKey);
+  const found = list.find(it => (it.vid_id || it.id) === itemId);
+  const label = found ? found.title : itemId;
+  if (!confirm(`Xóa "${label.slice(0, 80)}" khỏi "${repoMeta[targetKey].name}"?`)) return;
+
+  const idSet = new Set([itemId]);
+  const removed = removeItemFromRepoData(targetKey, idSet);
+
+  // Also remove from this repository's favorites if present
+  if (isItemFavorited(itemId, targetKey)) {
+    setItemFavorited(itemId, targetKey, false);
+  }
+
+  if (removed > 0) {
+    setupRepoControls();
+    renderCurrentRepo();
+    updateNavBadges();
+  if (typeof renderChannelRail === 'function') renderChannelRail();
+    showToast('🗑️ Đã xóa khỏi kho & cập nhật Cloud!', '🗑️');
+  }
+}
+
+function deleteCurrentVideoModalItem() {
+  if (!currentVideoObj || !currentVideoObj.vid_id) return;
+  const vidId = currentVideoObj.vid_id;
+  const repoKey = currentVideoObj._repoKey || currentRepo;
+  deleteSingleItem(null, vidId, repoKey);
+  // Close modal if item was removed
+  const stillExists = getRepoData(repoKey === 'home' ? 'manhua_review' : repoKey).some(v => v.vid_id === vidId);
+  if (!stillExists) closeVideoModal();
+}
+
+function deleteCurrentComicModalItem() {
+  if (!currentComicObj || !currentComicObj.id) return;
+  const comicId = currentComicObj.id;
+  const repoKey = currentComicObj._repoKey || currentRepo;
+  deleteSingleItem(null, comicId, repoKey);
+  const stillExists = getRepoData(repoKey === 'home' ? 'truyen_tranh' : repoKey).some(c => c.id === comicId);
+  if (!stillExists) closeComicModal();
+}
+
+function executeBulkDeleteSelected() {
+  if (selectedDeleteIds.size === 0) {
+    alert('Hãy nhấp chọn ít nhất 1 mục để xóa!');
+    return;
+  }
+  if (!confirm(`Bạn có chắc muốn XÓA ${selectedDeleteIds.size} mục đã chọn?`)) return;
+
+  // Group selected IDs by repoKey
+  const byRepo = {};
+  lastFilteredItemsForBulk.forEach(x => {
+    if (selectedDeleteIds.has(x.id)) {
+      if (!byRepo[x.repoKey]) byRepo[x.repoKey] = new Set();
+      byRepo[x.repoKey].add(x.id);
+    }
+  });
+
+  let totalRemoved = 0;
+  for (let rKey in byRepo) {
+    totalRemoved += removeItemFromRepoData(rKey, byRepo[rKey]);
+    byRepo[rKey].forEach(id => {
+      if (isItemFavorited(id, rKey)) setItemFavorited(id, rKey, false);
+    });
+  }
+
+  selectedDeleteIds.clear();
+  bulkDeleteMode = false;
+  const btn = document.getElementById('btnToggleDeleteMode');
+  if (btn) btn.classList.remove('active');
+
+  setupRepoControls();
+  renderCurrentRepo();
+  updateNavBadges();
+  if (typeof renderChannelRail === 'function') renderChannelRail();
+  showToast(`🗑️ Đã xóa ${totalRemoved} mục & đồng bộ Cloud!`, '🗑️');
+}
+
+function clearAllItemsInCurrentRepo() {
+  if (currentRepo === 'home' || !repoMeta[currentRepo]) return;
+  const m = repoMeta[currentRepo];
+  const curData = getRepoData(currentRepo);
+  if (curData.length === 0) return;
+  if (!confirm(`⚠️ XÓA SẠCH toàn bộ ${curData.length} mục trong "${m.name}"?\n(Với kho mặc định, bạn vẫn có thể bấm "Khôi Phục Gốc" sau nếu cần).`)) return;
+
+  // Record cleared IDs so background Auto-Sync doesn't immediately refill unless user clicks Sync manually
+  deletedItemIdsByRepo[currentRepo] = curData.map(it => it.vid_id || it.id).filter(Boolean);
+  saveDeletedItemIdsToStorageAndCloud();
+
+  if (repoFavorites[currentRepo] && repoFavorites[currentRepo].length > 0) {
+    repoFavorites[currentRepo] = [];
+    saveFavoritesToStorageAndCloud();
+  }
+
+  saveRepoData(currentRepo, [], true);
+  selectedDeleteIds.clear();
+  bulkDeleteMode = false;
+  const btn = document.getElementById('btnToggleDeleteMode');
+  if (btn) btn.classList.remove('active');
+
+  setupRepoControls();
+  renderCurrentRepo();
+  updateNavBadges();
+  if (typeof renderChannelRail === 'function') renderChannelRail();
+  showToast(`💣 Đã dọn sạch toàn bộ kho "${m.name}"!`, '🗑️');
+}
+
+// ================== GOOGLE AUTH & YOUTUBE DATA API V3 ENGINE ==================
+let activeSyncTargetRepo = 'manhua_review';
+
+function hasValidYouTubeToken() {
+  return Boolean(ytAccessToken && Date.now() < ytTokenExpiresAt);
+}
+
+function saveYouTubeToken(token) {
+  ytAccessToken = token || '';
+  // Google OAuth access tokens expire after ~60 mins; persist in localStorage so closing tabs within the window keeps it active
+  ytTokenExpiresAt = token ? (Date.now() + 55 * 60 * 1000) : 0;
+  try {
+    if (token) {
+      localStorage.setItem('hyu_yt_token', token);
+      localStorage.setItem('hyu_yt_token_exp', String(ytTokenExpiresAt));
+      sessionStorage.setItem('hyu_yt_token', token);
+      sessionStorage.setItem('hyu_yt_token_exp', String(ytTokenExpiresAt));
+    } else {
+      localStorage.removeItem('hyu_yt_token');
+      localStorage.removeItem('hyu_yt_token_exp');
+      sessionStorage.removeItem('hyu_yt_token');
+      sessionStorage.removeItem('hyu_yt_token_exp');
+    }
+  } catch(e) {}
+}
+
+async function saveAndVerifyYtPublicApiKey(inputId = 'hubYtApiKeyInput') {
+  const inp = document.getElementById(inputId);
+  const key = (inp && inp.value || '').trim();
+  if (!key) {
+    ytPublicApiKey = '';
+    try { localStorage.removeItem('hyu_yt_public_api_key'); } catch(e) {}
+    if (cloudDb && currentAuthUser) {
+      cloudDb.ref('meta/ytPublicApiKey').remove().catch(() => {});
+    }
+    renderYouTubeAuthUI();
+    updateSidebarAccountCard();
+    showToast('Đã xóa YouTube API Key', '🗑️');
+    return false;
+  }
+
+  // Test the key right away against videos.list so user gets instant confirmation!
+  try {
+    const testUrl = `https://www.googleapis.com/youtube/v3/videos?part=snippet&id=TPhNIe2xneI&key=${encodeURIComponent(key)}`;
+    const res = await fetch(testUrl, { headers: { Accept: 'application/json' } });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const msg = (json.error && json.error.message) || `HTTP ${res.status}`;
+      showToast('❌ Khóa API chưa dùng được cho YouTube: ' + msg, '⚠️');
+      return false;
+    }
+  } catch (e) {
+    showToast('⚠️ Không kiểm tra được khóa (lỗi mạng).', '⚠️');
+    return false;
+  }
+
+  ytPublicApiKey = key;
+  try { localStorage.setItem('hyu_yt_public_api_key', key); } catch(e) {}
+  if (cloudDb && currentAuthUser) {
+    cloudDb.ref('meta/ytPublicApiKey').set(key).catch(() => {});
+  }
+  renderYouTubeAuthUI();
+  updateSidebarAccountCard();
+  showToast('🎉 Đã lưu Khóa YouTube API vĩnh viễn! Từ giờ xem mô tả & bình luận không cần đăng nhập nữa!', '🔑');
+
+  if (currentVideoObj && currentVideoObj.vid_id && document.getElementById('modalVideoOverlay')?.classList.contains('active')) {
+    loadVideoModalYouTubeData(currentVideoObj.vid_id, currentVideoModalSessionId, true);
+  }
+  if (typeof scheduleChannelRailHydration === 'function') scheduleChannelRailHydration(true);
+  return true;
+}
+
+function initFirebaseAuthListener() {
+  if (!cloudAuth) {
+    renderYouTubeAuthUI();
+    updateSidebarAccountCard();
+    return;
+  }
+  cloudAuth.onAuthStateChanged(user => {
+    currentAuthUser = user || null;
+    updateSidebarAccountCard();
+    renderYouTubeAuthUI();
+    if (user) {
+      // Re-attach Cloud listeners using the newly authenticated Firebase session!
+      listenToCloudRepos();
+      if (hasValidYouTubeToken() && myYouTubePlaylists.length === 0) {
+        loadMyYouTubePlaylists(false);
+      }
+    }
+    if (currentRepo === 'home') renderHomePage();
+  });
+}
+
+function updateSidebarAccountCard() {
+  const avatarEl = document.getElementById('sidebarAccountAvatar');
+  const nameEl = document.getElementById('sidebarAccountName');
+  const subEl = document.getElementById('sidebarAccountSub');
+  const ytBadge = document.getElementById('ytSidebarBadge');
+
+  if (currentAuthUser) {
+    if (avatarEl) {
+      if (currentAuthUser.photoURL) {
+        avatarEl.innerHTML = `<img src="${escapeAttr(currentAuthUser.photoURL)}" style="width:100%; height:100%; border-radius:50%; object-fit:cover;" alt="Avatar">`;
+      } else {
+        avatarEl.innerText = '✅';
+      }
+    }
+    if (nameEl) nameEl.innerText = currentAuthUser.displayName || 'Tài khoản Google';
+    const hasKeyOrTok = hasValidYouTubeToken() || Boolean(ytPublicApiKey);
+    if (subEl) subEl.innerText = hasValidYouTubeToken()
+      ? '📺 YouTube đã kết nối'
+      : (ytPublicApiKey ? '🔑 Khóa YouTube vĩnh viễn' : (currentAuthUser.email || 'Bấm cài Khóa vĩnh viễn'));
+    if (ytBadge) {
+      ytBadge.innerText = hasValidYouTubeToken() ? 'LIVE' : (ytPublicApiKey ? 'KEY ✓' : 'AUTH');
+      ytBadge.style.background = hasKeyOrTok ? '#10b981' : '#f59e0b';
+      ytBadge.style.color = '#06080e';
+      ytBadge.style.borderColor = 'transparent';
+    }
+  } else {
+    if (avatarEl) avatarEl.innerText = ytPublicApiKey ? '🔑' : '👤';
+    if (nameEl) nameEl.innerText = ytPublicApiKey ? 'YouTube API Vĩnh Viễn' : 'Kết nối YouTube';
+    if (subEl) subEl.innerText = ytPublicApiKey ? 'Mô tả & Bình luận luôn mở' : 'Bấm đăng nhập Google';
+    if (ytBadge) {
+      if (ytPublicApiKey) {
+        ytBadge.innerText = 'KEY ✓';
+        ytBadge.style.background = '#10b981';
+        ytBadge.style.color = '#06080e';
+        ytBadge.style.borderColor = 'transparent';
+      } else {
+        ytBadge.innerText = 'LOGIN';
+        ytBadge.style.background = 'rgba(239,68,68,0.2)';
+        ytBadge.style.color = '#fca5a5';
+        ytBadge.style.borderColor = 'rgba(239,68,68,0.4)';
+      }
+    }
+  }
+}
+
+function renderYouTubeAuthUI() {
+  const card = document.getElementById('ytAuthCard');
+  const plSec = document.getElementById('ytPlaylistsSection');
+  if (!card) return;
+
+  const googleLogoSvg = `<svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>`;
+
+  const apiKeyWidgetHtml = `
+    <div class="yt-apikey-card" style="margin-top:12px;">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+        <strong style="color:#fff; font-size:0.84rem;">🔑 Khóa YouTube API Vĩnh Viễn (0 lần đăng nhập cho Mô tả, Bình luận &amp; Playlist Công Khai)</strong>
+        <span style="font-size:0.74rem; font-weight:700; color:${ytPublicApiKey ? '#34d399' : '#fbbf24'};">
+          ${ytPublicApiKey ? '● Đã cài vĩnh viễn' : '○ Chưa cài'}
+        </span>
+      </div>
+      <div class="yt-apikey-row">
+        <input type="text" id="hubYtApiKeyInput" class="yt-apikey-input" placeholder="Dán YouTube Data API v3 Key (AIzaSy...) lấy 1 lần từ Google Cloud..." value="${escapeAttr(ytPublicApiKey)}">
+        <button type="button" class="btn-action-hero highlight" style="padding:7px 13px; font-size:0.78rem;" onclick="saveAndVerifyYtPublicApiKey('hubYtApiKeyInput')">💾 Lưu &amp; Test</button>
+        <a href="https://console.cloud.google.com/apis/credentials?project=huy-truyen" target="_blank" rel="noopener" class="btn-action-hero" style="padding:7px 12px; font-size:0.78rem; text-decoration:none;">🔗 Lấy Khóa</a>
+      </div>
+    </div>
+  `;
+
+  if (!currentAuthUser) {
+    if (plSec) plSec.style.display = 'none';
+    card.innerHTML = `
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;">
+        <div style="flex:1; min-width:240px;">
+          <div style="font-family:'Plus Jakarta Sans',sans-serif; font-size:1.05rem; font-weight:800; color:#fff; margin-bottom:4px;">
+            🔐 Đăng Nhập Tài Khoản YouTube (Google)
+          </div>
+          <div style="font-size:0.83rem; color:var(--text-secondary); line-height:1.5;">
+            Đăng nhập 1 lần để lưu Cloud vĩnh viễn và kéo tất cả Playlist (kể cả <strong>Riêng tư</strong> &amp; <strong>Video đã thích</strong>) về kho.
+          </div>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:8px; align-items:flex-end;">
+          <button type="button" class="btn-google-signin" onclick="signInWithGoogleYouTube()">
+            ${googleLogoSvg}
+            <span>Đăng Nhập Bằng Google</span>
+          </button>
+          <button type="button" onclick="toggleYtSetupGuide()" style="background:none; border:none; color:#fbbf24; font-size:0.76rem; font-weight:700; cursor:pointer; text-decoration:underline;">
+            ⚙️ Xem hướng dẫn bật Google/YouTube API (1 lần)
+          </button>
+        </div>
+      </div>
+      ${apiKeyWidgetHtml}
+    `;
+    return;
+  }
+
+  const tokenOk = hasValidYouTubeToken();
+  if (plSec) plSec.style.display = tokenOk ? 'block' : 'none';
+
+  card.innerHTML = `
+    <div class="yt-user-row">
+      <div class="yt-user-profile">
+        <img src="${escapeAttr(currentAuthUser.photoURL || 'https://www.gstatic.com/images/branding/product/1x/avatar_circle_blue_512dp.png')}" alt="Avatar">
+        <div>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <strong style="color:#fff; font-size:0.95rem;">${escapeHtml(currentAuthUser.displayName || 'Người dùng YouTube')}</strong>
+            <span class="yt-token-pill ${tokenOk ? '' : 'expired'}">
+              ${tokenOk ? '● YouTube API Đang Mở' : (ytPublicApiKey ? '● Đang dùng Khóa Vĩnh Viễn' : '⚠ Cần gia hạn phiên Playlist riêng tư')}
+            </span>
+          </div>
+          <div style="font-size:0.78rem; color:var(--text-muted); margin-top:2px;">
+            ${escapeHtml(currentAuthUser.email || '')}${ytChannelInfo ? ' • Kênh: ' + escapeHtml(ytChannelInfo.title) : ''}
+          </div>
+        </div>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        ${!tokenOk ? `<button type="button" class="btn-google-signin" style="padding:8px 14px; font-size:0.8rem;" onclick="signInWithGoogleYouTube(false)">${googleLogoSvg} <span>Kết Nối Lại YouTube</span></button>` : ''}
+        <button type="button" class="btn-action-hero" style="padding:7px 12px; font-size:0.78rem;" onclick="toggleYtSetupGuide()">⚙️ Cấu hình</button>
+        <button type="button" class="btn-action-hero" style="padding:7px 12px; font-size:0.78rem; border-color:rgba(239,68,68,0.35); color:#fca5a5;" onclick="signOutGoogleYouTube()">Đăng xuất</button>
+      </div>
+    </div>
+    ${apiKeyWidgetHtml}
+  `;
+}
+
+function toggleYtSetupGuide(forceState) {
+  const box = document.getElementById('ytSetupGuideBox');
+  if (!box) return;
+  const shouldShow = typeof forceState === 'boolean' ? forceState : (box.style.display === 'none');
+  box.style.display = shouldShow ? 'block' : 'none';
+}
+
+function showYtSetupError(msg) {
+  toggleYtSetupGuide(true);
+  const banner = document.getElementById('ytSetupErrorBanner');
+  if (banner) {
+    banner.style.display = 'block';
+    banner.innerHTML = '⚠️ <strong>Chi tiết lỗi:</strong> ' + escapeHtml(msg);
+  }
+}
+
+function copyFirebaseRulesSnippet() {
+  const text = `{ "rules": { ".read": true, ".write": "auth != null" } }`;
+  navigator.clipboard.writeText(text).then(() => {
+    showToast('📋 Đã copy Firebase Rules!', '📋');
+  }).catch(() => {
+    alert(text);
+  });
+}
+
+async function signInWithGoogleYouTube(forceConsent = false) {
+  if (!cloudAuth) {
+    showYtSetupError('Không tải được Firebase Auth SDK. Hãy kiểm tra kết nối mạng và tải lại trang.');
+    return false;
+  }
+  const errBanner = document.getElementById('ytSetupErrorBanner');
+  if (errBanner) errBanner.style.display = 'none';
+
+  try {
+    const provider = new firebase.auth.GoogleAuthProvider();
+    provider.addScope('https://www.googleapis.com/auth/youtube.readonly');
+    provider.addScope('https://www.googleapis.com/auth/youtube.force-ssl');
+    // Never force prompt:'consent' on repeat logins unless explicitly upgrading scope!
+    const customParams = {};
+    if (forceConsent) {
+      customParams.prompt = 'consent';
+    } else if (!currentAuthUser) {
+      customParams.prompt = 'select_account';
+    }
+    if (currentAuthUser && currentAuthUser.email) {
+      customParams.login_hint = currentAuthUser.email;
+    }
+    provider.setCustomParameters(customParams);
+
+    const result = await cloudAuth.signInWithPopup(provider);
+    currentAuthUser = result.user;
+    const token = result.credential && result.credential.accessToken;
+    if (token) {
+      saveYouTubeToken(token);
+    }
+    updateSidebarAccountCard();
+    renderYouTubeAuthUI();
+    showToast('🎉 Đăng nhập Google & YouTube thành công!', '📺');
+    await loadMyYouTubePlaylists(true);
+    if (autoSyncEnabled) {
+      runBackgroundAutoSync('login');
+    }
+    return true;
+  } catch (err) {
+    console.error('Google Sign-In error:', err);
+    const code = err && err.code ? err.code : '';
+    if (code === 'auth/popup-closed-by-user') {
+      showToast('Đã hủy cửa sổ đăng nhập Google', 'ℹ️');
+      return false;
+    }
+    if (code === 'auth/operation-not-allowed') {
+      showYtSetupError('Bạn chưa bật nhà cung cấp Google trong Firebase Authentication (xem Bước 2 bên dưới).');
+    } else if (code === 'auth/unauthorized-domain') {
+      showYtSetupError(`Domain "${window.location.hostname || 'local'}" chưa có trong Authorized domains của Firebase Auth (xem Bước 2 bên dưới).`);
+    } else if (code === 'auth/popup-blocked') {
+      showYtSetupError('Trình duyệt đang chặn cửa sổ Popup đăng nhập. Hãy cho phép Popup cho trang này rồi bấm đăng nhập lại.');
+    } else {
+      showYtSetupError(err.message || 'Không thể đăng nhập Google.');
+    }
+    return false;
+  }
+}
+
+async function signOutGoogleYouTube() {
+  saveYouTubeToken('');
+  myYouTubePlaylists = [];
+  ytChannelInfo = null;
+  if (cloudAuth) {
+    try { await cloudAuth.signOut(); } catch(e) {}
+  }
+  currentAuthUser = null;
+  updateSidebarAccountCard();
+  renderYouTubeAuthUI();
+  showToast('👋 Đã đăng xuất tài khoản Google', '👋');
+}
+
+async function ensureYouTubeAccessToken(interactive = true) {
+  if (hasValidYouTubeToken()) return ytAccessToken;
+  if (!interactive) return '';
+  const ok = await signInWithGoogleYouTube();
+  return ok ? ytAccessToken : '';
+}
+
+async function ytApiFetch(endpoint, params = {}, token = '', silent = false, explicitApiKey = '') {
+  const url = new URL('https://www.googleapis.com/youtube/v3/' + endpoint);
+  for (let k in params) {
+    if (params[k] !== undefined && params[k] !== null && params[k] !== '') {
+      url.searchParams.set(k, params[k]);
+    }
+  }
+  const headers = { 'Accept': 'application/json' };
+  if (token) {
+    headers['Authorization'] = 'Bearer ' + token;
+  } else {
+    url.searchParams.set('key', explicitApiKey || ytPublicApiKey || firebaseConfig.apiKey);
+  }
+
+  const res = await fetch(url.toString(), { headers });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const apiErr = json.error || {};
+    const reason = (apiErr.errors && apiErr.errors[0] && apiErr.errors[0].reason) || apiErr.status || '';
+    const msg = apiErr.message || `HTTP ${res.status}`;
+    if (res.status === 401) {
+      if (token) {
+        saveYouTubeToken('');
+        renderYouTubeAuthUI();
+        updateSidebarAccountCard();
+      }
+      const err = new Error('Phiên đăng nhập YouTube đã hết hạn (401). Hãy cài Khóa API vĩnh viễn hoặc kết nối lại Google!');
+      err.httpStatus = 401;
+      err.reason = 'auth_needed';
+      throw err;
+    }
+    if (res.status === 403 && reason === 'commentsDisabled') {
+      const err = new Error('Chủ kênh đã tắt bình luận cho video này.');
+      err.httpStatus = 403;
+      err.reason = 'comments_disabled';
+      throw err;
+    }
+    if (res.status === 403 && (reason === 'insufficientPermissions' || msg.toLowerCase().includes('insufficient authentication scopes'))) {
+      const err = new Error('Token Google hiện tại chưa có quyền đọc bình luận (youtube.force-ssl).');
+      err.httpStatus = 403;
+      err.reason = 'insufficient_scope';
+      throw err;
+    }
+    if (res.status === 403 && (reason === 'accessNotConfigured' || reason === 'forbidden' || msg.toLowerCase().includes('not been used') || msg.toLowerCase().includes('permission denied'))) {
+      if (!silent) {
+        showYtSetupError('YouTube Data API v3 chưa được bật trên khóa API hiện tại (xem Bước 1 bên dưới hoặc dán YouTube API Key riêng).');
+      }
+      const err = new Error('Chưa cấu hình YouTube API Key hoặc chưa kết nối Google.');
+      err.httpStatus = 403;
+      err.reason = 'api_disabled';
+      throw err;
+    }
+    const err = new Error(msg);
+    err.httpStatus = res.status;
+    err.reason = reason;
+    throw err;
+  }
+  return json;
+}
+
+// Smart public YouTube Data API v3 fetcher:
+// 1. Permanent YouTube API Key (0 login forever!)
+// 2. Valid Google OAuth Token (if signed in)
+// 3. Fallback Firebase API Key (works automatically if user adds YouTube Data API v3 to their Firebase key!)
+async function ytApiFetchPublic(endpoint, params = {}) {
+  if (ytPublicApiKey) {
+    try {
+      return await ytApiFetch(endpoint, params, '', true, ytPublicApiKey);
+    } catch (e) {
+      if (e.reason === 'comments_disabled') throw e;
+      if (hasValidYouTubeToken()) {
+        return await ytApiFetch(endpoint, params, ytAccessToken, true);
+      }
+      throw e;
+    }
+  }
+  if (hasValidYouTubeToken()) {
+    return await ytApiFetch(endpoint, params, ytAccessToken, true);
+  }
+  // Try Firebase key silently (succeeds immediately once user ticks YouTube Data API v3 on their Browser Key in GCP!)
+  return await ytApiFetch(endpoint, params, '', true, firebaseConfig.apiKey);
+}
+
+async function loadMyYouTubePlaylists(forceRefresh = false) {
+  const statusEl = document.getElementById('ytPlaylistsStatus');
+  const gridEl = document.getElementById('ytPlaylistsGrid');
+  if (!forceRefresh && myYouTubePlaylists.length > 0) {
+    renderYouTubePlaylistsList();
+    return myYouTubePlaylists;
+  }
+
+  const token = await ensureYouTubeAccessToken(true);
+  if (!token) return [];
+
+  if (statusEl) statusEl.innerHTML = `<span style="color:var(--primary);">⏳ Đang tải toàn bộ danh sách phát từ tài khoản YouTube của bạn...</span>`;
+  if (gridEl) gridEl.innerHTML = '';
+
+  try {
+    // 1. Fetch user channel & Liked Videos ID
+    let likesPlaylistId = 'LL';
+    try {
+      const chRes = await ytApiFetch('channels', { part: 'snippet,contentDetails', mine: 'true' }, token);
+      if (chRes.items && chRes.items.length > 0) {
+        const ch = chRes.items[0];
+        ytChannelInfo = { title: ch.snippet?.title || '', id: ch.id };
+        likesPlaylistId = ch.contentDetails?.relatedPlaylists?.likes || 'LL';
+      }
+    } catch (e) {
+      console.warn('Channel lookup warning:', e.message);
+    }
+
+    // 2. Paginate ALL user playlists (public, unlisted, AND private!)
+    const playlists = [];
+    let pageToken = '';
+    let pageGuard = 0;
+    do {
+      const plRes = await ytApiFetch('playlists', {
+        part: 'snippet,contentDetails,status',
+        mine: 'true',
+        maxResults: '50',
+        pageToken
+      }, token);
+      (plRes.items || []).forEach(it => {
+        playlists.push({
+          id: it.id,
+          title: it.snippet?.title || 'Danh sách phát',
+          description: it.snippet?.description || '',
+          thumb: it.snippet?.thumbnails?.medium?.url || it.snippet?.thumbnails?.default?.url || '',
+          itemCount: it.contentDetails?.itemCount ?? 0,
+          privacy: it.status?.privacyStatus || 'public'
+        });
+      });
+      pageToken = plRes.nextPageToken || '';
+      pageGuard++;
+    } while (pageToken && pageGuard < 20);
+
+    // 3. Prepend Liked Videos ("Video đã thích")
+    let likedCount = '';
+    try {
+      const llRes = await ytApiFetch('playlistItems', { part: 'id', playlistId: likesPlaylistId, maxResults: '1' }, token);
+      if (llRes.pageInfo && typeof llRes.pageInfo.totalResults === 'number') {
+        likedCount = llRes.pageInfo.totalResults;
+      }
+    } catch(e) {}
+
+    playlists.unshift({
+      id: likesPlaylistId,
+      title: '❤️ Video Đã Thích (Liked Videos)',
+      description: 'Toàn bộ các video bạn đã bấm Thích trên YouTube',
+      thumb: '',
+      itemCount: likedCount || 'All',
+      privacy: 'private',
+      isSpecial: true
+    });
+
+    myYouTubePlaylists = playlists;
+    renderYouTubeAuthUI();
+    renderYouTubePlaylistsList();
+    if (statusEl) {
+      statusEl.innerHTML = `✅ Tìm thấy <strong>${playlists.length}</strong> mục lưu trữ / danh sách phát trong tài khoản YouTube của bạn (bao gồm cả mục Riêng tư).`;
+    }
+    return playlists;
+  } catch (err) {
+    if (statusEl) {
+      statusEl.innerHTML = `<span style="color:#fca5a5;">❌ ${escapeHtml(err.message)}</span>`;
+    }
+    return [];
+  }
+}
+
+function renderYouTubePlaylistsList() {
+  const grid = document.getElementById('ytPlaylistsGrid');
+  if (!grid) return;
+
+  const q = (document.getElementById('ytPlaylistSearchInput')?.value || '').toLowerCase().trim();
+  const filtered = myYouTubePlaylists.filter(p => !q || p.title.toLowerCase().includes(q) || p.id.toLowerCase().includes(q));
+
+  if (filtered.length === 0) {
+    grid.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:26px; color:var(--text-muted); font-size:0.86rem;">Không tìm thấy playlist nào khớp với từ khóa "${escapeHtml(q)}".</div>`;
+    return;
+  }
+
+  // Build map of playlistId -> linked repo name
+  const linkedMap = {};
+  for (let k of getContentRepoKeys()) {
+    const pid = repoMeta[k].youtubePlaylistId;
+    if (pid) linkedMap[pid] = repoMeta[k].name;
+  }
+
+  const targetName = (repoMeta[activeSyncTargetRepo] && repoMeta[activeSyncTargetRepo].name) || 'Kho đang chọn';
+
+  grid.innerHTML = filtered.map(pl => {
+    const privLabel = pl.privacy === 'private' ? '🔒 Riêng tư' : (pl.privacy === 'unlisted' ? '🔗 Không công khai' : '🌐 Công khai');
+    const linkedRepoName = linkedMap[pl.id];
+    const thumbHtml = pl.thumb
+      ? `<img class="yt-pl-thumb" src="${escapeAttr(pl.thumb)}" alt="" loading="lazy">`
+      : `<div class="yt-pl-thumb" style="display:flex; align-items:center; justify-content:center; font-size:1.5rem; background:linear-gradient(135deg,#dc2626,#7c3aed);">${pl.isSpecial ? '❤️' : '📺'}</div>`;
+
+    return `
+      <div class="yt-pl-card">
+        <div class="yt-pl-top">
+          ${thumbHtml}
+          <div class="yt-pl-info">
+            <div class="yt-pl-title" title="${escapeAttr(pl.title)}">${escapeHtml(pl.title)}</div>
+            <div class="yt-pl-meta">
+              <span class="yt-privacy-badge ${escapeAttr(pl.privacy)}">${privLabel}</span>
+              <span>🎬 ${pl.itemCount} video</span>
+              ${linkedRepoName ? `<span class="yt-linked-tag">✅ ${escapeHtml(linkedRepoName)}</span>` : ''}
+            </div>
+          </div>
+        </div>
+        <div class="yt-pl-actions">
+          <button type="button" class="yt-pl-btn primary" onclick="syncPlaylistIntoRepo('${escapeAttr(pl.id)}', activeSyncTargetRepo, '${escapeAttr(pl.title)}')">
+            📥 Kéo vào "${escapeHtml(targetName.slice(0, 18))}"
+          </button>
+          <button type="button" class="yt-pl-btn" onclick="createRepoFromYouTubePlaylist('${escapeAttr(pl.id)}')">
+            ➕ Tạo Kho Mới
+          </button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+// Parse YouTube ISO-8601 duration including multi-day videos (e.g. P6DT1H57M26S -> 145:57:26)
+function parseIsoDuration(iso) {
+  if (!iso || typeof iso !== 'string') return 0;
+  const m = iso.match(/^P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/);
+  if (!m) return 0;
+  const weeks = parseInt(m[1] || '0', 10);
+  const days = parseInt(m[2] || '0', 10);
+  const hours = parseInt(m[3] || '0', 10);
+  const mins = parseInt(m[4] || '0', 10);
+  const secs = parseInt(m[5] || '0', 10);
+  return (((weeks * 7 + days) * 24 + hours) * 3600) + (mins * 60) + secs;
+}
+
+function formatDurationSec(sec) {
+  if (!sec || sec <= 0) return '00:00';
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+function extractPlaylistId(input) {
+  if (!input) return '';
+  const trimmed = input.trim();
+  const m = trimmed.match(/[?&]list=([a-zA-Z0-9_-]+)/);
+  if (m) return m[1];
+  if (/^[a-zA-Z0-9_-]{2,}$/.test(trimmed)) return trimmed;
+  return '';
+}
+
+function autoClassifyVideo(title, isShort = false) {
+  const t = (title || '').toLowerCase();
+  if (isShort) {
+    return {
+      genre: 'Shorts / Highlight',
+      desc: 'Clip highlight & recap nhanh được đồng bộ trực tiếp từ YouTube.'
+    };
+  }
+  if (/ngự thú|sủng thú|ngự long|nuôi rồng|thuần thú|pet/.test(t)) {
+    return {
+      genre: 'Ngự Thú / Sủng Vật',
+      desc: 'Main thức tỉnh thiên phú khế ước đặc biệt, bồi dưỡng linh sủng tiến hóa thành thần thú thượng cổ.'
+    };
+  }
+  if (/tu tiên|tiên tôn|tiên đế|lão tổ|luyện khí|đan thần|tu vi|trúc cơ/.test(t)) {
+    return {
+      genre: 'Tiên Hiệp / Tu Chân',
+      desc: 'Bối cảnh tu chân tranh đoạt thiên địa linh khí, đột phá cảnh giới thần tốc chém yêu trừ ma.'
+    };
+  }
+  if (/mạt thế|zombie|tận thế|virus|đóng băng|thiên tai/.test(t)) {
+    return {
+      genre: 'Mạt Thế Sinh Tồn',
+      desc: 'Thế giới rơi vào thảm họa tận thế, nhân vật chính thức tỉnh dị năng và lập căn cứ sinh tồn.'
+    };
+  }
+  if (/học viện|pháp sư|ma pháp/.test(t)) {
+    return {
+      genre: 'Học Viện Ma Pháp',
+      desc: 'Thế giới ma pháp đỉnh cao, nhân vật chính sở hữu hệ ma pháp hiếm có liên tục out trình.'
+    };
+  }
+  if (/sát thủ|lính đánh thuê|báo thù|đặc vụ|giang hồ/.test(t)) {
+    return {
+      genre: 'Đô Thị Hành Động',
+      desc: 'Thân thủ kinh hoàng giữa lòng đô thị, từng bước trừ gian diệt ác và bảo vệ người thân.'
+    };
+  }
+  if (/kiếm thần|kiếm thánh|võ lâm|võ thần|chiến thần/.test(t)) {
+    return {
+      genre: 'Võ Hiệp Kiếm Đạo',
+      desc: 'Hành trình ngộ kiếm đạo tuyệt đỉnh thiên hạ, tung hoành tứ hải bát hoang.'
+    };
+  }
+  return {
+    genre: 'Huyền Huyễn / Review',
+    desc: 'Video tuyển chọn được đồng bộ trực tiếp từ danh sách phát YouTube.'
+  };
+}
+
+function updateYtProgress(visible, title, percent, detail = '') {
+  const box = document.getElementById('ytSyncProgressBox');
+  const txt = document.getElementById('ytSyncProgressText');
+  const fill = document.getElementById('ytSyncProgressFill');
+  const det = document.getElementById('ytSyncProgressDetail');
+  if (!box) return;
+  box.style.display = visible ? 'block' : 'none';
+  if (txt) txt.innerText = title || '';
+  if (fill) fill.style.width = Math.max(0, Math.min(100, percent || 0)) + '%';
+  if (det) det.innerText = detail || '';
+}
+
+async function fetchAllPlaylistVideosFromYouTube(playlistId, onProgress, isShortHint = false, token = '', silent = false) {
+  const rawItems = [];
+  const seen = new Set();
+  let pageToken = '';
+  let pageNum = 0;
+  let totalEst = 0;
+
+  // Step 1: Paginate playlistItems
+  do {
+    pageNum++;
+    const data = await ytApiFetch('playlistItems', {
+      part: 'snippet,contentDetails',
+      playlistId,
+      maxResults: '50',
+      pageToken
+    }, token, silent);
+    if (!totalEst && data.pageInfo && data.pageInfo.totalResults) {
+      totalEst = data.pageInfo.totalResults;
+    }
+    (data.items || []).forEach(it => {
+      const vidId = it.contentDetails?.videoId || it.snippet?.resourceId?.videoId;
+      const title = (it.snippet?.title || '').trim();
+      if (!vidId || seen.has(vidId)) return;
+      if (!title || title === 'Private video' || title === 'Deleted video') return;
+      seen.add(vidId);
+      rawItems.push({
+        vid_id: vidId,
+        title: title.slice(0, 180),
+        channel: it.snippet?.videoOwnerChannelTitle || it.snippet?.channelTitle || 'YouTube'
+      });
+    });
+
+    if (onProgress) {
+      const pct = totalEst > 0 ? Math.min(55, Math.round((rawItems.length / totalEst) * 55)) : Math.min(55, pageNum * 12);
+      onProgress(`📥 Đang quét danh sách phát (trang ${pageNum})...`, pct, `Đã đọc ${rawItems.length}${totalEst ? ' / ' + totalEst : ''} video`);
+    }
+
+    pageToken = data.nextPageToken || '';
+  } while (pageToken && pageNum < 100);
+
+  // Step 2: Batch fetch exact durations & owner channels via /videos (50 IDs per request)
+  const durationMap = {};
+  const channelMap = {};
+  const chunkSize = 50;
+  for (let i = 0; i < rawItems.length; i += chunkSize) {
+    const chunk = rawItems.slice(i, i + chunkSize);
+    const ids = chunk.map(x => x.vid_id).join(',');
+    try {
+      const vData = await ytApiFetch('videos', {
+        part: 'contentDetails,snippet',
+        id: ids
+      }, token, silent);
+      (vData.items || []).forEach(v => {
+        durationMap[v.id] = parseIsoDuration(v.contentDetails?.duration || '');
+        if (v.snippet?.channelTitle) channelMap[v.id] = v.snippet.channelTitle;
+      });
+    } catch (e) {
+      console.warn('Batch videos metadata warning:', e.message);
+    }
+
+    if (onProgress) {
+      const done = Math.min(rawItems.length, i + chunkSize);
+      const pct = 55 + Math.round((done / Math.max(1, rawItems.length)) * 40);
+      onProgress(`⏱ Đang lấy thời lượng & kênh chi tiết...`, pct, `${done} / ${rawItems.length} video`);
+    }
+  }
+
+  // Step 3: Normalize to Hyu Multiverse video schema
+  return rawItems.map(item => {
+    const sec = durationMap[item.vid_id] || 0;
+    const isShort = isShortHint || (sec > 0 && sec <= 65) || /#shorts/i.test(item.title);
+    const durStr = sec > 0 ? formatDurationSec(sec) : (isShort ? '0:45' : '10:00');
+    const cls = autoClassifyVideo(item.title, isShort);
+    const ch = channelMap[item.vid_id] || item.channel || 'YouTube';
+    return {
+      title: item.title,
+      duration: durStr,
+      seconds: sec,
+      vid_id: item.vid_id,
+      channel: ch,
+      link: isShort ? `https://www.youtube.com/shorts/${item.vid_id}` : `https://www.youtube.com/watch?v=${item.vid_id}`,
+      thumb: `https://img.youtube.com/vi/${item.vid_id}/mqdefault.jpg`,
+      thumb_high: `https://img.youtube.com/vi/${item.vid_id}/hqdefault.jpg`,
+      genre: cls.genre,
+      desc: cls.desc
+    };
+  });
+}
+
+// ================== AUTO-SYNC ENGINE (BACKGROUND AUTOMATIC SYNC) ==================
+let autoSyncEnabled = localStorage.getItem('hyu_auto_sync_enabled') !== 'false';
+let autoSyncIntervalMin = parseInt(localStorage.getItem('hyu_auto_sync_interval') || '30', 10) || 30;
+let lastAutoSyncAt = parseInt(localStorage.getItem('hyu_last_auto_sync_at') || '0', 10) || 0;
+let isAutoSyncRunning = false;
+let autoSyncTimerHandle = null;
+
+function formatRelativeSyncTime(ts) {
+  if (!ts) return 'Chưa chạy lần nào';
+  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  const d = new Date(ts);
+  const hhmm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  if (diffSec < 60) return `Vừa xong (${hhmm})`;
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin} phút trước (${hhmm})`;
+  const diffHr = Math.floor(diffMin / 60);
+  return `${diffHr} giờ trước (${hhmm})`;
+}
+
+function updateAutoSyncUI() {
+  const toggleEl = document.getElementById('autoSyncToggle');
+  const intervalEl = document.getElementById('autoSyncIntervalSelect');
+  const pillEl = document.getElementById('autoSyncStatusPill');
+  const lastEl = document.getElementById('autoSyncLastRunText');
+  const sbSub = document.getElementById('ytSidebarSub');
+  const sbIcon = document.getElementById('ytSidebarIcon');
+
+  if (toggleEl) toggleEl.checked = autoSyncEnabled;
+  if (intervalEl) intervalEl.value = String(autoSyncIntervalMin);
+
+  if (pillEl) {
+    pillEl.classList.remove('off', 'running');
+    if (isAutoSyncRunning) {
+      pillEl.classList.add('running');
+      pillEl.innerText = '⏳ Đang tự đồng bộ...';
+    } else if (autoSyncEnabled) {
+      pillEl.innerText = '● Đang bật';
+    } else {
+      pillEl.classList.add('off');
+      pillEl.innerText = '○ Đang tắt';
+    }
+  }
+
+  if (lastEl) {
+    const intervalText = autoSyncIntervalMin >= 60 ? `${autoSyncIntervalMin / 60} giờ` : `${autoSyncIntervalMin} phút`;
+    lastEl.innerText = isAutoSyncRunning
+      ? 'Đang âm thầm quét các kho đã liên kết YouTube...'
+      : (autoSyncEnabled
+          ? `Lần cuối: ${formatRelativeSyncTime(lastAutoSyncAt)} • Chu kỳ mỗi ${intervalText}`
+          : `Đang tắt tự động (vẫn bấm nút Đồng Bộ thủ công bình thường)`);
+  }
+
+  if (sbSub) {
+    const intervalShort = autoSyncIntervalMin >= 60 ? `${autoSyncIntervalMin / 60}h` : `${autoSyncIntervalMin}p`;
+    if (isAutoSyncRunning) {
+      sbSub.innerText = '⏳ Đang tự đồng bộ...';
+    } else if (autoSyncEnabled) {
+      sbSub.innerText = `Tự động • mỗi ${intervalShort}`;
+    } else {
+      sbSub.innerText = 'Đồng bộ thủ công';
+    }
+  }
+  if (sbIcon) {
+    sbIcon.classList.toggle('spin-sync', isAutoSyncRunning);
+  }
+}
+
+function toggleAutoSyncEnabled(enabled) {
+  autoSyncEnabled = Boolean(enabled);
+  try { localStorage.setItem('hyu_auto_sync_enabled', String(autoSyncEnabled)); } catch(e) {}
+  if (cloudDb) {
+    cloudDb.ref('meta/autoSyncConfig').set({ enabled: autoSyncEnabled, intervalMin: autoSyncIntervalMin }).catch(() => {});
+  }
+  updateAutoSyncUI();
+  showToast(autoSyncEnabled ? '🔄 Đã BẬT tự động đồng bộ YouTube!' : '⏸️ Đã tắt tự động đồng bộ (vẫn dùng nút thủ công được)', autoSyncEnabled ? '🔄' : '⏸️');
+  if (autoSyncEnabled) {
+    runBackgroundAutoSync('toggle');
+  }
+}
+
+function changeAutoSyncInterval(val) {
+  autoSyncIntervalMin = parseInt(val, 10) || 30;
+  try { localStorage.setItem('hyu_auto_sync_interval', String(autoSyncIntervalMin)); } catch(e) {}
+  if (cloudDb) {
+    cloudDb.ref('meta/autoSyncConfig').set({ enabled: autoSyncEnabled, intervalMin: autoSyncIntervalMin }).catch(() => {});
+  }
+  updateAutoSyncUI();
+  showToast(`⏱ Đã đặt chu kỳ tự động đồng bộ: mỗi ${autoSyncIntervalMin >= 60 ? (autoSyncIntervalMin / 60) + ' giờ' : autoSyncIntervalMin + ' phút'}`, '⏱');
+}
+
+// Core reusable playlist sync function (used by both automatic background sync & manual buttons)
+async function syncPlaylistCore(playlistId, targetRepoKey, opts = {}) {
+  const { silent = false, playlistTitle = '', token = '', onProgress = null, updateLinkMeta = true } = opts;
+  const pid = extractPlaylistId(playlistId);
+  if (!pid || !repoMeta[targetRepoKey] || repoMeta[targetRepoKey].type !== 'video') {
+    return { crawled: 0, added: 0, updated: 0, total: 0 };
+  }
+  const meta = repoMeta[targetRepoKey];
+
+  const crawled = await fetchAllPlaylistVideosFromYouTube(
+    pid,
+    onProgress,
+    Boolean(meta.isShort),
+    token,
+    silent
+  );
+
+  // Link playlist ID to this repo if manual/explicit
+  if (updateLinkMeta) {
+    if (meta.builtin) {
+      repoMetaOverrides[targetRepoKey] = {
+        ...(repoMetaOverrides[targetRepoKey] || {}),
+        youtubePlaylistId: pid,
+        youtubePlaylistTitle: playlistTitle || meta.youtubePlaylistTitle || pid
+      };
+    } else if (customReposMeta[targetRepoKey]) {
+      customReposMeta[targetRepoKey].youtubePlaylistId = pid;
+      if (playlistTitle) customReposMeta[targetRepoKey].youtubePlaylistTitle = playlistTitle;
+    }
+    saveRepoMetaToStorageAndCloud();
+  }
+
+  // Smart merge: preserve existing curated genres/descs, enrich missing fields, add new videos
+  // In silent Auto-Sync mode, respect videos that the user explicitly deleted!
+  const curData = getRepoData(targetRepoKey);
+  const deletedSet = silent ? new Set(deletedItemIdsByRepo[targetRepoKey] || []) : new Set();
+  const existingMap = {};
+  curData.forEach(v => { if (v && v.vid_id) existingMap[v.vid_id] = v; });
+
+  let addedCount = 0;
+  let updatedCount = 0;
+  const seenIds = new Set();
+  const merged = [];
+
+  crawled.forEach(cItem => {
+    if (deletedSet.has(cItem.vid_id)) return;
+    seenIds.add(cItem.vid_id);
+    if (existingMap[cItem.vid_id]) {
+      const old = { ...existingMap[cItem.vid_id] };
+      old.title = cItem.title || old.title;
+      if (cItem.seconds > 0 && (!old.seconds || old.duration === '00:00')) {
+        old.seconds = cItem.seconds;
+        old.duration = cItem.duration;
+        updatedCount++;
+      }
+      if (cItem.channel && (!old.channel || old.channel === 'Kênh mới' || old.channel === 'Chưa rõ')) {
+        old.channel = cItem.channel;
+      }
+      merged.push(old);
+    } else {
+      addedCount++;
+      merged.push(cItem);
+    }
+  });
+
+  // Preserve older cached videos that YouTube might temporarily hide
+  curData.forEach(old => {
+    if (old && old.vid_id && !seenIds.has(old.vid_id)) {
+      merged.push(old);
+    }
+  });
+
+  merged.sort((a, b) => (b.seconds || 0) - (a.seconds || 0));
+
+  // In silent background mode, only write if something actually changed!
+  if (!silent || addedCount > 0 || updatedCount > 0) {
+    saveRepoData(targetRepoKey, merged, true);
+  }
+
+  return { crawled: crawled.length, added: addedCount, updated: updatedCount, total: merged.length };
+}
+
+async function runBackgroundAutoSync(reason = 'timer') {
+  if (!autoSyncEnabled || isAutoSyncRunning) return;
+
+  const now = Date.now();
+  const intervalMs = autoSyncIntervalMin * 60 * 1000;
+  const elapsed = now - lastAutoSyncAt;
+
+  if (reason === 'timer' && (document.visibilityState !== 'visible' || elapsed < intervalMs)) return;
+  if (reason === 'startup' && lastAutoSyncAt > 0 && elapsed < intervalMs) return;
+  if (reason === 'tab_focus') {
+    const focusCooldown = hasValidYouTubeToken() ? 5 * 60 * 1000 : intervalMs;
+    if (elapsed < focusCooldown) return;
+  }
+  if (reason === 'login' && elapsed < 30 * 1000) return;
+
+  const linkedKeys = getContentRepoKeys().filter(k => repoMeta[k].type === 'video' && repoMeta[k].youtubePlaylistId);
+  if (linkedKeys.length === 0) return;
+
+  const token = hasValidYouTubeToken() ? ytAccessToken : '';
+  isAutoSyncRunning = true;
+  updateAutoSyncUI();
+
+  let totalAdded = 0;
+  let totalUpdated = 0;
+  let syncedReposCount = 0;
+
+  try {
+    for (let key of linkedKeys) {
+      const m = repoMeta[key];
+      const pid = extractPlaylistId(m.youtubePlaylistId);
+      if (!pid) continue;
+      // Liked Videos ('LL') requires OAuth token; skip quietly if not logged in
+      if (!token && pid === 'LL') continue;
+
+      try {
+        const res = await syncPlaylistCore(pid, key, {
+          silent: true,
+          token,
+          playlistTitle: m.youtubePlaylistTitle || m.name,
+          updateLinkMeta: false
+        });
+        totalAdded += res.added;
+        totalUpdated += res.updated;
+        syncedReposCount++;
+      } catch (err) {
+        // If YouTube Data API v3 isn't enabled yet, stop early quietly
+        if (err && (err.reason === 'api_disabled' || err.httpStatus === 401)) {
+          break;
+        }
+        // Otherwise skip individual private/inaccessible playlist quietly
+        console.warn(`[AutoSync] Skipped ${key}:`, err && err.message);
+      }
+    }
+
+    if (syncedReposCount > 0) {
+      lastAutoSyncAt = Date.now();
+      try { localStorage.setItem('hyu_last_auto_sync_at', String(lastAutoSyncAt)); } catch(e) {}
+    }
+
+    if (totalAdded > 0 || totalUpdated > 0) {
+      updateNavBadges();
+  if (typeof renderChannelRail === 'function') renderChannelRail();
+      // Gently refresh view ONLY if user is NOT currently watching a video in the modal
+      const videoModalOpen = document.getElementById('modalVideoOverlay')?.classList.contains('active');
+      if (!videoModalOpen) {
+        if (currentRepo === 'home') renderHomePage();
+        else renderCurrentRepo();
+      }
+      if (totalAdded > 0) {
+        showToast(`🔄 Tự động đồng bộ: +${totalAdded} video mới từ YouTube!`, '📺');
+      }
+    }
+  } finally {
+    isAutoSyncRunning = false;
+    updateAutoSyncUI();
+  }
+}
+
+function initAutoSyncEngine() {
+  updateAutoSyncUI();
+  // Run initial background check 3 seconds after load so UI renders instantly
+  setTimeout(() => {
+    runBackgroundAutoSync('startup');
+  }, 3000);
+
+  // Periodic check every 60 seconds (fires when interval elapsed)
+  if (autoSyncTimerHandle) clearInterval(autoSyncTimerHandle);
+  autoSyncTimerHandle = setInterval(() => {
+    updateAutoSyncUI();
+    runBackgroundAutoSync('timer');
+  }, 60 * 1000);
+
+  // Auto-check when returning from YouTube tab back to this web app
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      updateAutoSyncUI();
+      runBackgroundAutoSync('tab_focus');
+    }
+  });
+}
+
+async function syncPlaylistIntoRepo(playlistId, targetRepoKey, playlistTitle = '') {
+  const pid = extractPlaylistId(playlistId);
+  if (!pid) {
+    alert('Playlist ID không hợp lệ!');
+    return;
+  }
+  if (!targetRepoKey || !repoMeta[targetRepoKey] || repoMeta[targetRepoKey].type !== 'video') {
+    targetRepoKey = getContentRepoKeys().find(k => repoMeta[k].type === 'video') || 'manhua_review';
+  }
+  const meta = repoMeta[targetRepoKey];
+  const resBox = document.getElementById('syncVideoResultBox');
+  if (resBox) resBox.style.display = 'none';
+
+  // Use OAuth token if available (required for Private & Liked playlists)
+  let token = hasValidYouTubeToken() ? ytAccessToken : '';
+  if (!token && (pid === 'LL' || currentAuthUser)) {
+    token = await ensureYouTubeAccessToken(true);
+  }
+
+  updateYtProgress(true, `🚀 Đang kết nối YouTube tới "${playlistTitle || pid}"...`, 8, `Đích: ${meta.name}`);
+
+  try {
+    const res = await syncPlaylistCore(pid, targetRepoKey, {
+      silent: false,
+      playlistTitle,
+      token,
+      updateLinkMeta: true,
+      onProgress: (t, p, d) => updateYtProgress(true, t, p, d)
+    });
+
+    lastAutoSyncAt = Date.now();
+    try { localStorage.setItem('hyu_last_auto_sync_at', String(lastAutoSyncAt)); } catch(e) {}
+    updateAutoSyncUI();
+
+    if (currentRepo === targetRepoKey) {
+      switchRepo(targetRepoKey);
+    } else {
+      updateNavBadges();
+  if (typeof renderChannelRail === 'function') renderChannelRail();
+      if (currentRepo === 'home') renderHomePage();
+    }
+    renderYouTubePlaylistsList();
+
+    setTimeout(() => updateYtProgress(false), 600);
+
+    if (resBox) {
+      resBox.style.display = 'block';
+      resBox.innerHTML = `
+        🎉 <strong>Đồng bộ YouTube hoàn tất cho "${escapeHtml(meta.name)}"!</strong><br>
+        • Quét từ YouTube: <strong>${res.crawled}</strong> video • Mới thêm: <strong style="color:#34d399;">+${res.added}</strong>${res.updated ? ` • Bổ sung thời lượng: <strong>${res.updated}</strong>` : ''}<br>
+        • Tổng hiện tại trong kho: <strong>${res.total} video</strong> ${cloudPermissionError ? '(Đã lưu trên máy — mở Rule Firebase để đồng bộ đa thiết bị)' : '☁️ Đã đồng bộ Cloud!'}
+      `;
+    }
+    showToast(`🎉 +${res.added} video mới vào ${meta.name}!`, '📺');
+  } catch (err) {
+    console.error('YouTube sync error:', err);
+    updateYtProgress(false);
+    if (resBox) {
+      resBox.style.display = 'block';
+      resBox.innerHTML = `<span style="color:#fca5a5;">❌ Lỗi đồng bộ YouTube: ${escapeHtml(err.message)}</span>`;
+    }
+  }
+}
+
+async function createRepoFromYouTubePlaylist(playlistId) {
+  const pl = myYouTubePlaylists.find(p => p.id === playlistId);
+  const name = pl ? pl.title.replace(/^❤️\s*/, '') : ('Playlist ' + playlistId.slice(0, 10));
+  const isShort = /short|clip|ngắn/i.test(name);
+  const colors = ['#38bdf8', '#818cf8', '#f59e0b', '#ec4899', '#10b981', '#a855f7', '#14b8a6'];
+  const icons = isShort ? ['⚡', '📱', '🔥'] : ['🎬', '📺', '⚔️', '🐉', '🌟'];
+  const idx = getContentRepoKeys().length;
+
+  const newKey = 'custom_' + Date.now();
+  customReposMeta[newKey] = {
+    type: 'video',
+    name: name,
+    sub: 'Đồng bộ từ YouTube',
+    desc: (pl && pl.description) ? pl.description.slice(0, 180) : `Kho video tự động đồng bộ từ YouTube Playlist "${name}".`,
+    icon: pl && pl.isSpecial ? '❤️' : icons[idx % icons.length],
+    accent: colors[idx % colors.length],
+    unit: isShort ? 'clip' : 'video',
+    youtubePlaylistId: playlistId,
+    youtubePlaylistTitle: pl ? pl.title : name,
+    isShort,
+    createdAt: Date.now()
+  };
+
+  saveRepoMetaToStorageAndCloud();
+  saveRepoData(newKey, [], true);
+  activeSyncTargetRepo = newKey;
+  populateYtTargetRepoSelect(newKey);
+  showToast(`✨ Đã tạo kho "${name}", đang kéo video...`, '📺');
+
+  await syncPlaylistIntoRepo(playlistId, newKey, pl ? pl.title : name);
+  switchRepo(newKey);
+}
+
+async function syncAllLinkedReposFromYouTube() {
+  const linkedKeys = getContentRepoKeys().filter(k => repoMeta[k].type === 'video' && repoMeta[k].youtubePlaylistId);
+  if (linkedKeys.length === 0) {
+    alert('Chưa có kho nào được gắn YouTube Playlist!');
+    return;
+  }
+  const token = await ensureYouTubeAccessToken(true);
+  if (!token) return;
+
+  let done = 0;
+  for (let key of linkedKeys) {
+    done++;
+    const m = repoMeta[key];
+    updateYtProgress(true, `🚀 [${done}/${linkedKeys.length}] Đang đồng bộ "${m.name}"...`, Math.round((done / linkedKeys.length) * 100), m.youtubePlaylistId);
+    await syncPlaylistIntoRepo(m.youtubePlaylistId, key, m.youtubePlaylistTitle || m.name);
+  }
+  showToast(`✅ Đã đồng bộ xong ${linkedKeys.length} kho từ YouTube!`, '🚀');
+}
+
+async function syncFromPastedPlaylistLink(createNew = false) {
+  const raw = (document.getElementById('ytDirectPlaylistInput')?.value || '').trim();
+  const pid = extractPlaylistId(raw);
+  if (!pid) {
+    alert('Vui lòng dán đúng link hoặc ID danh sách phát YouTube (ví dụ: https://www.youtube.com/playlist?list=PL...)!');
+    return;
+  }
+
+  let token = hasValidYouTubeToken() ? ytAccessToken : '';
+  if (!token && pid === 'LL') {
+    token = await ensureYouTubeAccessToken(true);
+    if (!token) return;
+  }
+
+  // Try to fetch playlist title first
+  let plTitle = '';
+  let plDesc = '';
+  try {
+    const info = await ytApiFetch('playlists', { part: 'snippet', id: pid }, token);
+    if (info.items && info.items.length > 0) {
+      plTitle = info.items[0].snippet?.title || '';
+      plDesc = info.items[0].snippet?.description || '';
+    }
+  } catch (e) {
+    if (!token) {
+      // Might be a private playlist — prompt Google login!
+      const ok = await signInWithGoogleYouTube();
+      if (!ok) return;
+      token = ytAccessToken;
+      try {
+        const info2 = await ytApiFetch('playlists', { part: 'snippet', id: pid }, token);
+        if (info2.items && info2.items.length > 0) {
+          plTitle = info2.items[0].snippet?.title || '';
+          plDesc = info2.items[0].snippet?.description || '';
+        }
+      } catch(e2) {}
+    }
+  }
+
+  if (createNew) {
+    const name = plTitle || prompt('Đặt tên cho Kho mới từ Playlist này:', 'Kho YouTube Mới');
+    if (!name || !name.trim()) return;
+    const isShort = /short|clip|ngắn/i.test(name);
+    const newKey = 'custom_' + Date.now();
+    customReposMeta[newKey] = {
+      type: 'video',
+      name: name.trim(),
+      sub: 'Đồng bộ từ YouTube',
+      desc: plDesc ? plDesc.slice(0, 180) : `Kho video kéo thẳng từ YouTube Playlist.`,
+      icon: isShort ? '⚡' : '📺',
+      accent: '#38bdf8',
+      unit: isShort ? 'clip' : 'video',
+      youtubePlaylistId: pid,
+      youtubePlaylistTitle: plTitle || name.trim(),
+      isShort,
+      createdAt: Date.now()
+    };
+    saveRepoMetaToStorageAndCloud();
+    saveRepoData(newKey, [], true);
+    activeSyncTargetRepo = newKey;
+    populateYtTargetRepoSelect(newKey);
+    await syncPlaylistIntoRepo(pid, newKey, plTitle || name.trim());
+    switchRepo(newKey);
+  } else {
+    await syncPlaylistIntoRepo(pid, activeSyncTargetRepo, plTitle);
+  }
+}
+
+async function quickSyncCurrentRepoFromYouTube() {
+  const meta = repoMeta[currentRepo];
+  if (!meta || meta.type !== 'video') {
+    openYouTubeHub();
+    return;
+  }
+  if (meta.youtubePlaylistId && hasValidYouTubeToken()) {
+    openYouTubeHub('yt-direct', currentRepo);
+    await syncPlaylistIntoRepo(meta.youtubePlaylistId, currentRepo, meta.youtubePlaylistTitle || meta.name);
+  } else {
+    openYouTubeHub('yt-direct', currentRepo);
+  }
+}
+
+// ================== SYNC ROUTING ==================
+function populateYtTargetRepoSelect(preferredKey) {
+  const sel = document.getElementById('ytTargetRepoSelect');
+  if (!sel) return;
+  const videoKeys = getContentRepoKeys().filter(k => repoMeta[k].type === 'video');
+  if (preferredKey && repoMeta[preferredKey] && repoMeta[preferredKey].type === 'video') {
+    activeSyncTargetRepo = preferredKey;
+  } else if (!repoMeta[activeSyncTargetRepo] || repoMeta[activeSyncTargetRepo].type !== 'video') {
+    activeSyncTargetRepo = videoKeys[0] || 'manhua_review';
+  }
+  sel.innerHTML = videoKeys.map(k => {
+    const m = repoMeta[k];
+    return `<option value="${escapeAttr(k)}" ${k === activeSyncTargetRepo ? 'selected' : ''}>${escapeHtml(m.icon || '🎬')} ${escapeHtml(m.name)}</option>`;
+  }).join('');
+}
+
+function handleYtTargetRepoChange(repoKey) {
+  activeSyncTargetRepo = repoKey;
+  renderYouTubePlaylistsList();
+}
+
+function switchSyncVideoTab(tabId) {
+  ['yt-direct', 'yt-link', 'yt-f12'].forEach(t => {
+    const btn = document.getElementById('tabBtn-' + t);
+    const panel = document.getElementById('tabPanel-' + t);
+    if (btn) btn.classList.toggle('active', t === tabId);
+    if (panel) panel.classList.toggle('active', t === tabId);
+  });
+}
+
+function openYouTubeHub(initialTab = 'yt-direct', targetRepoKey = null) {
+  const preferred = targetRepoKey || (repoMeta[currentRepo]?.type === 'video' ? currentRepo : 'manhua_review');
+  populateYtTargetRepoSelect(preferred);
+  renderYouTubeAuthUI();
+  updateAutoSyncUI();
+  updateYtProgress(false);
+
+  const resBox = document.getElementById('syncVideoResultBox');
+  if (resBox) resBox.style.display = 'none';
+
+  if (initialTab === 'setup') {
+    switchSyncVideoTab('yt-direct');
+    toggleYtSetupGuide(true);
+  } else {
+    switchSyncVideoTab(initialTab || 'yt-direct');
+  }
+
+  document.getElementById('syncVideoModalOverlay').classList.add('active');
+  document.body.style.overflow = 'hidden';
+
+  if (hasValidYouTubeToken() && myYouTubePlaylists.length === 0) {
+    loadMyYouTubePlaylists(false);
+  } else if (myYouTubePlaylists.length > 0) {
+    renderYouTubePlaylistsList();
+  }
+}
+
+function openCurrentRepoSync() {
+  const meta = repoMeta[currentRepo];
+  if (!meta || meta.type === 'portal' || meta.type === 'video') {
+    openYouTubeHub('yt-direct', meta && meta.type === 'video' ? currentRepo : 'manhua_review');
+  } else {
+    const nameEl = document.getElementById('syncComicRepoName');
+    if (nameEl) nameEl.innerText = meta.name;
+    document.getElementById('syncComicModalOverlay').classList.add('active');
+    document.body.style.overflow = 'hidden';
+  }
+}
+
+function closeSyncVideoModal() {
+  document.getElementById('syncVideoModalOverlay').classList.remove('active');
+  document.body.style.overflow = '';
+}
+
+function closeSyncComicModal() {
+  document.getElementById('syncComicModalOverlay').classList.remove('active');
+  document.body.style.overflow = '';
+}
+
+function copyF12Snippet() {
+  const code = `const list = Array.from(document.querySelectorAll('ytd-playlist-video-renderer')).map(el => ({
+  title: el.querySelector('#video-title')?.textContent?.trim() || '',
+  duration: el.querySelector('ytd-thumbnail-overlay-time-status-renderer #text')?.textContent?.trim() || '',
+  link: el.querySelector('#video-title')?.href || ''
+})).filter(v => v.title && v.link);
+copy(JSON.stringify(list));
+alert('Đã copy ' + list.length + ' video!');`;
+
+  navigator.clipboard.writeText(code).then(() => {
+    showToast('📋 Đã copy mã F12 vào Clipboard!', '📋');
+  }).catch(() => {
+    alert('Hãy bôi đen và copy đoạn mã trong khung nhé!');
+  });
+}
+
+function processVideoSync() {
+  const targetKey = activeSyncTargetRepo || (repoMeta[currentRepo]?.type === 'video' ? currentRepo : 'manhua_review');
+  const raw = document.getElementById('syncVideoTextarea').value.trim();
+  if (!raw) return alert('Vui lòng dán dữ liệu F12!');
+
+  let items = [];
+  try {
+    const p = JSON.parse(raw);
+    if (Array.isArray(p)) items = p;
+  } catch(e) {}
+
+  if (items.length === 0) {
+    const tableRegex = /(\d+)\s+['"](.+?)['"]\s+['"](\d+:\d+:\d+|\d+:\d+)['"]\s+['"](.+?)['"]/g;
+    let m;
+    while ((m = tableRegex.exec(raw)) !== null) {
+      items.push({ title: m[2], duration: m[3], link: m[4] });
+    }
+  }
+
+  if (items.length === 0) return alert('Không tìm thấy danh sách video hợp lệ!');
+
+  const curData = getRepoData(targetKey);
+  const existingIds = new Set(curData.map(v => v.vid_id).filter(Boolean));
+  const newItems = [];
+  let duplicates = 0;
+
+  for (let it of items) {
+    const vidId = ((it.link || '').match(/(?:[?&]v=|\/shorts\/|youtu\.be\/)([a-zA-Z0-9_-]{11})/) || [])[1];
+    if (vidId && existingIds.has(vidId)) {
+      duplicates++;
+      continue;
+    }
+    const sec = (it.duration || '0:00').split(':').reduce((acc, time) => (60 * acc) + (+time || 0), 0);
+    const cls = autoClassifyVideo(it.title, Boolean(repoMeta[targetKey]?.isShort));
+    newItems.push({
+      title: it.title,
+      duration: it.duration || formatDurationSec(sec),
+      seconds: sec,
+      vid_id: vidId || '',
+      channel: 'Kênh mới',
+      link: it.link,
+      thumb: vidId ? `https://img.youtube.com/vi/${vidId}/mqdefault.jpg` : 'https://via.placeholder.com/320x180/1e293b/ffffff?text=Video',
+      thumb_high: vidId ? `https://img.youtube.com/vi/${vidId}/hqdefault.jpg` : '',
+      genre: cls.genre,
+      desc: cls.desc
+    });
+    if (vidId) existingIds.add(vidId);
+  }
+
+  const resBox = document.getElementById('syncVideoResultBox');
+  if (newItems.length === 0) {
+    resBox.style.display = 'block';
+    resBox.innerHTML = `ℹ️ Tất cả <strong>${items.length}</strong> video bạn vừa dán đều đã có sẵn trong kho!`;
+    return;
+  }
+
+  const merged = [...curData, ...newItems].sort((a,b) => (b.seconds || 0) - (a.seconds || 0));
+  saveRepoData(targetKey, merged);
+  if (currentRepo === targetKey) {
+    setupRepoControls();
+    renderCurrentRepo();
+  }
+
+  resBox.style.display = 'block';
+  resBox.innerHTML = `🎉 Đã bổ sung <strong>${newItems.length} video mới</strong> vào "${escapeHtml(repoMeta[targetKey].name)}"! Tổng video: <strong>${merged.length}</strong>.`;
+}
+
+const vnComicAliasMap = {
+  "võ luyện đỉnh phong": "Martial Peak",
+  "đại quản gia là ma hoàng": "Magic Emperor",
+  "toàn chức pháp sư": "Versatile Mage",
+  "đấu phá thương khung": "Battle Through the Heavens",
+  "yêu thần ký": "Tales of Demons and Gods",
+  "toàn trí độc giả": "Omniscient Reader",
+  "tôi thăng cấp một mình": "Solo Leveling",
+  "lookism": "Lookism",
+  "nano machine": "Nano Machine",
+  "ta là tà đế": "Soul Pact: Working for an Evil God to Pay Off My Debt",
+  "thần sủng tiến hóa": "Monster Pet Evolution",
+  "bách luyện thành thần": "Principles of Heavens",
+  "cổ chân nhân": "Reverend Insanity",
+  "đại vương tha mạng": "Spare Me, Great Lord!",
+  "nguyên tôn": "Dragon Prince Yuan",
+  "linh kiếm sơn": "Spirit Blade Mountain",
+  "thần khốc huyễn tưởng": "Spirit Blade Mountain",
+  "vạn cổ tối cường tông": "All Hail The Sect Leader",
+  "trọng sinh đô thị tu tiên": "Rebirth Of The Urban Immortal Cultivator",
+  "chưởng môn khiêm tốn chút": "Stay Low Profile, Sect Chief",
+  "mục long sư": "Dragon Tamer",
+  "đấu la đại lục": "Soul Land",
+  "tinh võ thần quyết": "Astral Sutra",
+  "tháp thiên thần": "Tower of God",
+  "nghịch thiên tà thần": "Against the Gods",
+  "phong khởi thương lam": "The World of Canglan",
+  "đảo hải tặc": "One Piece",
+  "thanh gươm diệt quỷ": "Demon Slayer: Kimetsu no Yaiba",
+  "chú thuật hồi chiến": "Jujutsu Kaisen",
+  "học viện siêu anh hùng": "My Hero Academia",
+  "vương giả thiên hạ": "Kingdom",
+  "naruto": "Naruto",
+  "bleach": "Bleach",
+  "dragon ball": "Dragon Ball",
+  "bảy viên ngọc rồng": "Dragon Ball",
+  "thám tử lừng danh conan": "Detective Conan",
+  "conan": "Detective Conan",
+  "doraemon": "Doraemon",
+  "tuyệt thế võ thần": "Peerless Martial God",
+  "quỷ bí chi chủ": "Lord of the Mysteries",
+  "ta có một tòa nhà ma": "My House of Horrors",
+  "lạn kha kỳ duyên": "Lan Ke Qi Yuan",
+  "vua đầu bếp soma": "Food Wars",
+  "chí tôn đồng thuật sư": "Supreme Eye Master",
+  "tối cường phản phái": "Strongest Anti M.E.T.A."
+};
+
+async function fetchComicFromAniList(cleanTitle) {
+  const lower = cleanTitle.toLowerCase();
+  let searchTerm = vnComicAliasMap[lower] || cleanTitle;
+  const parenMatch = cleanTitle.match(/\(([^)]+)\)/);
+  if (parenMatch) {
+    searchTerm = parenMatch[1].trim();
+  }
+
+  const query = `
+  query ($search: String) {
+    Media (search: $search, type: MANGA) {
+      id
+      title { romaji english native }
+      coverImage { extraLarge large medium }
+      chapters
+      status
+      genres
+      description(asHtml: false)
+      averageScore
+    }
+  }`;
+
+  try {
+    const res = await fetch('https://graphql.anilist.co', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
+      },
+      body: JSON.stringify({ query, variables: { search: searchTerm } })
+    });
+    if (!res.ok) return null;
+    const json = await res.json();
+    return json?.data?.Media || null;
+  } catch (err) {
+    return null;
+  }
+}
+
+function generateDynamicBookCoverSvg(title, genre) {
+  const safeTitle = title.replace(/[<>&"]/g, '');
+  const bgColors = [
+    ['#1a103c', '#2c1250', '#8b5cf6'],
+    ['#062327', '#0b393f', '#10b981'],
+    ['#2d1217', '#46151f', '#f43f5e'],
+    ['#1e1b18', '#3b2d1d', '#f59e0b']
+  ];
+  const idx = Math.abs(title.split('').reduce((acc, c) => acc + c.charCodeAt(0), 0)) % bgColors.length;
+  const [c1, c2, accent] = bgColors[idx];
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600" viewBox="0 0 400 600">
+    <defs>
+      <linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="${c1}"/>
+        <stop offset="50%" stop-color="${c2}"/>
+        <stop offset="100%" stop-color="#090d16"/>
+      </linearGradient>
+    </defs>
+    <rect width="100%" height="100%" fill="url(#g)"/>
+    <rect x="15" y="15" width="370" height="570" rx="8" fill="none" stroke="${accent}" stroke-width="1.5" stroke-opacity="0.3"/>
+    <text x="50%" y="70" text-anchor="middle" fill="${accent}" font-family="sans-serif" font-size="12" font-weight="700" letter-spacing="3">HYU COMICS OFFICIAL</text>
+    <text x="50%" y="280" text-anchor="middle" fill="#ffffff" font-family="'Plus Jakarta Sans', sans-serif" font-size="24" font-weight="800">${safeTitle.slice(0, 20)}</text>
+    ${safeTitle.length > 20 ? `<text x="50%" y="315" text-anchor="middle" fill="#e2e8f0" font-family="'Plus Jakarta Sans', sans-serif" font-size="20" font-weight="700">${safeTitle.slice(20, 42)}</text>` : ''}
+    <rect x="150" y="360" width="100" height="28" rx="14" fill="${accent}" fill-opacity="0.2"/>
+    <text x="50%" y="379" text-anchor="middle" fill="${accent}" font-family="sans-serif" font-size="12" font-weight="600">${genre || 'MANGA'}</text>
+  </svg>`;
+
+  return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+}
+
+async function processComicSync() {
+  const targetKey = (repoMeta[currentRepo] && repoMeta[currentRepo].type === 'comic') ? currentRepo : 'truyen_tranh';
+  const raw = document.getElementById('syncComicTextarea').value.trim();
+  if (!raw) return alert('Vui lòng dán danh sách tên truyện!');
+
+  const lines = raw.split('\n').map(l => l.trim()).filter(Boolean);
+  const curData = getRepoData(targetKey);
+  const existingTitles = new Set(curData.map(c => c.title.toLowerCase().trim()));
+  const resBox = document.getElementById('syncComicResultBox');
+  resBox.style.display = 'block';
+  resBox.innerHTML = `<span style="color:#60a5fa;">⏳ Đang kết nối AniList / MangaDex để tra cứu ảnh bìa và số chap...</span>`;
+
+  const newComics = [];
+  let duplicates = 0;
+  let fetchedCount = 0;
+
+  for (let i = 0; i < lines.length; i++) {
+    const cleanTitle = lines[i].replace(/^[0-9]+[.\- ]+/, '').trim();
+    if (existingTitles.has(cleanTitle.toLowerCase())) {
+      duplicates++;
+      continue;
+    }
+
+    resBox.innerHTML = `🔍 [${i+1}/${lines.length}] Đang tìm ảnh bìa chính gốc cho: <strong>${escapeHtml(cleanTitle)}</strong>...`;
+
+    // Query AniList API
+    const media = await fetchComicFromAniList(cleanTitle);
+
+    let coverUrl = '';
+    let chapters = 100;
+    let status = 'Đang tiến hành';
+    let genres = ['Tu Tiên', 'Huyền Huyễn', 'Hành Động'];
+    let desc = `Thiên truyện ${cleanTitle} với hành trình tu luyện, vượt qua vạn trùng hiểm nguy xưng bá đỉnh phong.`;
+    let rating = 9.8;
+    let displayTitle = cleanTitle;
+
+    if (media) {
+      coverUrl = media.coverImage?.extraLarge || media.coverImage?.large || media.coverImage?.medium || '';
+      chapters = media.chapters || (Math.floor(Math.random() * 500) + 200);
+      status = media.status === 'FINISHED' ? 'Đã hoàn thành' : 'Đang tiến hành';
+      if (media.genres && media.genres.length > 0) {
+        genres = media.genres.slice(0, 3);
+      }
+      if (media.description) {
+        desc = media.description.replace(/<[^>]*>?/gm, '').slice(0, 320) + '...';
+      }
+      if (media.averageScore) {
+        rating = +(media.averageScore / 10).toFixed(1);
+      }
+      const eng = media.title?.english || media.title?.romaji;
+      if (eng && !cleanTitle.toLowerCase().includes(eng.toLowerCase())) {
+        displayTitle = `${cleanTitle} (${eng})`;
+      }
+      fetchedCount++;
+    } else {
+      coverUrl = generateDynamicBookCoverSvg(cleanTitle, genres[0]);
+    }
+
+    newComics.push({
+      id: 'comic-user-' + Date.now() + '-' + i,
+      title: displayTitle,
+      cover: coverUrl,
+      chapters: chapters,
+      last_update: 'Vừa xong',
+      status: status,
+      author: 'Nhiều tác giả',
+      genres: genres,
+      rating: rating,
+      views: (Math.floor(Math.random() * 40) + 10) + 'M',
+      desc: desc,
+      read_url: 'https://nettruyenrr.com'
+    });
+    existingTitles.add(cleanTitle.toLowerCase());
+  }
+
+  if (newComics.length === 0) {
+    resBox.innerHTML = `ℹ️ Tất cả các truyện bạn dán đều đã có trong kho (${duplicates} truyện trùng lặp)!`;
+    return;
+  }
+
+  const merged = [...newComics, ...curData];
+  saveRepoData(targetKey, merged);
+  if (currentRepo === targetKey) {
+    setupRepoControls();
+    renderCurrentRepo();
+  }
+
+  resBox.innerHTML = `🎉 Đã bổ sung <strong>${newComics.length} truyện mới</strong> vào "${escapeHtml(repoMeta[targetKey].name)}"!<br>✨ Đã tự động kết nối và tải ảnh bìa chính gốc từ AniList cho <strong>${fetchedCount}</strong> bộ truyện!`;
+}
+
+function resetCurrentVideoRepo() {
+  const targetKey = activeSyncTargetRepo || currentRepo;
+  if (!repoMeta[targetKey]) return;
+  if (confirm(`Bạn có chắc muốn khôi phục kho "${repoMeta[targetKey].name}" về mặc định?`)) {
+    delete cloudDataCache[targetKey];
+    delete deletedItemIdsByRepo[targetKey];
+    saveDeletedItemIdsToStorageAndCloud();
+    localStorage.removeItem('hyu_repo_' + targetKey);
+    if (currentRepo === targetKey) {
+      setupRepoControls();
+      renderCurrentRepo();
+    }
+    updateNavBadges();
+  if (typeof renderChannelRail === 'function') renderChannelRail();
+    closeSyncVideoModal();
+    showToast('✅ Đã khôi phục kho về mặc định!', '🔄');
+  }
+}
+
+function resetComicsRepo() {
+  const targetKey = (repoMeta[currentRepo] && repoMeta[currentRepo].type === 'comic') ? currentRepo : 'truyen_tranh';
+  if (confirm(`Khôi phục "${repoMeta[targetKey].name}" về danh sách mặc định?`)) {
+    delete cloudDataCache[targetKey];
+    delete deletedItemIdsByRepo[targetKey];
+    saveDeletedItemIdsToStorageAndCloud();
+    localStorage.removeItem('hyu_repo_' + targetKey);
+    setupRepoControls();
+    renderCurrentRepo();
+    updateNavBadges();
+  if (typeof renderChannelRail === 'function') renderChannelRail();
+    closeSyncComicModal();
+    showToast('✅ Đã khôi phục kho truyện tranh!', '🔄');
+  }
+}
+
+// Global Filter Handlers (120ms debounced for buttery 60fps typing!)
+let searchDebounceTimer = null;
+function handleSearch(immediate = false, sourceVal = null) {
+  const mainInp = document.getElementById('searchInput');
+  const topInp = document.getElementById('dcTopbarSearchInput');
+  const val = sourceVal !== null ? sourceVal : (mainInp ? mainInp.value : '');
+  currentSearch = val;
+  if (mainInp && mainInp.value !== val) mainInp.value = val;
+  if (topInp && topInp.value !== val) topInp.value = val;
+  const clearBtn = document.getElementById('clearSearchBtn');
+  if (clearBtn) clearBtn.style.display = currentSearch ? 'block' : 'none';
+  if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+  if (immediate || currentRepo === 'home') {
+    if (currentRepo === 'home' && currentSearch.trim()) {
+      const firstVidRepo = getContentRepoKeys().find(k => repoMeta[k] && repoMeta[k].type === 'video') || 'manhua_review';
+      const savedQ = currentSearch;
+      switchRepo(firstVidRepo);
+      currentSearch = savedQ;
+      if (mainInp) mainInp.value = savedQ;
+      if (topInp) topInp.value = savedQ;
+      if (clearBtn) clearBtn.style.display = 'block';
+    }
+    renderCurrentRepo();
+  } else {
+    searchDebounceTimer = setTimeout(() => renderCurrentRepo(), 120);
+  }
+}
+
+function clearSearch() {
+  if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+  const mainInp = document.getElementById('searchInput');
+  const topInp = document.getElementById('dcTopbarSearchInput');
+  if (mainInp) mainInp.value = '';
+  if (topInp) topInp.value = '';
+  currentSearch = '';
+  const clearBtn = document.getElementById('clearSearchBtn');
+  if (clearBtn) clearBtn.style.display = 'none';
+  renderCurrentRepo();
+}
+
+function handlePrimaryFilterChange(val) {
+  currentPrimaryFilter = val;
+  if (repoMeta[currentRepo] && repoMeta[currentRepo].type === 'video') {
+    if (val === 'all') {
+      resetChannelLiveViewState();
+    } else {
+      activeLiveChannelName = val;
+      liveFeedMode = false;
+      activeChannelTab = 'saved';
+      renderActiveChannelPanel();
+    }
+    renderChannelRail();
+  }
+  renderCurrentRepo();
+}
+
+function handleSortChange(val) {
+  currentSort = val;
+  renderCurrentRepo();
+}
+
+function setCategory(cat, btn) {
+  currentCategory = cat;
+  document.querySelectorAll('#genreTagGroup .filter-chip').forEach(b => {
+    if (b !== document.getElementById('favFilterBtn')) b.classList.remove('active');
+  });
+  btn.classList.add('active');
+  renderCurrentRepo();
+}
+
+function resetAllFilters() {
+  currentSearch = '';
+  document.getElementById('searchInput').value = '';
+  document.getElementById('clearSearchBtn').style.display = 'none';
+  currentPrimaryFilter = 'all';
+  document.getElementById('primaryFilterSelect').value = 'all';
+  currentCategory = 'all';
+  currentFavCategory = 'all';
+  currentSort = 'default';
+  document.getElementById('sortSelect').value = 'default';
+  showOnlyFav = false;
+  resetChannelLiveViewState();
+
+  document.querySelectorAll('.sidebar .nav-item').forEach(el => el.classList.remove('active'));
+  const activeNav = document.getElementById('nav-' + currentRepo);
+  if (activeNav) activeNav.classList.add('active');
+
+  document.querySelectorAll('#genreTagGroup .filter-chip').forEach(b => {
+    if (b !== document.getElementById('favFilterBtn')) b.classList.remove('active');
+  });
+  const firstChip = document.querySelector('#genreTagGroup .filter-chip');
+  if (firstChip) firstChip.classList.add('active');
+
+  const favBtn = document.getElementById('favFilterBtn');
+  if (favBtn) favBtn.classList.remove('active');
+
+  renderCurrentRepo();
+  renderChannelRail();
+}
+
+function switchView(view) {
+  currentView = view;
+  document.getElementById('btnGridView').classList.toggle('active', view === 'grid');
+  document.getElementById('btnListView').classList.toggle('active', view === 'list');
+  renderCurrentRepo();
+}
+
+// Mobile sidebar
+function toggleMobileSidebar() {
+  const sb = document.getElementById('mainSidebar');
+  const ov = document.getElementById('sidebarOverlay');
+  sb.classList.toggle('mobile-open');
+  ov.classList.toggle('active');
+}
+function closeMobileSidebar() {
+  document.getElementById('mainSidebar').classList.remove('mobile-open');
+  document.getElementById('sidebarOverlay').classList.remove('active');
+}
+
+// Export JSON backup (including custom repositories & overrides)
+function exportDataBackup() {
+  const payload = {
+    exportedAt: new Date().toISOString(),
+    customReposMeta,
+    repoMetaOverrides,
+    repoFavorites,
+    favorites: Array.from(favorites),
+    repos: {}
+  };
+  for (let key of getContentRepoKeys()) {
+    payload.repos[key] = getRepoData(key);
+  }
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `hyu_multiverse_backup_${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('💾 Đã tải bản sao lưu JSON đầy đủ!', '💾');
+}
+
+// Export standalone index.html snapshot with current local/cloud data embedded
+function exportUpdatedIndexHtml() {
+  try {
+    const allData = {};
+    for (let k of getContentRepoKeys()) {
+      allData[k] = getRepoData(k);
+    }
+    const htmlDoc = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+    const blob = new Blob([htmlDoc], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'index.html';
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('💾 Đã xuất file index.html mới nhất!', '💾');
+  } catch (e) {
+    exportDataBackup();
+  }
+}
+
+// Back to top
+window.addEventListener('scroll', () => {
+  const btn = document.getElementById('backToTopBtn');
+  if (window.scrollY > 400) btn.classList.add('visible');
+  else btn.classList.remove('visible');
+});
+function scrollToTop() {
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// Global hotkeys
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    closeVideoModal();
+    closeComicModal();
+    closeSyncVideoModal();
+    closeSyncComicModal();
+    closeRepoManagerModal();
+    closeDeleteReposModal();
+    closeCreateFavCategoryModal();
+    closeMobileSidebar();
+    closeChannelRailDrawer();
+    if (typeof closeDiscordChannelPopout === 'function') closeDiscordChannelPopout();
+  }
+  if (e.key === '/' && !['INPUT','TEXTAREA'].includes(document.activeElement.tagName)) {
+    e.preventDefault();
+    const s = document.getElementById('searchInput');
+    if (s) s.focus();
+  }
+});
+
+// ================== DISCORD RIGHT CHANNEL RAIL & LIVE YOUTUBE ENGINE ==================
+let channelDirCache = {};
+try {
+  channelDirCache = JSON.parse(localStorage.getItem('hyu_channel_dir_v1') || '{}') || {};
+} catch (e) { channelDirCache = {}; }
+
+let channelRailScope = localStorage.getItem('hyu_ch_rail_scope') || 'repo'; // 'repo' | 'all'
+let channelRailSearchQuery = '';
+let channelRailRenderLimit = 120;
+let channelRailCollapsed = localStorage.getItem('hyu_ch_rail_collapsed') === 'true';
+let liveAutoRefreshEnabled = localStorage.getItem('hyu_live_auto_refresh') !== 'false';
+
+let activeLiveChannelName = '';
+let activeChannelTab = 'featured'; // 'featured' | 'live' | 'shorts' | 'saved' | 'about'
+let activeLiveChannelSort = 'newest'; // 'newest' | 'views' | 'longest'
+let activeLiveChannelFilter = 'all'; // 'all' | 'live' | 'unsaved' | 'over1h' | 'shorts'
+let activeLiveChannelSearch = '';
+let popoutChannelName = '';
+let popoutAnchorTop = 64;
+let popoutSessionCounter = 0;
+let liveFeedMode = false;
+let liveFeedFilter = 'all'; // 'all' | 'live' | 'unsaved' | 'over1h'
+let liveSaveTargetRepo = '';
+
+let isHydratingChannelDir = false;
+let isScanningChannelsLive = false;
+let isLoadingMoreChannelLive = false;
+let liveChannelInfiniteObserver = null;
+let liveChannelEmptyStreak = 0;
+let liveChannelSessionCounter = 0;
+let liveAutoRefreshTimer = null;
+let lastLiveScanAt = 0;
+let channelHydrationDebounce = null;
+
+const liveChannelVideosCache = new Map(); // channelId -> { items: [], nextPageToken: '', fetchedAt: 0 }
+const liveVideoObjLookup = new Map(); // vidId -> normalized live video object
+const liveFeedItemsMap = new Map(); // vidId -> live video item across scanned channels
+
+const CH_AVATAR_GRADIENTS = [
+  'linear-gradient(135deg,#0ea5e9,#6366f1)',
+  'linear-gradient(135deg,#f43f5e,#f97316)',
+  'linear-gradient(135deg,#10b981,#0d9488)',
+  'linear-gradient(135deg,#8b5cf6,#ec4899)',
+  'linear-gradient(135deg,#f59e0b,#ef4444)',
+  'linear-gradient(135deg,#3b82f6,#06b6d4)',
+  'linear-gradient(135deg,#14b8a6,#84cc16)'
+];
+
+function getChannelAvatarGradient(name) {
+  let h = 0;
+  const s = String(name || 'YT');
+  for (let i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0;
+  return CH_AVATAR_GRADIENTS[Math.abs(h) % CH_AVATAR_GRADIENTS.length];
+}
+
+function formatCompactCountVi(num) {
+  const n = Number(num);
+  if (!Number.isFinite(n) || n <= 0) return '';
+  if (n >= 1000000) return (n / 1000000).toFixed(1).replace(/\.0$/, '') + 'Tr';
+  if (n >= 1000) return (n / 1000).toFixed(1).replace(/\.0$/, '') + 'N';
+  return String(n);
+}
+
+function persistChannelDirCache() {
+  try {
+    const keys = Object.keys(channelDirCache);
+    if (keys.length > 900) {
+      keys.sort((a, b) => (channelDirCache[b]?.hydratedAt || 0) - (channelDirCache[a]?.hydratedAt || 0));
+      const trimmed = {};
+      keys.slice(0, 750).forEach(k => { trimmed[k] = channelDirCache[k]; });
+      channelDirCache = trimmed;
+    }
+    localStorage.setItem('hyu_channel_dir_v1', JSON.stringify(channelDirCache));
+  } catch (e) {}
+}
+
+function getAllSavedVideoIdSet(repoKeyFilter = '') {
+  const set = new Set();
+  const keys = repoKeyFilter ? [repoKeyFilter] : getContentRepoKeys();
+  keys.forEach(k => {
+    if (!repoMeta[k] || repoMeta[k].type !== 'video') return;
+    getRepoData(k).forEach(v => {
+      if (v && v.vid_id) set.add(v.vid_id);
+    });
+  });
+  return set;
+}
+
+function normalizeVideoTitleForDup(title) {
+  return String(title || '')
+    .toLowerCase()
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .replace(/[^a-z0-9\u00C0-\u024F\u1E00-\u1EFF]+/g, ' ')
+    .trim();
+}
+
+// Matches videos already stored in ANY video repository (by exact YouTube ID or identical normalized title)
+function buildSavedVideoMatcher() {
+  const ids = new Set();
+  const titles = new Set();
+  getContentRepoKeys().forEach(k => {
+    if (!repoMeta[k] || repoMeta[k].type !== 'video') return;
+    getRepoData(k).forEach(v => {
+      if (!v) return;
+      if (v.vid_id) ids.add(v.vid_id);
+      const nt = normalizeVideoTitleForDup(v.title);
+      if (nt.length >= 12) titles.add(nt);
+    });
+  });
+  return {
+    ids,
+    titles,
+    has(v) {
+      if (!v) return false;
+      if (v.vid_id && ids.has(v.vid_id)) return true;
+      const nt = normalizeVideoTitleForDup(v.title);
+      return nt.length >= 12 && titles.has(nt);
+    }
+  };
+}
+
+function getEffectiveLiveSaveTargetRepo() {
+  if (liveSaveTargetRepo && repoMeta[liveSaveTargetRepo] && repoMeta[liveSaveTargetRepo].type === 'video') {
+    return liveSaveTargetRepo;
+  }
+  if (currentRepo && currentRepo !== 'home' && repoMeta[currentRepo] && repoMeta[currentRepo].type === 'video') {
+    return currentRepo;
+  }
+  const firstVidRepo = getContentRepoKeys().find(k => repoMeta[k] && repoMeta[k].type === 'video');
+  return firstVidRepo || 'manhua_review';
+}
+
+function getEffectiveChannelRailScope() {
+  if (channelRailScope === 'repo' && currentRepo && currentRepo !== 'home' && repoMeta[currentRepo] && repoMeta[currentRepo].type === 'video') {
+    return 'repo';
+  }
+  return 'all';
+}
+
+function buildChannelRoster(forceAll = false) {
+  const effScope = forceAll ? 'all' : getEffectiveChannelRailScope();
+  const map = new Map();
+  const repoKeys = effScope === 'repo'
+    ? [currentRepo]
+    : getContentRepoKeys().filter(k => repoMeta[k] && repoMeta[k].type === 'video');
+
+  repoKeys.forEach(rk => {
+    const list = getRepoData(rk);
+    list.forEach(v => {
+      if (!v || !v.vid_id) return;
+      const chName = (v.channel || 'Kênh mới').trim() || 'Kênh mới';
+      if (!map.has(chName)) {
+        map.set(chName, {
+          name: chName,
+          vidIds: new Set(),
+          repoKeys: new Set(),
+          sampleVidId: v.vid_id,
+          sampleThumb: v.thumb || '',
+          maxSeconds: v.seconds || 0
+        });
+      }
+      const entry = map.get(chName);
+      entry.vidIds.add(v.vid_id);
+      entry.repoKeys.add(rk);
+      if (!entry.sampleVidId && v.vid_id) entry.sampleVidId = v.vid_id;
+      if ((v.seconds || 0) > entry.maxSeconds) entry.maxSeconds = v.seconds || 0;
+    });
+  });
+
+  const now = Date.now();
+  const FRESH_WINDOW_MS = 7 * 24 * 3600 * 1000;
+
+  return Array.from(map.values()).map(e => {
+    const meta = channelDirCache[e.name] || {};
+    const latestMs = meta.latestPublishedAt ? Date.parse(meta.latestPublishedAt) : 0;
+    const isLive = Boolean(meta.isLive);
+    const isFresh = !isLive && latestMs > 0 && (now - latestMs) <= FRESH_WINDOW_MS;
+    const status = isLive ? 'live' : (isFresh ? 'fresh' : (meta.channelId ? 'active' : 'idle'));
+    return {
+      name: e.name,
+      count: e.vidIds.size,
+      repoCount: e.repoKeys.size,
+      sampleVidId: e.sampleVidId,
+      maxSeconds: e.maxSeconds,
+      meta,
+      status,
+      isLive,
+      isFresh,
+      latestMs
+    };
+  }).sort((a, b) => {
+    if (a.isLive !== b.isLive) return a.isLive ? -1 : 1;
+    if (a.isFresh !== b.isFresh) return a.isFresh ? -1 : 1;
+    if (a.isFresh && b.isFresh && b.latestMs !== a.latestMs) return b.latestMs - a.latestMs;
+    if (b.count !== a.count) return b.count - a.count;
+    return a.name.localeCompare(b.name, 'vi');
+  });
+}
+
+function renderChannelAvatarHtml(name, avatarUrl, sizeClass = 'ch-avatar-img', fallbackClass = 'ch-avatar-fallback', extraClass = '') {
+  const initial = escapeHtml((name || '?').trim().charAt(0).toUpperCase() || '?');
+  const grad = getChannelAvatarGradient(name);
+  if (avatarUrl) {
+    return `<img class="${sizeClass} ${extraClass}" src="${escapeAttr(avatarUrl)}" alt="${initial}" loading="lazy" onerror="this.outerHTML='<div class=&quot;${fallbackClass} ${extraClass}&quot; style=&quot;background:${grad}&quot;>${initial}</div>'">`;
+  }
+  return `<div class="${fallbackClass} ${extraClass}" style="background:${grad}">${initial}</div>`;
+}
+
+function stripViAccents(str) {
+  return String(str || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[đĐ]/g, m => (m === 'đ' ? 'd' : 'D'))
+    .toLowerCase();
+}
+
+function channelMatchesSearchQuery(ch, normQ) {
+  if (!normQ) return true;
+  const nName = stripViAccents(ch.name);
+  const nTitle = stripViAccents((ch.meta && ch.meta.title) || '');
+  const nHandle = stripViAccents((ch.meta && ch.meta.customUrl) || '');
+  return nName.includes(normQ) || nTitle.includes(normQ) || nHandle.includes(normQ);
+}
+
+function renderChannelRail() {
+  const listEl = document.getElementById('channelRailList');
+  if (!listEl) return;
+
+  const effScope = getEffectiveChannelRailScope();
+  const isVideoRepo = Boolean(currentRepo && currentRepo !== 'home' && repoMeta[currentRepo] && repoMeta[currentRepo].type === 'video');
+  const repoBtn = document.getElementById('chScopeRepoBtn');
+  const allBtn = document.getElementById('chScopeAllBtn');
+  if (repoBtn) {
+    repoBtn.classList.toggle('active', effScope === 'repo');
+    repoBtn.disabled = !isVideoRepo;
+    repoBtn.style.opacity = isVideoRepo ? '1' : '0.45';
+    repoBtn.title = isVideoRepo ? `Kênh trong ${repoMeta[currentRepo].name}` : 'Đang ở ngoài kho video — tự động hiển thị tất cả kho';
+  }
+  if (allBtn) allBtn.classList.toggle('active', effScope === 'all');
+
+  const clearBtn = document.getElementById('btnClearActiveChannel');
+  const scanQuickBtn = document.getElementById('btnQuickScanLive');
+  const feedBtn = document.getElementById('btnOpenLiveFeed');
+  if (clearBtn) clearBtn.style.display = (activeLiveChannelName || liveFeedMode) ? 'inline-flex' : 'none';
+  if (scanQuickBtn) scanQuickBtn.style.display = (activeLiveChannelName || liveFeedMode) ? 'none' : 'inline-flex';
+  if (feedBtn) feedBtn.classList.toggle('live-active', liveFeedMode);
+
+  const roster = buildChannelRoster();
+  const totalCountEl = document.getElementById('channelRailTotalCount');
+  const reopenCountEl = document.getElementById('channelRailReopenCount');
+  if (totalCountEl) totalCountEl.innerText = String(roster.length);
+  if (reopenCountEl) reopenCountEl.innerText = String(roster.length);
+
+  const rawQ = channelRailSearchQuery.trim();
+  const normQ = stripViAccents(rawQ);
+  const clearSearchBtn = document.getElementById('channelRailSearchClearBtn');
+  const searchMetaEl = document.getElementById('channelRailSearchMeta');
+  if (clearSearchBtn) clearSearchBtn.style.display = rawQ ? 'inline-flex' : 'none';
+
+  const filtered = normQ ? roster.filter(ch => channelMatchesSearchQuery(ch, normQ)) : roster;
+
+  // Cross-repo discovery when searching inside a single repo!
+  let otherRepoMatches = [];
+  if (normQ && effScope === 'repo') {
+    const inRepoNames = new Set(roster.map(c => c.name));
+    otherRepoMatches = buildChannelRoster(true).filter(ch => !inRepoNames.has(ch.name) && channelMatchesSearchQuery(ch, normQ));
+  }
+
+  if (searchMetaEl) {
+    if (normQ) {
+      const totalMatched = filtered.length + otherRepoMatches.length;
+      searchMetaEl.style.display = 'block';
+      searchMetaEl.innerText = totalMatched > 0
+        ? `🔎 Khớp ${totalMatched} kênh${otherRepoMatches.length > 0 ? ` (+${otherRepoMatches.length} ở kho khác)` : ''} • Enter để mở nhanh`
+        : `Không có kênh nào khớp "${rawQ}"`;
+    } else {
+      searchMetaEl.style.display = 'none';
+      searchMetaEl.innerText = '';
+    }
+  }
+
+  if (filtered.length === 0 && otherRepoMatches.length === 0) {
+    listEl.innerHTML = `<div style="padding:24px 12px; text-align:center; color:var(--text-muted); font-size:0.78rem;">Không tìm thấy kênh nào${rawQ ? ` khớp "${escapeHtml(rawQ)}"` : ''}.</div>`;
+    return;
+  }
+
+  const liveGroup = filtered.filter(c => c.isLive);
+  const freshGroup = filtered.filter(c => c.isFresh);
+  const savedGroup = filtered.filter(c => !c.isLive && !c.isFresh);
+
+  const renderMemberRow = (ch, isTopTier = false) => {
+    const isActive = (popoutChannelName === ch.name) || (!liveFeedMode && activeLiveChannelName === ch.name);
+    const rowClasses = [
+      'ch-member-row',
+      isActive ? 'active' : '',
+      ch.isLive ? 'is-live' : '',
+      ch.isFresh ? 'is-fresh' : '',
+      isTopTier ? 'is-top-tier' : ''
+    ].filter(Boolean).join(' ');
+
+    const dotClass = ch.isLive ? 'status-live' : (ch.isFresh ? 'status-fresh' : (ch.meta.channelId ? 'status-active' : 'status-idle'));
+
+    let activityLine = `🎬 ${ch.count} video đã lưu`;
+    if (ch.isLive) {
+      const viewers = ch.meta.liveViewers ? ` • ${formatCompactCountVi(ch.meta.liveViewers)} đang xem` : '';
+      activityLine = `🔴 Đang Live${viewers}`;
+    } else if (ch.isFresh && ch.meta.latestPublishedAt) {
+      activityLine = `🆕 Đăng ${formatYtDateVi(ch.meta.latestPublishedAt)} • ${ch.count} vid`;
+    } else if (ch.meta.subCount) {
+      activityLine = `👥 ${formatCompactCountVi(ch.meta.subCount)} sub • ${ch.count} vid`;
+    } else if (effScope === 'all' && ch.repoCount > 1) {
+      activityLine = `🎬 ${ch.count} video • ${ch.repoCount} kho`;
+    }
+
+    const rightBadge = ch.isLive
+      ? `<span class="ch-live-pill">LIVE</span>`
+      : `<span class="ch-count-pill">${ch.count}</span>`;
+
+    return `
+      <div class="${rowClasses}" data-ch="${escapeAttr(ch.name)}" onclick="selectChannelFromRail(this.dataset.ch, this)" title="${escapeAttr(ch.name + ' — Bấm để mở thẻ kênh & video tiêu biểu')}">
+        <div class="ch-avatar-wrap">
+          ${renderChannelAvatarHtml(ch.name, ch.meta.avatar || '')}
+          <span class="ch-status-dot ${dotClass}"></span>
+        </div>
+        <div class="ch-member-info">
+          <div class="ch-member-name">${escapeHtml(ch.name)}</div>
+          <div class="ch-member-activity">${escapeHtml(activityLine)}</div>
+        </div>
+        ${rightBadge}
+      </div>
+    `;
+  };
+
+  let html = '';
+  let renderedCount = 0;
+
+  if (liveGroup.length > 0) {
+    html += `<div class="ch-group-label group-live"><span>🔴 ĐANG LIVE</span><span>${liveGroup.length}</span></div>`;
+    liveGroup.forEach(ch => { html += renderMemberRow(ch); renderedCount++; });
+  }
+
+  if (freshGroup.length > 0) {
+    html += `<div class="ch-group-label group-fresh"><span>🟢 VỪA RA VIDEO MỚI</span><span>${freshGroup.length}</span></div>`;
+    freshGroup.forEach(ch => { html += renderMemberRow(ch); renderedCount++; });
+  }
+
+  if (savedGroup.length > 0) {
+    const remainBudget = Math.max(20, channelRailRenderLimit - renderedCount);
+    const slice = savedGroup.slice(0, remainBudget);
+    const groupTitle = effScope === 'repo' ? '📺 KÊNH TRONG KHO' : '📺 TẤT CẢ KÊNH ĐÃ LƯU';
+    html += `<div class="ch-group-label"><span>${groupTitle}</span><span>${savedGroup.length}</span></div>`;
+    slice.forEach((ch, idx) => { html += renderMemberRow(ch, !rawQ && idx < 3); });
+    if (savedGroup.length > slice.length) {
+      html += `<div style="padding:10px 8px; text-align:center; font-size:0.71rem; color:var(--text-muted);">↓ Cuộn xuống để tự tải thêm ${savedGroup.length - slice.length} kênh...</div>`;
+    }
+  }
+
+  if (otherRepoMatches.length > 0) {
+    html += `<div class="ch-group-label" style="color:#7dd3fc;"><span>🌐 TÌM THẤY Ở KHO KHÁC</span><span>${otherRepoMatches.length}</span></div>`;
+    otherRepoMatches.slice(0, 40).forEach(ch => { html += renderMemberRow(ch); });
+  }
+
+  listEl.innerHTML = html;
+}
+
+function clearChannelRailSearch() {
+  channelRailSearchQuery = '';
+  const inp = document.getElementById('channelRailSearchInput');
+  if (inp) {
+    inp.value = '';
+    inp.focus();
+  }
+  channelRailRenderLimit = 120;
+  renderChannelRail();
+}
+
+function handleChannelRailSearchKeydown(event) {
+  if (!event) return;
+  if (event.key === 'Escape') {
+    clearChannelRailSearch();
+    return;
+  }
+  if (event.key === 'Enter') {
+    const firstRow = document.querySelector('#channelRailList .ch-member-row');
+    if (firstRow && firstRow.dataset.ch) {
+      event.preventDefault();
+      selectChannelFromRail(firstRow.dataset.ch, firstRow);
+    }
+  }
+}
+
+// ================== VIDEO MODAL QUICK CHANNEL ACCESS CARD ==================
+function renderVideoModalChannelCard(chName, explicitChannelId = '') {
+  const slot = document.getElementById('modalChannelCardSlot');
+  if (!slot) return;
+  const cleanName = (chName || (currentVideoObj && currentVideoObj.channel) || 'Kênh mới').trim() || 'Kênh mới';
+  const meta = channelDirCache[cleanName] || {};
+  const savedCount = getSavedVideosForChannel(cleanName, true).length;
+  const now = Date.now();
+  const isFresh = !meta.isLive && meta.latestPublishedAt && (now - Date.parse(meta.latestPublishedAt)) <= 7 * 24 * 3600 * 1000;
+  const dotClass = meta.isLive ? 'status-live' : (isFresh ? 'status-fresh' : ((meta.channelId || explicitChannelId) ? 'status-active' : 'status-idle'));
+
+  const subBits = [];
+  if (meta.customUrl) subBits.push(meta.customUrl);
+  if (meta.subCount) subBits.push(`👥 ${formatCompactCountVi(meta.subCount)} người đăng ký`);
+  if (meta.videoCount) subBits.push(`🎞️ ${formatViNumber(meta.videoCount)} video`);
+  if (savedCount > 0) subBits.push(`📂 ${savedCount} video trong kho`);
+  if (subBits.length === 0) subBits.push('Bấm để mở toàn bộ kênh ngay trên web của bạn');
+
+  slot.innerHTML = `
+    <div class="modal-ch-card" id="modalChannelCard" data-ch="${escapeAttr(cleanName)}" onclick="jumpToChannelFromVideoModal(this.dataset.ch, false)" title="Bấm để vào thẳng trang toàn bộ kênh ${escapeAttr(meta.title || cleanName)} trên web">
+      <div class="modal-ch-left">
+        <div class="modal-ch-avatar-wrap">
+          ${renderChannelAvatarHtml(meta.title || cleanName, meta.avatar || '', 'modal-ch-avatar', 'modal-ch-avatar')}
+          <span class="ch-status-dot ${dotClass}"></span>
+        </div>
+        <div class="modal-ch-info">
+          <div class="modal-ch-name">
+            <span>${escapeHtml(meta.title || cleanName)}</span>
+            ${meta.isLive ? '<span class="ch-live-pill">LIVE</span>' : ''}
+          </div>
+          <div class="modal-ch-sub">${escapeHtml(subBits.join(' • '))}</div>
+        </div>
+      </div>
+      <div class="modal-ch-actions" onclick="event.stopPropagation()">
+        <button type="button" class="btn-action-hero" style="padding:7px 10px; font-size:0.76rem;" data-ch="${escapeAttr(cleanName)}" onclick="jumpToChannelFromVideoModal(this.dataset.ch, true)" title="Mở thẻ Popout tóm tắt kênh">🪪 Thẻ kênh</button>
+        <button type="button" class="modal-ch-enter-btn" id="modalEnterChannelBtn" data-ch="${escapeAttr(cleanName)}" onclick="jumpToChannelFromVideoModal(this.dataset.ch, false)">
+          <span>📺 Vào Kênh Ngay</span>
+          <span>→</span>
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+async function hydrateSingleChannelById(chName, channelId) {
+  if (!channelId || (!ytPublicApiKey && !hasValidYouTubeToken())) return;
+  try {
+    const cRes = await ytApiFetchPublic('channels', {
+      part: 'snippet,statistics,contentDetails,brandingSettings',
+      id: channelId
+    });
+    const item = cRes && cRes.items && cRes.items[0];
+    if (!item) return;
+    const sn = item.snippet || {};
+    const st = item.statistics || {};
+    const bs = item.brandingSettings || {};
+    const uploadsId = item.contentDetails && item.contentDetails.relatedPlaylists && item.contentDetails.relatedPlaylists.uploads || '';
+    const avatar = (sn.thumbnails && (sn.thumbnails.medium?.url || sn.thumbnails.default?.url)) || '';
+    const bannerRaw = (bs.image && bs.image.bannerExternalUrl) || '';
+    const banner = bannerRaw ? (bannerRaw.includes('=') ? bannerRaw : bannerRaw + '=w1060-fcrop64=1,00005a57ffffa5a8-k-c0xffffffff-no-nd-rj') : '';
+    const hydratedObj = {
+      ...(channelDirCache[chName] || {}),
+      channelId: item.id,
+      title: sn.title || chName,
+      customUrl: sn.customUrl || '',
+      description: sn.description || '',
+      publishedAt: sn.publishedAt || '',
+      country: sn.country || '',
+      avatar,
+      banner,
+      subCount: st.subscriberCount ? Number(st.subscriberCount) : 0,
+      viewCount: st.viewCount ? Number(st.viewCount) : 0,
+      videoCount: st.videoCount ? Number(st.videoCount) : 0,
+      uploadsPlaylistId: uploadsId,
+      hydratedAt: Date.now()
+    };
+    channelDirCache[chName] = hydratedObj;
+    if (sn.title && sn.title !== chName) {
+      channelDirCache[sn.title] = { ...(channelDirCache[sn.title] || {}), ...hydratedObj };
+    }
+    persistChannelDirCache();
+    renderChannelRail();
+    if (document.getElementById('modalVideoOverlay')?.classList.contains('active')) {
+      renderVideoModalChannelCard(sn.title || chName, item.id);
+    }
+  } catch (e) {
+    console.warn('[ModalChannelHydrate] warning:', e && e.message);
+  }
+}
+
+function updateVideoModalChannelFromYT(detail) {
+  if (!detail) return;
+  const resolvedName = (detail.channelTitle || (currentVideoObj && currentVideoObj.channel) || 'Kênh mới').trim();
+  const origName = ((currentVideoObj && currentVideoObj.channel) || '').trim();
+  if (detail.channelId) {
+    const existing = channelDirCache[resolvedName] || channelDirCache[origName] || {};
+    if (!existing.channelId) {
+      channelDirCache[resolvedName] = { ...existing, channelId: detail.channelId, title: resolvedName };
+    }
+    if (origName && origName !== resolvedName && !channelDirCache[origName]?.channelId) {
+      channelDirCache[origName] = { ...(channelDirCache[origName] || {}), channelId: detail.channelId, title: resolvedName };
+    }
+    renderVideoModalChannelCard(resolvedName, detail.channelId);
+    if (!existing.uploadsPlaylistId || !existing.avatar) {
+      hydrateSingleChannelById(resolvedName, detail.channelId);
+    }
+  } else {
+    renderVideoModalChannelCard(resolvedName, '');
+  }
+}
+
+function jumpToChannelFromVideoModal(chName, openAsPopout = false) {
+  if (!chName) return;
+  closeVideoModal();
+  if (openAsPopout) {
+    const matchingRow = Array.from(document.querySelectorAll('#channelRailList .ch-member-row'))
+      .find(el => el.dataset.ch === chName) || null;
+    selectChannelFromRail(chName, matchingRow);
+  } else {
+    openFullChannelPageOnWeb(chName);
+  }
+}
+
+function loadMoreChannelRailRows() {
+  channelRailRenderLimit += 120;
+  renderChannelRail();
+}
+
+function setChannelRailScope(scope) {
+  if (scope !== 'repo' && scope !== 'all') return;
+  channelRailScope = scope;
+  channelRailRenderLimit = 120;
+  try { localStorage.setItem('hyu_ch_rail_scope', scope); } catch (e) {}
+  renderChannelRail();
+  scheduleChannelRailHydration(false);
+}
+
+function filterChannelRail(val) {
+  channelRailSearchQuery = val || '';
+  channelRailRenderLimit = 120;
+  renderChannelRail();
+}
+
+function toggleChannelRail() {
+  const rail = document.getElementById('channelRail');
+  const bd = document.getElementById('channelRailBackdrop');
+  if (window.innerWidth <= 1220) {
+    const opening = !rail.classList.contains('mobile-open');
+    rail.classList.toggle('mobile-open', opening);
+    if (bd) bd.classList.toggle('active', opening);
+    return;
+  }
+  channelRailCollapsed = !channelRailCollapsed;
+  document.body.classList.toggle('channel-rail-collapsed', channelRailCollapsed);
+  const railBtn = document.getElementById('btnTopbarMemberRail');
+  if (railBtn) railBtn.classList.toggle('active', !channelRailCollapsed);
+  try { localStorage.setItem('hyu_ch_rail_collapsed', String(channelRailCollapsed)); } catch (e) {}
+}
+
+function closeChannelRailDrawer() {
+  const rail = document.getElementById('channelRail');
+  const bd = document.getElementById('channelRailBackdrop');
+  if (rail) rail.classList.remove('mobile-open');
+  if (bd) bd.classList.remove('active');
+}
+
+function updateChannelRailLiveFooter(msg) {
+  const el = document.getElementById('channelRailLiveStatusText');
+  if (el && msg) el.innerText = msg;
+  const autoBtn = document.getElementById('btnToggleLiveAuto');
+  if (autoBtn) autoBtn.innerText = liveAutoRefreshEnabled ? 'Auto: BẬT' : 'Auto: TẮT';
+}
+
+function toggleLiveAutoRefresh() {
+  liveAutoRefreshEnabled = !liveAutoRefreshEnabled;
+  try { localStorage.setItem('hyu_live_auto_refresh', String(liveAutoRefreshEnabled)); } catch (e) {}
+  updateChannelRailLiveFooter(liveAutoRefreshEnabled ? '🟢 Tự quét Live mỗi 5 phút' : '⏸️ Đã tắt tự quét Live');
+  showToast(liveAutoRefreshEnabled ? '🟢 Đã bật tự động quét Live mỗi 5 phút' : '⏸️ Đã tắt tự động quét Live', '📡');
+}
+
+// Resolve channelId + real YouTube avatars/subs/uploadsPlaylistId in ultra-cheap batches (2 units / 50 channels!)
+async function hydrateChannelsBatch(channelsList) {
+  if (!ytPublicApiKey && !hasValidYouTubeToken()) return 0;
+  if (isHydratingChannelDir) return 0;
+
+  const now = Date.now();
+  const STALE_MS = 24 * 3600 * 1000;
+  const toResolve = channelsList
+    .filter(ch => ch && ch.sampleVidId && (!ch.meta || !ch.meta.channelId || !ch.meta.uploadsPlaylistId || (now - (ch.meta.hydratedAt || 0)) > STALE_MS))
+    .slice(0, 50);
+
+  if (toResolve.length === 0) return 0;
+  isHydratingChannelDir = true;
+  let hydrated = 0;
+
+  try {
+    // 1. Resolve channelId from sample video IDs (1 quota unit for 50 videos!)
+    const needVidLookup = toResolve.filter(c => !(c.meta && c.meta.channelId));
+    const vidToChName = {};
+    if (needVidLookup.length > 0) {
+      needVidLookup.forEach(c => { vidToChName[c.sampleVidId] = c.name; });
+      const vRes = await ytApiFetchPublic('videos', {
+        part: 'snippet',
+        id: needVidLookup.map(c => c.sampleVidId).join(',')
+      });
+      (vRes.items || []).forEach(it => {
+        const chName = vidToChName[it.id];
+        const chId = it.snippet && it.snippet.channelId;
+        if (chName && chId) {
+          channelDirCache[chName] = {
+            ...(channelDirCache[chName] || {}),
+            channelId: chId,
+            title: (it.snippet && it.snippet.channelTitle) || chName
+          };
+        }
+      });
+    }
+
+    // 2. Fetch real avatars, handles, subscriber counts & uploadsPlaylistId (1 quota unit for 50 channels!)
+    const chIdsToFetch = [];
+    const chIdToNames = {};
+    toResolve.forEach(c => {
+      const cid = channelDirCache[c.name] && channelDirCache[c.name].channelId;
+      if (cid) {
+        if (!chIdToNames[cid]) {
+          chIdToNames[cid] = [];
+          chIdsToFetch.push(cid);
+        }
+        chIdToNames[cid].push(c.name);
+      }
+    });
+
+    if (chIdsToFetch.length > 0) {
+      const cRes = await ytApiFetchPublic('channels', {
+        part: 'snippet,statistics,contentDetails,brandingSettings',
+        id: chIdsToFetch.slice(0, 50).join(',')
+      });
+      (cRes.items || []).forEach(item => {
+        const names = chIdToNames[item.id] || [];
+        const sn = item.snippet || {};
+        const st = item.statistics || {};
+        const bs = item.brandingSettings || {};
+        const uploadsId = item.contentDetails && item.contentDetails.relatedPlaylists && item.contentDetails.relatedPlaylists.uploads || '';
+        const avatar = (sn.thumbnails && (sn.thumbnails.medium?.url || sn.thumbnails.default?.url)) || '';
+        const bannerRaw = (bs.image && bs.image.bannerExternalUrl) || '';
+        const banner = bannerRaw ? (bannerRaw.includes('=') ? bannerRaw : bannerRaw + '=w1060-fcrop64=1,00005a57ffffa5a8-k-c0xffffffff-no-nd-rj') : '';
+        names.forEach(name => {
+          channelDirCache[name] = {
+            ...(channelDirCache[name] || {}),
+            channelId: item.id,
+            title: sn.title || name,
+            customUrl: sn.customUrl || '',
+            description: sn.description || '',
+            publishedAt: sn.publishedAt || '',
+            country: sn.country || '',
+            avatar,
+            banner,
+            subCount: st.subscriberCount ? Number(st.subscriberCount) : 0,
+            viewCount: st.viewCount ? Number(st.viewCount) : 0,
+            videoCount: st.videoCount ? Number(st.videoCount) : 0,
+            uploadsPlaylistId: uploadsId,
+            hydratedAt: Date.now()
+          };
+          hydrated++;
+        });
+      });
+    }
+
+    if (hydrated > 0) {
+      persistChannelDirCache();
+      renderChannelRail();
+      if (popoutChannelName) renderDiscordChannelPopout();
+      if (activeLiveChannelName) renderActiveChannelPanel();
+    }
+  } catch (err) {
+    console.warn('[ChannelRail] Hydrate warning:', err && err.message);
+  } finally {
+    isHydratingChannelDir = false;
+  }
+  return hydrated;
+}
+
+// Fetch live uploads & active livestreams for a batch of top channels (super quota-efficient!)
+async function scanVisibleChannelsLive(manualTrigger = false, batchLimit = 14) {
+  if (!ytPublicApiKey && !hasValidYouTubeToken()) {
+    if (manualTrigger) {
+      showToast('🔑 Hãy cài Khóa YouTube API Vĩnh Viễn (hoặc đăng nhập Google) để quét Live trực tiếp!', '🔑');
+      openYouTubeHub('yt-direct');
+    }
+    return;
+  }
+  if (isScanningChannelsLive) return;
+
+  const roster = buildChannelRoster();
+  if (roster.length === 0) return;
+
+  isScanningChannelsLive = true;
+  const scanBtn = document.getElementById('channelRailScanBtn');
+  if (scanBtn) scanBtn.classList.add('spin-sync');
+  updateChannelRailLiveFooter('🔄 Đang quét Live từ YouTube...');
+
+  try {
+    await hydrateChannelsBatch(roster.slice(0, 50));
+
+    const refreshedRoster = buildChannelRoster();
+    const now = Date.now();
+    const RESCAN_TTL = manualTrigger ? 0 : (10 * 60 * 1000);
+    const candidates = refreshedRoster
+      .filter(c => c.meta && c.meta.uploadsPlaylistId && (manualTrigger || (now - (c.meta.latestScannedAt || 0)) > RESCAN_TTL))
+      .slice(0, batchLimit);
+
+    if (candidates.length === 0) {
+      const hhmm = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+      updateChannelRailLiveFooter(`🟢 Đã cập nhật Live (${hhmm})`);
+      if (manualTrigger) showToast('✅ Các kênh hàng đầu vừa được quét Live xong!', '📡');
+      return;
+    }
+
+    // Pull 3 latest uploads per channel in parallel (concurrency 5)
+    const videoIdOwnerMap = new Map();
+    const candidateVidIds = [];
+
+    for (let i = 0; i < candidates.length; i += 5) {
+      const chunk = candidates.slice(i, i + 5);
+      await Promise.all(chunk.map(async ch => {
+        try {
+          const plRes = await ytApiFetchPublic('playlistItems', {
+            part: 'snippet,contentDetails',
+            playlistId: ch.meta.uploadsPlaylistId,
+            maxResults: '3'
+          });
+          const items = plRes.items || [];
+          let newestItem = null;
+          items.forEach(it => {
+            const vidId = it.contentDetails?.videoId || it.snippet?.resourceId?.videoId;
+            if (!vidId) return;
+            if (!newestItem) newestItem = it;
+            if (!videoIdOwnerMap.has(vidId)) {
+              videoIdOwnerMap.set(vidId, ch.name);
+              candidateVidIds.push(vidId);
+            }
+          });
+          channelDirCache[ch.name] = {
+            ...(channelDirCache[ch.name] || {}),
+            isLive: false,
+            liveVideoId: '',
+            liveTitle: '',
+            liveViewers: 0,
+            latestVideoId: newestItem ? (newestItem.contentDetails?.videoId || newestItem.snippet?.resourceId?.videoId || '') : '',
+            latestTitle: newestItem ? (newestItem.snippet?.title || '') : '',
+            latestPublishedAt: newestItem ? (newestItem.contentDetails?.videoPublishedAt || newestItem.snippet?.publishedAt || '') : '',
+            latestThumb: newestItem ? (newestItem.snippet?.thumbnails?.medium?.url || '') : '',
+            latestScannedAt: Date.now()
+          };
+        } catch (e) {
+          channelDirCache[ch.name] = {
+            ...(channelDirCache[ch.name] || {}),
+            latestScannedAt: Date.now()
+          };
+        }
+      }));
+    }
+
+    // Batch-check all discovered recent video IDs for LIVE broadcasts, exact durations & view counts!
+    let liveChannelsFound = 0;
+    for (let i = 0; i < candidateVidIds.length; i += 50) {
+      const batch = candidateVidIds.slice(i, i + 50);
+      try {
+        const vRes = await ytApiFetchPublic('videos', {
+          part: 'snippet,contentDetails,statistics,liveStreamingDetails',
+          id: batch.join(',')
+        });
+        (vRes.items || []).forEach(v => {
+          const chName = videoIdOwnerMap.get(v.id) || (v.snippet && v.snippet.channelTitle) || 'YouTube';
+          const normalized = normalizeLiveYouTubeVideo(v, chName);
+          liveVideoObjLookup.set(normalized.vid_id, normalized);
+          liveFeedItemsMap.set(normalized.vid_id, normalized);
+
+          const entry = channelDirCache[chName] || {};
+          if (normalized.isLiveNow) {
+            entry.isLive = true;
+            entry.liveVideoId = normalized.vid_id;
+            entry.liveTitle = normalized.title;
+            entry.liveViewers = normalized.liveViewers;
+            liveChannelsFound++;
+          }
+          if (!entry.latestPublishedAt || Date.parse(normalized.publishedAt || 0) >= Date.parse(entry.latestPublishedAt || 0)) {
+            entry.latestVideoId = normalized.vid_id;
+            entry.latestTitle = normalized.title;
+            entry.latestPublishedAt = normalized.publishedAt;
+            entry.latestDurationSec = normalized.seconds;
+            entry.latestThumb = normalized.thumb;
+          }
+          channelDirCache[chName] = entry;
+        });
+      } catch (e) {
+        console.warn('[LiveScan] videos batch warning:', e && e.message);
+      }
+    }
+
+    lastLiveScanAt = Date.now();
+    persistChannelDirCache();
+    renderChannelRail();
+    if (liveFeedMode) renderLiveFeedPanel();
+    if (activeLiveChannelName) renderActiveChannelPanel();
+
+    const hhmm = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+    updateChannelRailLiveFooter(liveChannelsFound > 0 ? `🔴 ${liveChannelsFound} kênh đang Live (${hhmm})` : `🟢 Quét Live lúc ${hhmm}`);
+    if (manualTrigger) {
+      showToast(
+        liveChannelsFound > 0
+          ? `🔴 Phát hiện ${liveChannelsFound} kênh đang phát trực tiếp & đã cập nhật video mới!`
+          : `✅ Đã quét Live ${candidates.length} kênh trực tiếp từ YouTube!`,
+        '📡'
+      );
+    }
+  } finally {
+    isScanningChannelsLive = false;
+    if (scanBtn) scanBtn.classList.remove('spin-sync');
+  }
+}
+
+function scheduleChannelRailHydration(runLiveScanNow = false) {
+  if (!ytPublicApiKey && !hasValidYouTubeToken()) return;
+  if (channelHydrationDebounce) clearTimeout(channelHydrationDebounce);
+  channelHydrationDebounce = setTimeout(async () => {
+    const roster = buildChannelRoster();
+    if (roster.length === 0) return;
+    await hydrateChannelsBatch(roster.slice(0, 50));
+    if (runLiveScanNow || (liveAutoRefreshEnabled && (Date.now() - lastLiveScanAt) > 10 * 60 * 1000)) {
+      await scanVisibleChannelsLive(false, 12);
+    }
+  }, 200);
+}
+
+function normalizeLiveYouTubeVideo(vItem, fallbackChannelName = '') {
+  const sn = vItem.snippet || {};
+  const st = vItem.statistics || {};
+  const cd = vItem.contentDetails || {};
+  const lsd = vItem.liveStreamingDetails || {};
+  const sec = parseIsoDuration(cd.duration || '');
+  const isLiveNow = sn.liveBroadcastContent === 'live' || (Boolean(lsd.actualStartTime) && !lsd.actualEndTime);
+  const isUpcoming = sn.liveBroadcastContent === 'upcoming';
+  const isShort = !isLiveNow && ((sec > 0 && sec <= 65) || /#shorts/i.test(sn.title || ''));
+  const chTitle = sn.channelTitle || fallbackChannelName || 'YouTube';
+  const cls = autoClassifyVideo(sn.title || '', isShort);
+  return {
+    vid_id: vItem.id,
+    title: sn.title || 'Video YouTube',
+    channel: chTitle,
+    channelId: sn.channelId || '',
+    duration: isLiveNow ? 'LIVE' : (isUpcoming ? 'SẮP CHIẾU' : (sec > 0 ? formatDurationSec(sec) : '00:00')),
+    seconds: sec,
+    link: isShort ? `https://www.youtube.com/shorts/${vItem.id}` : `https://www.youtube.com/watch?v=${vItem.id}`,
+    thumb: (sn.thumbnails && (sn.thumbnails.medium?.url || sn.thumbnails.high?.url)) || `https://img.youtube.com/vi/${vItem.id}/mqdefault.jpg`,
+    thumb_high: (sn.thumbnails && (sn.thumbnails.high?.url || sn.thumbnails.standard?.url || sn.thumbnails.medium?.url)) || `https://img.youtube.com/vi/${vItem.id}/hqdefault.jpg`,
+    genre: isLiveNow ? '🔴 Phát Trực Tiếp' : cls.genre,
+    desc: sn.description || cls.desc,
+    publishedAt: sn.publishedAt || '',
+    viewCount: st.viewCount !== undefined ? Number(st.viewCount) : null,
+    likeCount: st.likeCount !== undefined ? Number(st.likeCount) : null,
+    isLiveNow,
+    isUpcoming,
+    isShort,
+    liveViewers: lsd.concurrentViewers ? Number(lsd.concurrentViewers) : 0
+  };
+}
+
+function setRepoChromeHiddenForLive(hide) {
+  const isHome = (currentRepo === 'home' && !showOnlyFav);
+  const hero = document.querySelector('.repo-hero-banner');
+  const stats = document.getElementById('statsBarContainer');
+  const hub = document.querySelector('.control-hub');
+  const status = document.querySelector('.status-line');
+  const favBar = document.getElementById('favCategoriesBarContainer');
+  if (hide) {
+    if (hero) hero.style.display = 'none';
+    if (stats) stats.style.display = 'none';
+    if (hub) hub.style.display = 'none';
+    if (status) status.style.display = 'none';
+    if (favBar) favBar.style.display = 'none';
+  } else if (!isHome) {
+    if (hero) hero.style.display = 'flex';
+    if (stats) stats.style.display = 'flex';
+    if (hub) hub.style.display = 'block';
+    if (status) status.style.display = 'flex';
+  }
+}
+
+function resetChannelLiveViewState() {
+  activeLiveChannelName = '';
+  liveFeedMode = false;
+  activeLiveChannelFilter = 'all';
+  activeLiveChannelSearch = '';
+  isLoadingMoreChannelLive = false;
+  liveChannelEmptyStreak = 0;
+  if (liveChannelInfiniteObserver) {
+    liveChannelInfiniteObserver.disconnect();
+    liveChannelInfiniteObserver = null;
+  }
+  closeDiscordChannelPopout();
+  const panel = document.getElementById('liveChannelPanelContainer');
+  if (panel) {
+    panel.style.display = 'none';
+    panel.innerHTML = '';
+  }
+  const displayArea = document.getElementById('contentDisplayArea');
+  if (displayArea) displayArea.style.display = '';
+  setRepoChromeHiddenForLive(false);
+}
+
+function exitChannelLiveView() {
+  resetChannelLiveViewState();
+  if (repoMeta[currentRepo] && repoMeta[currentRepo].type === 'video') {
+    currentPrimaryFilter = 'all';
+    const sel = document.getElementById('primaryFilterSelect');
+    if (sel) sel.value = 'all';
+  }
+  renderChannelRail();
+  renderCurrentRepo();
+  updateDiscordTopbar();
+}
+
+// ================== DISCORD FLOATING CHANNEL POPOUT CARD ==================
+function closeDiscordChannelPopout() {
+  popoutChannelName = '';
+  popoutSessionCounter++;
+  const pop = document.getElementById('discordChannelPopout');
+  const ov = document.getElementById('dcPopoutOverlay');
+  if (pop) pop.classList.remove('active');
+  if (ov) ov.classList.remove('active');
+  renderChannelRail();
+}
+
+function positionDiscordChannelPopout(anchorEl) {
+  const pop = document.getElementById('discordChannelPopout');
+  if (!pop || window.innerWidth <= 900) return;
+
+  const rail = document.getElementById('channelRail');
+  const railRect = rail ? rail.getBoundingClientRect() : null;
+  const railVisible = railRect && railRect.left < window.innerWidth - 20;
+  if (railVisible) {
+    pop.style.right = Math.max(12, Math.round(window.innerWidth - railRect.left + 12)) + 'px';
+  } else {
+    pop.style.right = '16px';
+  }
+
+  let desiredTop = 64;
+  if (anchorEl && typeof anchorEl.getBoundingClientRect === 'function') {
+    const r = anchorEl.getBoundingClientRect();
+    desiredTop = Math.round(r.top - 32);
+  }
+  const estHeight = Math.min(pop.offsetHeight || 560, window.innerHeight - 24);
+  const clampedTop = Math.max(12, Math.min(desiredTop, window.innerHeight - estHeight - 12));
+  pop.style.top = clampedTop + 'px';
+  popoutAnchorTop = clampedTop;
+}
+
+function getChannelRepoRoles(chName) {
+  const roles = [];
+  const palette = ['#38bdf8', '#f43f5e', '#10b981', '#a78bfa', '#f59e0b', '#ec4899'];
+  let idx = 0;
+  getContentRepoKeys().forEach(rk => {
+    if (!repoMeta[rk] || repoMeta[rk].type !== 'video') return;
+    const cnt = getRepoData(rk).filter(v => v && (v.channel || 'Kênh mới').trim() === chName).length;
+    if (cnt > 0) {
+      roles.push({
+        key: rk,
+        name: repoMeta[rk].name,
+        count: cnt,
+        color: repoMeta[rk].accent || palette[idx % palette.length]
+      });
+      idx++;
+    }
+  });
+  return roles;
+}
+
+function getFeaturedVideosForPopout(chName) {
+  const meta = channelDirCache[chName] || {};
+  const liveCached = meta.channelId ? liveChannelVideosCache.get(meta.channelId) : null;
+  const liveItems = liveCached ? liveCached.items : [];
+  if (liveItems.length > 0) {
+    // Pin LIVE stream first, then pick top-viewed signature videos + newest upload!
+    const picked = [];
+    const seen = new Set();
+    const pushItem = (it) => {
+      if (!it || seen.has(it.vid_id)) return;
+      seen.add(it.vid_id);
+      picked.push(it);
+    };
+    liveItems.filter(v => v.isLiveNow).forEach(pushItem);
+    // Most viewed from the channel's live uploads
+    liveItems.slice().sort((a, b) => (b.viewCount || 0) - (a.viewCount || 0)).slice(0, 3).forEach(pushItem);
+    // Ensure newest upload is also shown
+    pushItem(liveItems[0]);
+    liveItems.forEach(it => { if (picked.length < 4) pushItem(it); });
+    return { items: picked.slice(0, 4), source: 'live' };
+  }
+  // Fallback immediately to saved top/longest videos while live fetches!
+  const saved = getSavedVideosForChannel(chName, true);
+  saved.forEach(v => { if (!liveVideoObjLookup.has(v.vid_id)) liveVideoObjLookup.set(v.vid_id, v); });
+  return { items: saved.slice(0, 4), source: 'saved' };
+}
+
+function getChannelBannerStyle(meta, fallbackItems = []) {
+  if (meta && meta.banner) {
+    return `background-image:url('${escapeAttr(meta.banner)}');`;
+  }
+  const firstThumb = (fallbackItems[0] && (fallbackItems[0].thumb_high || fallbackItems[0].thumb)) || (meta && meta.latestThumb) || '';
+  if (firstThumb) {
+    return `background-image:url('${escapeAttr(firstThumb)}');`;
+  }
+  return `background:${getChannelAvatarGradient((meta && meta.title) || 'YT')};`;
+}
+
+function renderDiscordChannelPopout(loadingFeatured = false) {
+  const pop = document.getElementById('discordChannelPopout');
+  const ov = document.getElementById('dcPopoutOverlay');
+  if (!pop || !popoutChannelName) return;
+
+  const chName = popoutChannelName;
+  const meta = channelDirCache[chName] || {};
+  const roles = getChannelRepoRoles(chName);
+  const totalSaved = roles.reduce((s, r) => s + r.count, 0);
+  const feat = getFeaturedVideosForPopout(chName);
+
+  const now = Date.now();
+  const isFresh = !meta.isLive && meta.latestPublishedAt && (now - Date.parse(meta.latestPublishedAt)) <= 7 * 24 * 3600 * 1000;
+  const dotClass = meta.isLive ? 'status-live' : (isFresh ? 'status-fresh' : (meta.channelId ? 'status-active' : ''));
+  const bannerStyle = getChannelBannerStyle(meta, feat.items);
+
+  let bubbleHtml = '';
+  if (meta.isLive) {
+    const vTxt = meta.liveViewers ? ` • ${formatCompactCountVi(meta.liveViewers)} đang xem` : '';
+    bubbleHtml = `<div class="dc-popout-bubble bubble-live">🔴 Đang phát trực tiếp${vTxt}</div>`;
+  } else if (isFresh && meta.latestPublishedAt) {
+    bubbleHtml = `<div class="dc-popout-bubble">🆕 Vừa ra video ${escapeHtml(formatYtDateVi(meta.latestPublishedAt))}</div>`;
+  } else if (meta.subCount) {
+    bubbleHtml = `<div class="dc-popout-bubble">👥 ${formatCompactCountVi(meta.subCount)} người đăng ký</div>`;
+  }
+
+  const featuredListHtml = feat.items.length > 0
+    ? feat.items.map(v => {
+        const subMeta = [
+          v.isLiveNow ? (v.liveViewers ? `🔴 ${formatCompactCountVi(v.liveViewers)} đang xem` : '🔴 Đang Live') : '',
+          v.viewCount ? `👁️ ${formatCompactCountVi(v.viewCount)}` : '',
+          v.publishedAt ? formatYtDateVi(v.publishedAt) : (v.genre || '')
+        ].filter(Boolean).join(' • ');
+        return `
+          <div class="dc-featured-item" onclick="openPopoutVideoAndPlay('${escapeAttr(v.vid_id)}')" title="Bấm để xem ngay trên web">
+            <div class="dc-featured-thumb-wrap">
+              <img src="${escapeAttr(v.thumb || `https://img.youtube.com/vi/${v.vid_id}/mqdefault.jpg`)}" alt="" loading="lazy">
+              <span class="dc-featured-dur ${v.isLiveNow ? 'is-live' : ''}">${v.isLiveNow ? 'LIVE' : escapeHtml(v.duration || '00:00')}</span>
+            </div>
+            <div class="dc-featured-info">
+              <div class="dc-featured-title">${escapeHtml(v.title || 'Video YouTube')}</div>
+              <div class="dc-featured-meta">${escapeHtml(subMeta || '▶ Xem ngay trên web')}</div>
+            </div>
+          </div>
+        `;
+      }).join('')
+    : `<div style="padding:14px 8px; text-align:center; font-size:0.76rem; color:var(--text-muted);">${loadingFeatured ? '⏳ Đang tải video tiêu biểu trực tiếp từ YouTube...' : 'Chưa có video tiêu biểu.'}</div>`;
+
+  pop.innerHTML = `
+    <div class="dc-popout-scroll">
+      <div class="dc-popout-banner" style="${bannerStyle}">
+        <div class="dc-popout-top-actions">
+          <button type="button" class="dc-popout-top-btn" onclick="refreshPopoutChannelLive()" title="Tải lại thông tin & video mới nhất từ YouTube">🔄</button>
+          <button type="button" class="dc-popout-top-btn" onclick="closeDiscordChannelPopout()" title="Đóng">✕</button>
+        </div>
+      </div>
+
+      <div class="dc-popout-body">
+        <div class="dc-popout-avatar-row">
+          <div class="dc-popout-avatar-wrap">
+            ${renderChannelAvatarHtml(chName, meta.avatar || '', 'dc-popout-avatar-img', 'dc-popout-avatar-img', meta.isLive ? 'is-live' : '')}
+            <span class="dc-popout-status-dot ${dotClass}"></span>
+          </div>
+          ${bubbleHtml}
+        </div>
+
+        <div class="dc-popout-name">
+          <span>${escapeHtml(meta.title || chName)}</span>
+          ${meta.isLive ? '<span class="ch-live-pill">LIVE</span>' : ''}
+        </div>
+
+        <div class="dc-popout-subline">
+          ${meta.customUrl ? `<span>${escapeHtml(meta.customUrl)}</span>` : ''}
+          ${meta.subCount ? `<span>• <strong>${formatCompactCountVi(meta.subCount)}</strong> sub</span>` : ''}
+          ${meta.videoCount ? `<span>• <strong>${formatViNumber(meta.videoCount)}</strong> video</span>` : ''}
+          ${meta.viewCount ? `<span>• 👁️ ${formatCompactCountVi(meta.viewCount)}</span>` : ''}
+        </div>
+
+        ${meta.description ? `<div class="dc-popout-bio">${escapeHtml(meta.description)}</div>` : ''}
+
+        <div class="dc-popout-roles">
+          ${roles.slice(0, 5).map(r => `
+            <span class="dc-role-pill">
+              <span class="dc-role-dot" style="background:${escapeAttr(r.color)};"></span>
+              <span>${escapeHtml(r.name.slice(0, 18))} (${r.count})</span>
+            </span>
+          `).join('')}
+          ${totalSaved > 0 ? `<span class="dc-role-pill"><span class="dc-role-dot" style="background:#38bdf8;"></span><span>Tổng lưu: ${totalSaved}</span></span>` : ''}
+        </div>
+
+        <div class="dc-featured-box">
+          <div class="dc-featured-head">
+            <span>🎬 Video tiêu biểu của kênh</span>
+            <span style="color:${feat.source === 'live' ? '#34d399' : 'var(--primary)'}; font-size:0.66rem;">
+              ${loadingFeatured ? '⏳ Đang tải Live...' : (feat.source === 'live' ? '● Live YouTube' : '● Đã lưu')}
+            </span>
+          </div>
+          <div class="dc-featured-list">${featuredListHtml}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="dc-popout-footer">
+      <button type="button" class="dc-popout-cta" id="dcPopoutViewFullChannelBtn" data-ch="${escapeAttr(chName)}" onclick="openFullChannelPageOnWeb(this.dataset.ch)">
+        <span>📺 Xem Toàn Bộ Kênh Trên Web</span>
+        <span>→</span>
+      </button>
+    </div>
+  `;
+
+  pop.classList.add('active');
+  if (ov) ov.classList.add('active');
+}
+
+function openPopoutVideoAndPlay(vidId) {
+  closeDiscordChannelPopout();
+  openLiveVideoInModal(vidId);
+}
+
+async function selectChannelFromRail(chName, anchorEl = null) {
+  if (!chName) return;
+  // Clicking the same channel again toggles the Discord popout closed!
+  if (popoutChannelName === chName && document.getElementById('discordChannelPopout')?.classList.contains('active')) {
+    closeDiscordChannelPopout();
+    return;
+  }
+
+  popoutChannelName = chName;
+  const sessionId = ++popoutSessionCounter;
+  renderChannelRail();
+  renderDiscordChannelPopout(Boolean(ytPublicApiKey || hasValidYouTubeToken()));
+  positionDiscordChannelPopout(anchorEl);
+
+  // Hydrate banner/bio/stats + fetch live featured videos directly from YouTube!
+  if (ytPublicApiKey || hasValidYouTubeToken()) {
+    await fetchChannelLiveUploads(chName, { forceRefresh: false, appendNextPage: false, maxResults: 25 });
+    if (sessionId !== popoutSessionCounter || popoutChannelName !== chName) return;
+    renderDiscordChannelPopout(false);
+    positionDiscordChannelPopout(anchorEl);
+  }
+}
+
+async function refreshPopoutChannelLive() {
+  if (!popoutChannelName) return;
+  const chName = popoutChannelName;
+  const sessionId = ++popoutSessionCounter;
+  renderDiscordChannelPopout(true);
+  await fetchChannelLiveUploads(chName, { forceRefresh: true, appendNextPage: false, maxResults: 25 });
+  if (sessionId !== popoutSessionCounter || popoutChannelName !== chName) return;
+  renderDiscordChannelPopout(false);
+}
+
+// Opens the FULL YouTube channel experience right inside your website (never redirecting to YouTube!)
+async function openFullChannelPageOnWeb(chName) {
+  if (!chName) return;
+  closeDiscordChannelPopout();
+  closeChannelRailDrawer();
+  liveFeedMode = false;
+  activeLiveChannelName = chName;
+  activeChannelTab = (ytPublicApiKey || hasValidYouTubeToken()) ? 'featured' : 'saved';
+  activeLiveChannelSort = 'newest';
+  activeLiveChannelFilter = 'all';
+  activeLiveChannelSearch = '';
+  showOnlyFav = false;
+
+  // Keep repo channel filter dropdown in sync if active repo contains this channel
+  if (repoMeta[currentRepo] && repoMeta[currentRepo].type === 'video') {
+    const hasInRepo = getRepoData(currentRepo).some(v => (v.channel || 'Kênh mới') === chName);
+    if (hasInRepo) {
+      currentPrimaryFilter = chName;
+      const sel = document.getElementById('primaryFilterSelect');
+      if (sel) sel.value = chName;
+    } else {
+      currentPrimaryFilter = 'all';
+      const sel = document.getElementById('primaryFilterSelect');
+      if (sel) sel.value = 'all';
+    }
+  }
+
+  renderChannelRail();
+  renderActiveChannelPanel();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+
+  if (activeChannelTab !== 'saved') {
+    await loadLiveVideosForActiveChannel(false);
+  } else {
+    renderSavedVideosForActiveChannel();
+  }
+}
+
+function switchActiveChannelTab(tab) {
+  if (!['featured', 'live', 'shorts', 'saved', 'about'].includes(tab)) return;
+  activeChannelTab = tab;
+  renderActiveChannelPanel();
+  if (tab === 'saved') {
+    renderSavedVideosForActiveChannel();
+  } else if (tab === 'featured' || tab === 'live' || tab === 'shorts') {
+    loadLiveVideosForActiveChannel(false);
+  }
+}
+
+function setLiveChannelSort(sortKey) {
+  activeLiveChannelSort = sortKey;
+  renderActiveChannelPanel();
+}
+
+function getSavedVideosForChannel(chName, acrossAll = false) {
+  const effScope = acrossAll ? 'all' : getEffectiveChannelRailScope();
+  const keys = (effScope === 'repo' && repoMeta[currentRepo] && repoMeta[currentRepo].type === 'video')
+    ? [currentRepo]
+    : getContentRepoKeys().filter(k => repoMeta[k] && repoMeta[k].type === 'video');
+
+  const seen = new Set();
+  const list = [];
+  keys.forEach(rk => {
+    getRepoData(rk).forEach(v => {
+      if (!v || !v.vid_id || seen.has(v.vid_id)) return;
+      if ((v.channel || 'Kênh mới').trim() === chName) {
+        seen.add(v.vid_id);
+        list.push({ ...v, _repoKey: rk, _repoType: 'video' });
+      }
+    });
+  });
+  return list.sort((a, b) => (b.seconds || 0) - (a.seconds || 0));
+}
+
+function renderSavedVideosForActiveChannel() {
+  const displayArea = document.getElementById('contentDisplayArea');
+  if (!displayArea || !activeLiveChannelName) return;
+  const saved = getSavedVideosForChannel(activeLiveChannelName, true);
+  const statusLine = document.querySelector('.status-line');
+  if (statusLine) statusLine.style.display = 'none';
+  displayArea.style.display = '';
+  if (saved.length === 0) {
+    displayArea.innerHTML = `<div style="padding:36px; text-align:center; color:var(--text-muted);">Không có video đã lưu nào cho kênh này.</div>`;
+    return;
+  }
+  displayArea.innerHTML = `<div class="live-video-grid">${saved.map((v, idx) => renderLiveVideoCardHtml({ ...v, isSavedInTarget: true }, idx + 1, true)).join('')}</div>`;
+}
+
+function buildTargetRepoSelectOptionsHtml() {
+  const target = getEffectiveLiveSaveTargetRepo();
+  return getContentRepoKeys()
+    .filter(k => repoMeta[k] && repoMeta[k].type === 'video')
+    .map(k => `<option value="${escapeAttr(k)}" ${k === target ? 'selected' : ''}>${escapeHtml((repoMeta[k].icon || '🎬') + ' ' + repoMeta[k].name)}</option>`)
+    .join('');
+}
+
+function changeLiveSaveTargetRepo(repoKey) {
+  liveSaveTargetRepo = repoKey;
+  if (liveFeedMode) renderLiveFeedPanel();
+  else if (activeLiveChannelName) renderActiveChannelPanel();
+}
+
+function renderActiveChannelPanel(loadingMsg = '', errorMsg = '') {
+  const panel = document.getElementById('liveChannelPanelContainer');
+  const displayArea = document.getElementById('contentDisplayArea');
+  if (!panel || !activeLiveChannelName) return;
+
+  const chName = activeLiveChannelName;
+  const meta = channelDirCache[chName] || {};
+  const savedList = getSavedVideosForChannel(chName, true);
+  const roles = getChannelRepoRoles(chName);
+
+  const liveCached = meta.channelId ? liveChannelVideosCache.get(meta.channelId) : null;
+  const rawLiveItems = liveCached ? liveCached.items : [];
+  const savedMatcher = buildSavedVideoMatcher();
+  const shortsItems = rawLiveItems.filter(v => v.isShort);
+  const regularVideos = rawLiveItems.filter(v => !v.isShort);
+  const liveNowItems = rawLiveItems.filter(v => v.isLiveNow);
+  const bannerStyle = getChannelBannerStyle(meta, rawLiveItems.length > 0 ? rawLiveItems : savedList);
+
+  // Filter & sort for 'live' tab
+  const lq = activeLiveChannelSearch.toLowerCase().trim();
+  const filteredLive = rawLiveItems.filter(v => {
+    if (activeLiveChannelFilter === 'live' && !v.isLiveNow) return false;
+    if (activeLiveChannelFilter === 'unsaved' && savedMatcher.has(v)) return false;
+    if (activeLiveChannelFilter === 'over1h' && (v.seconds || 0) < 3600) return false;
+    if (activeLiveChannelFilter === 'shorts' && !v.isShort) return false;
+    if (lq && !(v.title || '').toLowerCase().includes(lq)) return false;
+    return true;
+  }).sort((a, b) => {
+    if (a.isLiveNow !== b.isLiveNow) return a.isLiveNow ? -1 : 1;
+    if (activeLiveChannelSort === 'views') return (b.viewCount || 0) - (a.viewCount || 0);
+    if (activeLiveChannelSort === 'longest') return (b.seconds || 0) - (a.seconds || 0);
+    return Date.parse(b.publishedAt || 0) - Date.parse(a.publishedAt || 0);
+  });
+
+  const targetSelectHtml = `
+    <div style="margin-left:auto; display:flex; align-items:center; gap:6px; font-size:0.76rem; color:var(--text-muted);">
+      <span>Lưu vào:</span>
+      <select id="liveSaveTargetRepoSelect" onchange="changeLiveSaveTargetRepo(this.value)" style="background:rgba(6,10,22,0.9); border:1px solid rgba(56,189,248,0.35); color:#fff; border-radius:7px; padding:4px 8px; font-size:0.76rem;">
+        ${buildTargetRepoSelectOptionsHtml()}
+      </select>
+    </div>
+  `;
+
+  const buildInfiniteSentinelHtml = () => {
+    if (loadingMsg) return '';
+    if (liveCached && liveCached.nextPageToken) {
+      return `
+        <div id="liveChannelInfiniteSentinel" class="live-infinite-sentinel ${isLoadingMoreChannelLive ? 'loading' : ''}">
+          ${isLoadingMoreChannelLive
+            ? `<span class="live-inf-spinner"></span><span>Đang tự động tải thêm video trực tiếp từ kênh... (đã có ${rawLiveItems.length} video)</span>`
+            : `<span>↓ Cuộn xuống để tự tải tiếp video của kênh... (đang hiện ${rawLiveItems.length} video)</span>`
+          }
+        </div>
+      `;
+    }
+    if (rawLiveItems.length > 0) {
+      return `<div id="liveChannelInfiniteSentinel" class="live-infinite-sentinel">✓ Đã tải toàn bộ ${rawLiveItems.length} video của kênh này.</div>`;
+    }
+    return '';
+  };
+
+  let tabBodyHtml = '';
+
+  if (activeChannelTab === 'featured') {
+    const popularTop = rawLiveItems.slice().sort((a, b) => (b.viewCount || 0) - (a.viewCount || 0)).slice(0, 6);
+    tabBodyHtml = `
+      <div class="live-filter-row">
+        <span style="font-size:0.8rem; color:var(--text-secondary);">✨ Đang xem toàn bộ kênh trực tiếp ngay trên web — cuộn xuống để tải liên tục</span>
+        ${targetSelectHtml}
+      </div>
+      ${loadingMsg ? `<div style="padding:18px; text-align:center; color:var(--primary); font-weight:700;">⏳ ${escapeHtml(loadingMsg)}</div>` : ''}
+      ${errorMsg ? `<div style="padding:14px 16px; border-radius:10px; background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.35); color:#fecaca; font-size:0.84rem; margin-bottom:12px;">⚠️ ${escapeHtml(errorMsg)}</div>` : ''}
+
+      ${liveNowItems.length > 0 ? `
+        <div class="ch-section-heading"><span>🔴 Đang Phát Trực Tiếp Ngay Bây Giờ</span></div>
+        <div class="live-video-grid">${liveNowItems.map((v, i) => renderLiveVideoCardHtml({ ...v, isSavedInTarget: savedMatcher.has(v) }, i + 1, false)).join('')}</div>
+      ` : ''}
+
+      ${popularTop.length > 0 ? `
+        <div class="ch-section-heading">
+          <span>🔥 Video Tiêu Biểu / Nhiều Lượt Xem Nhất</span>
+          <button type="button" class="yt-sort-pill" onclick="switchActiveChannelTab('live')">Lọc &amp; tìm trong kênh →</button>
+        </div>
+        <div class="live-video-grid">${popularTop.map((v, i) => renderLiveVideoCardHtml({ ...v, isSavedInTarget: savedMatcher.has(v) }, i + 1, false)).join('')}</div>
+      ` : ''}
+
+      ${rawLiveItems.length > 0 ? `
+        <div class="ch-section-heading">
+          <span>🆕 Tất Cả Video Của Kênh (Mới Nhất — Tự Tải Khi Cuộn)</span>
+          <span style="font-size:0.75rem; color:var(--text-muted);" id="chFeaturedLoadedCount">Đã tải ${rawLiveItems.length} video</span>
+        </div>
+        <div class="live-video-grid" id="liveChannelMainGrid">${rawLiveItems.map((v, i) => renderLiveVideoCardHtml({ ...v, isSavedInTarget: savedMatcher.has(v) }, i + 1, false)).join('')}</div>
+        ${buildInfiniteSentinelHtml()}
+      ` : (!loadingMsg && !errorMsg ? `<div style="padding:26px; text-align:center; color:var(--text-muted);">Bấm <strong>🔄 Làm mới Live</strong> hoặc chuyển sang tab <strong>📂 Đã Lưu Trong Kho</strong>.</div>` : '')}
+    `;
+  } else if (activeChannelTab === 'live') {
+    tabBodyHtml = `
+      <div class="live-filter-row">
+        <input type="text" class="yt-comment-search" style="min-width:200px;" placeholder="🔍 Tìm video trong kênh..." value="${escapeAttr(activeLiveChannelSearch)}" oninput="filterLiveChannelVideos(this.value)">
+        <button type="button" class="yt-sort-pill ${activeLiveChannelFilter === 'all' ? 'active' : ''}" onclick="setLiveChannelFilter('all')" id="chFilterAllBtn">Tất cả (${rawLiveItems.length})</button>
+        <button type="button" class="yt-sort-pill ${activeLiveChannelFilter === 'live' ? 'active' : ''}" onclick="setLiveChannelFilter('live')" id="chFilterLiveBtn">🔴 Live (${liveNowItems.length})</button>
+        <button type="button" class="yt-sort-pill ${activeLiveChannelFilter === 'unsaved' ? 'active' : ''}" onclick="setLiveChannelFilter('unsaved')" id="chFilterUnsavedBtn">🆕 Chưa lưu (${rawLiveItems.filter(v => !savedMatcher.has(v)).length})</button>
+        <button type="button" class="yt-sort-pill ${activeLiveChannelFilter === 'over1h' ? 'active' : ''}" onclick="setLiveChannelFilter('over1h')">⏳ > 1 Giờ</button>
+        <select onchange="setLiveChannelSort(this.value)" style="background:rgba(6,10,22,0.9); border:1px solid rgba(255,255,255,0.16); color:#fff; border-radius:7px; padding:5px 9px; font-size:0.75rem;">
+          <option value="newest" ${activeLiveChannelSort === 'newest' ? 'selected' : ''}>🆕 Mới nhất</option>
+          <option value="views" ${activeLiveChannelSort === 'views' ? 'selected' : ''}>🔥 Xem nhiều nhất</option>
+          <option value="longest" ${activeLiveChannelSort === 'longest' ? 'selected' : ''}>⏱ Dài nhất</option>
+        </select>
+        ${targetSelectHtml}
+      </div>
+
+      ${loadingMsg ? `<div style="padding:18px; text-align:center; color:var(--primary); font-weight:700; font-size:0.88rem;">⏳ ${escapeHtml(loadingMsg)}</div>` : ''}
+      ${errorMsg ? `<div style="padding:14px 16px; border-radius:10px; background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.35); color:#fecaca; font-size:0.84rem; margin-bottom:12px;">⚠️ ${escapeHtml(errorMsg)}</div>` : ''}
+
+      <div class="live-video-grid" id="liveChannelMainGrid">${filteredLive.map((v, idx) => renderLiveVideoCardHtml({ ...v, isSavedInTarget: savedMatcher.has(v) }, idx + 1, false)).join('')}</div>
+      ${!loadingMsg && filteredLive.length === 0 && !errorMsg
+        ? `<div id="liveChannelEmptyMsg" style="padding:24px; text-align:center; color:var(--text-muted); font-size:0.86rem;">Chưa có video khớp trong ${rawLiveItems.length} video đã tải.${liveCached && liveCached.nextPageToken ? ' Đang tự động tải thêm...' : ''}</div>`
+        : ''
+      }
+      ${buildInfiniteSentinelHtml()}
+    `;
+  } else if (activeChannelTab === 'shorts') {
+    tabBodyHtml = `
+      <div class="live-filter-row">
+        <span style="font-size:0.8rem; color:var(--text-secondary);" id="chShortsSubLabel">⚡ Video ngắn (Shorts) của kênh đã tải (${shortsItems.length})</span>
+        ${targetSelectHtml}
+      </div>
+      <div class="live-video-grid" id="liveChannelMainGrid">${shortsItems.map((v, i) => renderLiveVideoCardHtml({ ...v, isSavedInTarget: savedMatcher.has(v) }, i + 1, false)).join('')}</div>
+      ${shortsItems.length === 0 && !loadingMsg
+        ? `<div id="liveChannelEmptyMsg" style="padding:24px; text-align:center; color:var(--text-muted); font-size:0.85rem;">Chưa thấy video Shorts trong ${rawLiveItems.length} video mới nhất.${liveCached && liveCached.nextPageToken ? ' Cuộn xuống để tự quét thêm lịch sử kênh...' : ''}</div>`
+        : ''
+      }
+      ${buildInfiniteSentinelHtml()}
+    `;
+  } else if (activeChannelTab === 'about') {
+    tabBodyHtml = `
+      <div class="ch-about-grid">
+        <div class="ch-about-card">
+          <div style="font-weight:800; color:#fff; font-size:0.92rem; margin-bottom:10px;">📖 Mô Tả Kênh</div>
+          <div class="yt-desc-content" style="max-height:none;">${formatYouTubeRichText(meta.description || 'Kênh này chưa viết mô tả trên YouTube.')}</div>
+        </div>
+        <div class="ch-about-card">
+          <div style="font-weight:800; color:#fff; font-size:0.92rem; margin-bottom:10px;">📊 Thống Kê Kênh</div>
+          <div class="ch-about-stat-row"><span>Người đăng ký</span><strong>${meta.subCount ? formatViNumber(meta.subCount) : 'Đang ẩn'}</strong></div>
+          <div class="ch-about-stat-row"><span>Tổng lượt xem</span><strong>${meta.viewCount ? formatViNumber(meta.viewCount) : '—'}</strong></div>
+          <div class="ch-about-stat-row"><span>Tổng số video</span><strong>${meta.videoCount ? formatViNumber(meta.videoCount) : '—'}</strong></div>
+          <div class="ch-about-stat-row"><span>Ngày tham gia</span><strong>${meta.publishedAt ? formatYtExactDate(meta.publishedAt) : '—'}</strong></div>
+          ${meta.country ? `<div class="ch-about-stat-row"><span>Quốc gia</span><strong>${escapeHtml(meta.country)}</strong></div>` : ''}
+          <div class="ch-about-stat-row"><span>Đã lưu trên web bạn</span><strong>${savedList.length} video (${roles.length} kho)</strong></div>
+          <div class="dc-popout-roles" style="margin-top:12px;">
+            ${roles.map(r => `<span class="dc-role-pill"><span class="dc-role-dot" style="background:${escapeAttr(r.color)};"></span>${escapeHtml(r.name)} (${r.count})</span>`).join('')}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  panel.style.display = 'block';
+  panel.innerHTML = `
+    <div class="live-ch-panel">
+      <div class="ch-page-banner" style="${bannerStyle}">
+        <div class="ch-page-banner-actions">
+          <button type="button" class="btn-action-hero" style="padding:7px 12px; font-size:0.78rem; background:rgba(6,10,22,0.78);" onclick="reloadActiveChannelLive(true)">🔄 Làm mới Live</button>
+          <button type="button" class="btn-action-hero btn-danger-hero" style="padding:7px 12px; font-size:0.78rem; background:rgba(127,29,29,0.75);" onclick="exitChannelLiveView()">← Quay lại kho</button>
+        </div>
+      </div>
+
+      <div class="ch-page-profile-row">
+        <div class="live-ch-identity">
+          ${renderChannelAvatarHtml(chName, meta.avatar || '', 'ch-page-big-avatar', 'ch-page-big-avatar', meta.isLive ? 'is-live' : '')}
+          <div class="live-ch-title-wrap">
+            <h2>
+              <span>${escapeHtml(meta.title || chName)}</span>
+              ${meta.isLive ? `<span class="ch-live-pill" style="font-size:0.72rem; padding:3px 8px;">🔴 ĐANG PHÁT TRỰC TIẾP</span>` : ''}
+            </h2>
+            <div class="live-ch-meta-line">
+              ${meta.customUrl ? `<span>${escapeHtml(meta.customUrl)}</span>` : ''}
+              ${meta.subCount ? `<span>👥 <strong>${formatCompactCountVi(meta.subCount)}</strong> sub</span>` : ''}
+              ${meta.videoCount ? `<span>🎞️ <strong>${formatViNumber(meta.videoCount)}</strong> video</span>` : ''}
+              ${meta.viewCount ? `<span>👁️ <strong>${formatCompactCountVi(meta.viewCount)}</strong> lượt xem</span>` : ''}
+              <span>📂 <strong>${savedList.length}</strong> đã lưu</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="live-ch-tabs-bar">
+        <div class="live-mode-tabs">
+          <button type="button" class="live-mode-tab ${activeChannelTab === 'featured' ? 'active-live' : ''}" onclick="switchActiveChannelTab('featured')">
+            🏠 Tiêu Biểu
+          </button>
+          <button type="button" class="live-mode-tab ${activeChannelTab === 'live' ? 'active-live' : ''}" id="chTabLiveBtn" onclick="switchActiveChannelTab('live')">
+            🎬 Tất Cả Video Live ${rawLiveItems.length > 0 ? `(${rawLiveItems.length})` : ''}
+          </button>
+          <button type="button" class="live-mode-tab ${activeChannelTab === 'shorts' ? 'active-live' : ''}" id="chTabShortsBtn" onclick="switchActiveChannelTab('shorts')">
+            ⚡ Shorts (${shortsItems.length})
+          </button>
+          <button type="button" class="live-mode-tab ${activeChannelTab === 'saved' ? 'active-saved' : ''}" id="chTabSavedBtn" onclick="switchActiveChannelTab('saved')">
+            📂 Đã Lưu Trong Kho (${savedList.length})
+          </button>
+          <button type="button" class="live-mode-tab ${activeChannelTab === 'about' ? 'active-saved' : ''}" onclick="switchActiveChannelTab('about')">
+            ℹ️ Giới Thiệu
+          </button>
+        </div>
+      </div>
+
+      ${tabBodyHtml}
+    </div>
+  `;
+
+  if (displayArea) {
+    displayArea.style.display = activeChannelTab === 'saved' ? '' : 'none';
+  }
+  setRepoChromeHiddenForLive(true);
+  setupLiveChannelInfiniteScroll();
+  updateDiscordTopbar();
+  if (window.HyuFX) {
+    window.HyuFX.observeNewCards(panel);
+    const ambientSrc = meta.banner || (rawLiveItems[0] && (rawLiveItems[0].thumb_high || rawLiveItems[0].thumb)) || '';
+    if (ambientSrc) window.HyuFX.setAmbientArtwork(ambientSrc);
+  }
+}
+
+function renderLiveVideoCardHtml(v, idx, isSavedView = false) {
+  const isNew = !v.isLiveNow && v.publishedAt && (Date.now() - Date.parse(v.publishedAt)) <= 7 * 24 * 3600 * 1000;
+  let badgeHtml = '';
+  if (v.isLiveNow) {
+    const viewersTxt = v.liveViewers ? ` • ${formatCompactCountVi(v.liveViewers)} xem` : '';
+    badgeHtml = `<span class="live-badge-floating broadcast-live">🔴 LIVE${viewersTxt}</span>`;
+  } else if (isNew) {
+    badgeHtml = `<span class="live-badge-floating broadcast-new">🆕 MỚI • ${escapeHtml(formatYtDateVi(v.publishedAt))}</span>`;
+  } else if (v.isSavedInTarget && !isSavedView) {
+    badgeHtml = `<span class="live-badge-floating broadcast-saved">✅ Đã lưu</span>`;
+  }
+
+  const durClass = v.isLiveNow ? 'epic' : ((v.seconds || 0) >= 36000 ? 'epic' : ((v.seconds || 0) >= 3600 ? 'long' : 'normal'));
+  const viewsTxt = v.viewCount !== null && v.viewCount !== undefined ? `👁️ ${formatCompactCountVi(v.viewCount)}` : '';
+  const dateTxt = v.publishedAt ? formatYtDateVi(v.publishedAt) : '';
+
+  const saveActionHtml = isSavedView
+    ? `<span class="btn-read-now" style="color:var(--primary); border-color:var(--primary);">▶ Xem &amp; Bình luận</span>`
+    : (v.isSavedInTarget
+        ? ''
+        : `<button type="button" class="live-save-btn" data-save-vid="${escapeAttr(v.vid_id)}" onclick="saveLiveVideoToRepo('${escapeAttr(v.vid_id)}', event)">➕ Lưu vào kho</button>`);
+
+  return `
+    <div class="card" onclick="openLiveVideoInModal('${escapeAttr(v.vid_id)}')">
+      <div class="thumb-wrap">
+        <img src="${escapeAttr(v.thumb || `https://img.youtube.com/vi/${v.vid_id}/mqdefault.jpg`)}" alt="${escapeAttr(v.title)}" loading="lazy">
+        <div class="thumb-gradient"></div>
+        ${badgeHtml}
+        <span class="duration-pill ${durClass}">${v.isLiveNow ? '🔴 LIVE' : '⏱ ' + escapeHtml(v.duration || '00:00')}</span>
+      </div>
+      <div class="card-body">
+        <div class="meta-top">
+          <span class="channel-badge">📺 ${escapeHtml(v.channel || 'YouTube')}</span>
+          ${viewsTxt ? `<span class="genre-badge">${escapeHtml(viewsTxt)}</span>` : `<span class="genre-badge">${escapeHtml((v.genre || 'VIDEO').toUpperCase())}</span>`}
+        </div>
+        <h3 class="card-title">${escapeHtml(v.title)}</h3>
+        <div class="card-footer">
+          <span class="detail-hint">${escapeHtml(dateTxt || '▶ Xem trực tiếp trên web')}</span>
+          ${saveActionHtml}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// Reusable live uploads fetcher shared by Discord Popout Card & Full In-Site Channel Page!
+async function fetchChannelLiveUploads(chName, opts = {}) {
+  const { forceRefresh = false, appendNextPage = false, maxResults = 25 } = opts;
+  if (!chName || (!ytPublicApiKey && !hasValidYouTubeToken())) return { ok: false, error: 'Chưa có YouTube API Key.' };
+
+  let meta = channelDirCache[chName] || {};
+  if (!meta.channelId || !meta.uploadsPlaylistId || !meta.hydratedAt) {
+    const rosterEntry = buildChannelRoster(true).find(c => c.name === chName);
+    if (rosterEntry) {
+      await hydrateChannelsBatch([rosterEntry]);
+      meta = channelDirCache[chName] || {};
+    }
+  }
+  if (!meta.uploadsPlaylistId) {
+    return { ok: false, error: `Không lấy được danh sách video trực tiếp của kênh "${chName}".` };
+  }
+
+  const existing = liveChannelVideosCache.get(meta.channelId);
+  if (!forceRefresh && !appendNextPage && existing && existing.items.length > 0 && (Date.now() - existing.fetchedAt) < 5 * 60 * 1000) {
+    return { ok: true, items: existing.items, nextPageToken: existing.nextPageToken };
+  }
+
+  const pageToken = appendNextPage && existing ? (existing.nextPageToken || '') : '';
+  if (appendNextPage && !pageToken) return { ok: true, items: existing ? existing.items : [], nextPageToken: '' };
+
+  const plParams = {
+    part: 'snippet,contentDetails',
+    playlistId: meta.uploadsPlaylistId,
+    maxResults: String(maxResults)
+  };
+  if (pageToken) plParams.pageToken = pageToken;
+
+  const plRes = await ytApiFetchPublic('playlistItems', plParams);
+  const vidIds = [];
+  (plRes.items || []).forEach(it => {
+    const vid = it.contentDetails?.videoId || it.snippet?.resourceId?.videoId;
+    if (vid && !vidIds.includes(vid)) vidIds.push(vid);
+  });
+
+  const fetchedItems = [];
+  if (vidIds.length > 0) {
+    const vRes = await ytApiFetchPublic('videos', {
+      part: 'snippet,contentDetails,statistics,liveStreamingDetails',
+      id: vidIds.join(',')
+    });
+    const byId = {};
+    (vRes.items || []).forEach(v => { byId[v.id] = normalizeLiveYouTubeVideo(v, chName); });
+    vidIds.forEach(vid => {
+      if (byId[vid]) {
+        fetchedItems.push(byId[vid]);
+        liveVideoObjLookup.set(vid, byId[vid]);
+        liveFeedItemsMap.set(vid, byId[vid]);
+      }
+    });
+  }
+
+  const mergedItems = appendNextPage && existing ? existing.items.slice() : [];
+  const seenIds = new Set(mergedItems.map(x => x.vid_id));
+  const addedItems = [];
+  fetchedItems.forEach(it => {
+    if (!seenIds.has(it.vid_id)) {
+      seenIds.add(it.vid_id);
+      mergedItems.push(it);
+      addedItems.push(it);
+    }
+  });
+
+  liveChannelVideosCache.set(meta.channelId, {
+    items: mergedItems,
+    nextPageToken: plRes.nextPageToken || '',
+    fetchedAt: Date.now()
+  });
+
+  const liveItem = mergedItems.find(x => x.isLiveNow);
+  const newestItem = mergedItems[0];
+  channelDirCache[chName] = {
+    ...meta,
+    isLive: Boolean(liveItem),
+    liveVideoId: liveItem ? liveItem.vid_id : '',
+    liveTitle: liveItem ? liveItem.title : '',
+    liveViewers: liveItem ? liveItem.liveViewers : 0,
+    latestVideoId: newestItem ? newestItem.vid_id : (meta.latestVideoId || ''),
+    latestTitle: newestItem ? newestItem.title : (meta.latestTitle || ''),
+    latestPublishedAt: newestItem ? newestItem.publishedAt : (meta.latestPublishedAt || ''),
+    latestScannedAt: Date.now()
+  };
+  persistChannelDirCache();
+  renderChannelRail();
+  return { ok: true, items: mergedItems, addedItems, nextPageToken: plRes.nextPageToken || '' };
+}
+
+function updateLiveChannelInfiniteSentinel(loading, totalLoaded, hasMore) {
+  const sentinel = document.getElementById('liveChannelInfiniteSentinel');
+  if (!sentinel) return;
+  sentinel.classList.toggle('loading', Boolean(loading));
+  if (loading) {
+    sentinel.innerHTML = `<span class="live-inf-spinner"></span><span>Đang tự động tải thêm video trực tiếp từ kênh... (đã có ${totalLoaded} video)</span>`;
+  } else if (hasMore) {
+    sentinel.innerHTML = `<span>↓ Cuộn xuống để tự tải tiếp video của kênh... (đang hiện ${totalLoaded} video)</span>`;
+  } else {
+    sentinel.innerHTML = `✓ Đã tải toàn bộ ${totalLoaded} video của kênh này.`;
+  }
+}
+
+function setupLiveChannelInfiniteScroll() {
+  if (liveChannelInfiniteObserver) {
+    liveChannelInfiniteObserver.disconnect();
+    liveChannelInfiniteObserver = null;
+  }
+  const sentinel = document.getElementById('liveChannelInfiniteSentinel');
+  if (!sentinel || !activeLiveChannelName) return;
+  if (!['featured', 'live', 'shorts'].includes(activeChannelTab)) return;
+
+  const meta = channelDirCache[activeLiveChannelName] || {};
+  const cached = meta.channelId ? liveChannelVideosCache.get(meta.channelId) : null;
+  if (!cached || !cached.nextPageToken) return;
+
+  if (typeof IntersectionObserver !== 'undefined') {
+    liveChannelInfiniteObserver = new IntersectionObserver((entries) => {
+      if (entries.some(e => e.isIntersecting)) {
+        loadMoreActiveChannelLiveVideos();
+      }
+    }, { rootMargin: '550px 0px', threshold: 0.01 });
+    liveChannelInfiniteObserver.observe(sentinel);
+  }
+}
+
+function maybeTriggerChannelInfiniteScroll() {
+  if (!activeLiveChannelName || isLoadingMoreChannelLive) return;
+  if (!['featured', 'live', 'shorts'].includes(activeChannelTab)) return;
+  const sentinel = document.getElementById('liveChannelInfiniteSentinel');
+  if (!sentinel) return;
+  const meta = channelDirCache[activeLiveChannelName] || {};
+  const cached = meta.channelId ? liveChannelVideosCache.get(meta.channelId) : null;
+  if (!cached || !cached.nextPageToken) return;
+  const rect = sentinel.getBoundingClientRect();
+  if (rect.top <= window.innerHeight + 550) {
+    loadMoreActiveChannelLiveVideos();
+  }
+}
+
+async function loadLiveVideosForActiveChannel(forceRefresh = false, appendNextPage = false) {
+  if (appendNextPage) {
+    return loadMoreActiveChannelLiveVideos();
+  }
+  const chName = activeLiveChannelName;
+  if (!chName) return;
+  const sessionId = ++liveChannelSessionCounter;
+  liveChannelEmptyStreak = 0;
+
+  if (!ytPublicApiKey && !hasValidYouTubeToken()) {
+    renderActiveChannelPanel('', 'Chưa cài Khóa YouTube API Vĩnh Viễn hoặc chưa đăng nhập Google. Hãy vào Đồng Bộ YouTube để dán Khóa API 1 lần hoặc chuyển sang tab "📂 Đã Lưu Trong Kho".');
+    return;
+  }
+
+  try {
+    const meta = channelDirCache[chName] || {};
+    const existing = meta.channelId ? liveChannelVideosCache.get(meta.channelId) : null;
+    if (!forceRefresh && existing && existing.items.length > 0 && (Date.now() - existing.fetchedAt) < 5 * 60 * 1000) {
+      renderActiveChannelPanel();
+      return;
+    }
+
+    renderActiveChannelPanel(`Đang tải video mới nhất & Live trực tiếp từ "${meta.title || chName}"...`);
+    const result = await fetchChannelLiveUploads(chName, { forceRefresh, appendNextPage: false, maxResults: 25 });
+    if (sessionId !== liveChannelSessionCounter) return;
+
+    if (!result.ok) {
+      renderActiveChannelPanel('', result.error || `Không tải được kênh "${chName}".`);
+      return;
+    }
+    renderActiveChannelPanel();
+  } catch (err) {
+    if (sessionId !== liveChannelSessionCounter) return;
+    renderActiveChannelPanel('', `Không tải được kênh trực tiếp từ YouTube: ${(err && err.message) || 'Lỗi mạng'}`);
+  }
+}
+
+function reloadActiveChannelLive(forceRefresh = true) {
+  if (!activeLiveChannelName) return;
+  if (activeChannelTab === 'saved' || activeChannelTab === 'about') activeChannelTab = 'featured';
+  loadLiveVideosForActiveChannel(forceRefresh, false);
+}
+
+// Seamless zero-flicker infinite scroll append for full in-site YouTube channel!
+async function loadMoreActiveChannelLiveVideos() {
+  const chName = activeLiveChannelName;
+  if (!chName || isLoadingMoreChannelLive) return;
+  if (!['featured', 'live', 'shorts'].includes(activeChannelTab)) return;
+  if (!ytPublicApiKey && !hasValidYouTubeToken()) return;
+
+  const meta = channelDirCache[chName] || {};
+  const existing = meta.channelId ? liveChannelVideosCache.get(meta.channelId) : null;
+  if (!existing || !existing.nextPageToken) return;
+
+  const sessionId = liveChannelSessionCounter;
+  const tabAtStart = activeChannelTab;
+  isLoadingMoreChannelLive = true;
+  updateLiveChannelInfiniteSentinel(true, existing.items.length, true);
+
+  try {
+    const result = await fetchChannelLiveUploads(chName, { forceRefresh: false, appendNextPage: true, maxResults: 25 });
+    if (sessionId !== liveChannelSessionCounter || activeLiveChannelName !== chName || activeChannelTab !== tabAtStart) return;
+    if (!result.ok) {
+      updateLiveChannelInfiniteSentinel(false, existing.items.length, false);
+      return;
+    }
+
+    const allItems = result.items || [];
+    const added = result.addedItems || [];
+    const hasMore = Boolean(result.nextPageToken);
+    const savedMatcher = buildSavedVideoMatcher();
+
+    // Update tab counters & filter counters in-place without flashing the screen!
+    const liveTabBtn = document.getElementById('chTabLiveBtn');
+    if (liveTabBtn) liveTabBtn.innerText = `🎬 Tất Cả Video Live (${allItems.length})`;
+    const shortsCount = allItems.filter(v => v.isShort).length;
+    const shortsTabBtn = document.getElementById('chTabShortsBtn');
+    if (shortsTabBtn) shortsTabBtn.innerText = `⚡ Shorts (${shortsCount})`;
+    const shortsSubLabel = document.getElementById('chShortsSubLabel');
+    if (shortsSubLabel) shortsSubLabel.innerText = `⚡ Video ngắn (Shorts) của kênh đã tải (${shortsCount})`;
+    const featCountEl = document.getElementById('chFeaturedLoadedCount');
+    if (featCountEl) featCountEl.innerText = `Đã tải ${allItems.length} video`;
+    const allFilterBtn = document.getElementById('chFilterAllBtn');
+    if (allFilterBtn) allFilterBtn.innerText = `Tất cả (${allItems.length})`;
+    const liveFilterBtn = document.getElementById('chFilterLiveBtn');
+    if (liveFilterBtn) liveFilterBtn.innerText = `🔴 Live (${allItems.filter(v => v.isLiveNow).length})`;
+    const unsavedFilterBtn = document.getElementById('chFilterUnsavedBtn');
+    if (unsavedFilterBtn) unsavedFilterBtn.innerText = `🆕 Chưa lưu (${allItems.filter(v => !savedMatcher.has(v)).length})`;
+
+    const gridEl = document.getElementById('liveChannelMainGrid');
+    const canAppendInPlace = gridEl && (activeChannelTab === 'featured' || activeChannelTab === 'shorts' || (activeChannelTab === 'live' && activeLiveChannelSort === 'newest'));
+
+    let appendedMatches = 0;
+    if (canAppendInPlace) {
+      const lq = activeLiveChannelSearch.toLowerCase().trim();
+      const matchingNew = added.filter(v => {
+        if (activeChannelTab === 'shorts') return v.isShort;
+        if (activeChannelTab === 'live') {
+          if (activeLiveChannelFilter === 'live' && !v.isLiveNow) return false;
+          if (activeLiveChannelFilter === 'unsaved' && savedMatcher.has(v)) return false;
+          if (activeLiveChannelFilter === 'over1h' && (v.seconds || 0) < 3600) return false;
+          if (activeLiveChannelFilter === 'shorts' && !v.isShort) return false;
+          if (lq && !(v.title || '').toLowerCase().includes(lq)) return false;
+        }
+        return true;
+      });
+      appendedMatches = matchingNew.length;
+      if (matchingNew.length > 0) {
+        const emptyMsg = document.getElementById('liveChannelEmptyMsg');
+        if (emptyMsg) emptyMsg.remove();
+        const cardsHtml = matchingNew.map((v, idx) => renderLiveVideoCardHtml({ ...v, isSavedInTarget: savedMatcher.has(v) }, allItems.length + idx, false)).join('');
+        gridEl.insertAdjacentHTML('beforeend', cardsHtml);
+      }
+      updateLiveChannelInfiniteSentinel(false, allItems.length, hasMore);
+    } else {
+      // Non-chronological sort ('views' or 'longest'): re-render while preserving scroll position
+      const prevY = window.scrollY;
+      renderActiveChannelPanel();
+      window.scrollTo(0, prevY);
+      appendedMatches = added.length;
+    }
+
+    if (appendedMatches === 0 && hasMore) {
+      liveChannelEmptyStreak++;
+    } else {
+      liveChannelEmptyStreak = 0;
+    }
+
+    // If sentinel is STILL in viewport (e.g., tall screen or Shorts filter had 0 matches in batch), continue smoothly (guarded up to 4 empty pages)!
+    if (hasMore && liveChannelEmptyStreak < 4) {
+      setTimeout(() => maybeTriggerChannelInfiniteScroll(), 120);
+    }
+  } catch (err) {
+    console.warn('[ChannelInfiniteScroll] Load more warning:', err && err.message);
+    updateLiveChannelInfiniteSentinel(false, existing.items.length, false);
+  } finally {
+    isLoadingMoreChannelLive = false;
+  }
+}
+
+function setLiveChannelFilter(f) {
+  activeLiveChannelFilter = f;
+  renderActiveChannelPanel();
+}
+
+function filterLiveChannelVideos(q) {
+  activeLiveChannelSearch = q || '';
+  renderActiveChannelPanel();
+}
+
+function openLiveVideoInModal(vidId) {
+  const liveObj = liveVideoObjLookup.get(vidId);
+  if (liveObj) {
+    openVideoModal(liveObj, 1);
+    return;
+  }
+  openVideoById(vidId, 1);
+}
+
+function saveLiveVideoToRepo(vidId, event) {
+  if (event) event.stopPropagation();
+  const liveObj = liveVideoObjLookup.get(vidId);
+  if (!liveObj) return;
+
+  const savedMatcher = buildSavedVideoMatcher();
+  if (savedMatcher.has(liveObj)) {
+    document.querySelectorAll(`.live-save-btn[data-save-vid="${vidId}"]`).forEach(btn => btn.remove());
+    showToast('Video này đã có sẵn trong kho rồi!', 'ℹ️');
+    return;
+  }
+
+  const targetKey = getEffectiveLiveSaveTargetRepo();
+  const cur = getRepoData(targetKey);
+
+  // Remove from deleted list if user previously deleted it
+  if (deletedItemIdsByRepo[targetKey] && deletedItemIdsByRepo[targetKey].includes(vidId)) {
+    deletedItemIdsByRepo[targetKey] = deletedItemIdsByRepo[targetKey].filter(id => id !== vidId);
+    saveDeletedItemIdsToStorageAndCloud();
+  }
+
+  const toSave = {
+    title: liveObj.title,
+    duration: liveObj.duration === 'LIVE' ? '00:00' : liveObj.duration,
+    seconds: liveObj.seconds || 0,
+    vid_id: liveObj.vid_id,
+    channel: liveObj.channel,
+    link: liveObj.link,
+    thumb: liveObj.thumb,
+    thumb_high: liveObj.thumb_high,
+    genre: liveObj.genre,
+    desc: (liveObj.desc || '').slice(0, 400)
+  };
+
+  const next = [toSave, ...cur].sort((a, b) => (b.seconds || 0) - (a.seconds || 0));
+  saveRepoData(targetKey, next, false);
+  showToast(`➕ Đã lưu "${liveObj.title.slice(0, 48)}..." vào ${repoMeta[targetKey]?.name || targetKey}!`, '✅');
+
+  renderChannelRail();
+  // Remove the save button cleanly in-place (preserving infinite scroll position!)
+  document.querySelectorAll(`.live-save-btn[data-save-vid="${vidId}"]`).forEach(btn => btn.remove());
+  if (liveFeedMode) {
+    const prevY = window.scrollY;
+    renderLiveFeedPanel();
+    window.scrollTo(0, prevY);
+  } else if (activeLiveChannelName) {
+    const meta = channelDirCache[activeLiveChannelName] || {};
+    const cached = meta.channelId ? liveChannelVideosCache.get(meta.channelId) : null;
+    const updatedMatcher = buildSavedVideoMatcher();
+    const unsavedBtn = document.getElementById('chFilterUnsavedBtn');
+    if (unsavedBtn && cached) {
+      unsavedBtn.innerText = `🆕 Chưa lưu (${cached.items.filter(v => !updatedMatcher.has(v)).length})`;
+    }
+    const savedTabBtn = document.getElementById('chTabSavedBtn');
+    if (savedTabBtn) {
+      savedTabBtn.innerText = `📂 Đã Lưu Trong Kho (${getSavedVideosForChannel(activeLiveChannelName, true).length})`;
+    }
+  }
+}
+
+// ================== ALL-CHANNELS LIVE STREAM FEED ==================
+async function openAllChannelsLiveFeed() {
+  closeChannelRailDrawer();
+  activeLiveChannelName = '';
+  liveFeedMode = true;
+  showOnlyFav = false;
+  renderChannelRail();
+  renderLiveFeedPanel();
+  updateDiscordTopbar();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+
+  if (liveFeedItemsMap.size === 0) {
+    await scanVisibleChannelsLive(true, 15);
+  }
+}
+
+function setLiveFeedFilter(f) {
+  liveFeedFilter = f;
+  renderLiveFeedPanel();
+}
+
+async function scanMoreChannelsIntoLiveFeed() {
+  await scanVisibleChannelsLive(true, 25);
+}
+
+function renderLiveFeedPanel() {
+  const panel = document.getElementById('liveChannelPanelContainer');
+  const displayArea = document.getElementById('contentDisplayArea');
+  if (!panel || !liveFeedMode) return;
+
+  const savedMatcher = buildSavedVideoMatcher();
+  const allItems = Array.from(liveFeedItemsMap.values()).sort((a, b) => {
+    if (a.isLiveNow !== b.isLiveNow) return a.isLiveNow ? -1 : 1;
+    return Date.parse(b.publishedAt || 0) - Date.parse(a.publishedAt || 0);
+  });
+
+  const filtered = allItems.filter(v => {
+    if (liveFeedFilter === 'live' && !v.isLiveNow) return false;
+    if (liveFeedFilter === 'unsaved' && savedMatcher.has(v)) return false;
+    if (liveFeedFilter === 'over1h' && (v.seconds || 0) < 3600) return false;
+    return true;
+  });
+
+  const liveCount = allItems.filter(v => v.isLiveNow).length;
+  const unsavedCount = allItems.filter(v => !savedMatcher.has(v)).length;
+
+  panel.style.display = 'block';
+  panel.innerHTML = `
+    <div class="live-ch-panel">
+      <div class="live-ch-header">
+        <div class="live-ch-identity">
+          <div class="live-ch-big-avatar ${liveCount > 0 ? 'is-live' : ''}" style="background:linear-gradient(135deg,#dc2626,#7c3aed);">📡</div>
+          <div class="live-ch-title-wrap">
+            <h2>
+              <span>📡 Live Feed Trực Tiếp Từ Các Kênh Đã Lưu</span>
+              ${liveCount > 0 ? `<span class="ch-live-pill" style="font-size:0.72rem; padding:3px 8px;">🔴 ${liveCount} ĐANG LIVE</span>` : ''}
+            </h2>
+            <div class="live-ch-meta-line">
+              <span>Tổng hợp video mới đăng &amp; phát trực tiếp theo thời gian thực từ các kênh bạn lưu</span>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn-action-hero highlight" style="padding:7px 13px; font-size:0.8rem;" onclick="scanMoreChannelsIntoLiveFeed()">🔄 Quét Live (+25 kênh)</button>
+          <button type="button" class="btn-action-hero btn-danger-hero" style="padding:7px 12px; font-size:0.8rem;" onclick="exitChannelLiveView()">✕ Đóng Live Feed</button>
+        </div>
+      </div>
+
+      <div class="live-filter-row">
+        <button type="button" class="yt-sort-pill ${liveFeedFilter === 'all' ? 'active' : ''}" onclick="setLiveFeedFilter('all')">Tất cả (${allItems.length})</button>
+        <button type="button" class="yt-sort-pill ${liveFeedFilter === 'live' ? 'active' : ''}" onclick="setLiveFeedFilter('live')">🔴 Đang Live (${liveCount})</button>
+        <button type="button" class="yt-sort-pill ${liveFeedFilter === 'unsaved' ? 'active' : ''}" onclick="setLiveFeedFilter('unsaved')">🆕 Video Mới Chưa Lưu (${unsavedCount})</button>
+        <button type="button" class="yt-sort-pill ${liveFeedFilter === 'over1h' ? 'active' : ''}" onclick="setLiveFeedFilter('over1h')">⏳ Trên 1 Giờ</button>
+        <div style="margin-left:auto; display:flex; align-items:center; gap:6px; font-size:0.76rem; color:var(--text-muted);">
+          <span>Lưu nhanh vào:</span>
+          <select id="liveSaveTargetRepoSelect" onchange="changeLiveSaveTargetRepo(this.value)" style="background:rgba(6,10,22,0.9); border:1px solid rgba(56,189,248,0.35); color:#fff; border-radius:7px; padding:4px 8px; font-size:0.76rem;">
+            ${buildTargetRepoSelectOptionsHtml()}
+          </select>
+        </div>
+      </div>
+
+      ${isScanningChannelsLive
+        ? `<div style="padding:20px; text-align:center; color:var(--primary); font-weight:700;">⏳ Đang quét trực tiếp video mới &amp; livestream từ YouTube...</div>`
+        : (filtered.length === 0
+            ? `<div style="padding:28px; text-align:center; color:var(--text-muted); font-size:0.86rem;">Chưa có video nào khớp bộ lọc. Bấm <strong>🔄 Quét Live</strong> hoặc bấm trực tiếp vào bất kỳ kênh nào ở cột bên phải!</div>`
+            : `<div class="live-video-grid">${filtered.map((v, idx) => renderLiveVideoCardHtml({ ...v, isSavedInTarget: savedMatcher.has(v) }, idx + 1, false)).join('')}</div>`
+          )
+      }
+    </div>
+  `;
+
+  if (displayArea) displayArea.style.display = 'none';
+  setRepoChromeHiddenForLive(true);
+  if (window.HyuFX) window.HyuFX.observeNewCards(panel);
+}
+
+function initChannelRailLiveEngine() {
+  if (channelRailCollapsed && window.innerWidth > 1220) {
+    document.body.classList.add('channel-rail-collapsed');
+  }
+  const railBtn = document.getElementById('btnTopbarMemberRail');
+  if (railBtn) railBtn.classList.toggle('active', !channelRailCollapsed);
+  updateChannelRailLiveFooter(liveAutoRefreshEnabled ? '🟢 Sẵn sàng Live YouTube' : '⏸️ Tự quét Live: TẮT');
+  renderChannelRail();
+  scheduleChannelRailHydration(false);
+
+  // Seamless infinite scroll for the Right Discord Channel List!
+  const railScroll = document.getElementById('channelRailList');
+  if (railScroll && !railScroll.dataset.infBound) {
+    railScroll.dataset.infBound = '1';
+    railScroll.addEventListener('scroll', () => {
+      if (railScroll.scrollTop + railScroll.clientHeight >= railScroll.scrollHeight - 180) {
+        const total = buildChannelRoster().length;
+        if (channelRailRenderLimit < total) {
+          const prevTop = railScroll.scrollTop;
+          channelRailRenderLimit += 120;
+          renderChannelRail();
+          railScroll.scrollTop = prevTop;
+        }
+      }
+    }, { passive: true });
+  }
+
+  // Passive window scroll fallback for Full In-Site Channel Infinite Scroll!
+  window.addEventListener('scroll', () => {
+    maybeTriggerChannelInfiniteScroll();
+  }, { passive: true });
+
+  if (liveAutoRefreshTimer) clearInterval(liveAutoRefreshTimer);
+  liveAutoRefreshTimer = setInterval(() => {
+    if (liveAutoRefreshEnabled && document.visibilityState === 'visible' && (ytPublicApiKey || hasValidYouTubeToken())) {
+      scanVisibleChannelsLive(false, 12);
+    }
+  }, 5 * 60 * 1000);
+}
+
+// Initialization
+renderSidebarRepos();
+updateNavBadges();
+switchRepo(currentRepo);
+listenToCloudRepos();
+initFirebaseAuthListener();
+initAutoSyncEngine();
+initChannelRailLiveEngine();
+ensureDefaultReposLoaded(true);
