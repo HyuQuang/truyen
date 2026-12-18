@@ -381,12 +381,17 @@
 
   .hub-top-row {
     display: grid;
-    grid-template-columns: 1fr 260px 170px auto;
-    gap: 12px;
+    grid-template-columns: minmax(210px, 1fr) 220px 155px auto;
+    gap: 10px;
     margin-bottom: 14px;
+  }
+  @media (max-width: 1540px) {
+    .hub-top-row { grid-template-columns: 1fr 1fr auto; }
+    .hub-top-row .search-box { grid-column: 1 / -1; }
   }
   @media (max-width: 1100px) {
     .hub-top-row { grid-template-columns: 1fr 1fr; }
+    .hub-top-row .search-box { grid-column: 1 / -1; }
   }
   @media (max-width: 650px) {
     .hub-top-row { grid-template-columns: 1fr; }
@@ -574,8 +579,8 @@
   /* ================== VIDEO GRID & LIST ================== */
   .video-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-    gap: 20px;
+    grid-template-columns: repeat(auto-fill, minmax(275px, 1fr));
+    gap: 18px;
   }
 
   .card {
@@ -3010,6 +3015,647 @@
     outline: none;
   }
   .yt-apikey-input:focus { border-color: var(--primary); }
+
+  /* ================== DISCORD-STYLE RIGHT CHANNEL RAIL & LIVE STREAM ================== */
+  :root {
+    --right-rail-width: 268px;
+  }
+
+  main.main-viewport {
+    margin-right: var(--right-rail-width);
+    width: calc(100% - var(--sidebar-width) - var(--right-rail-width));
+    transition: margin-left 0.3s ease, margin-right 0.3s ease, width 0.3s ease;
+  }
+
+  body.channel-rail-collapsed main.main-viewport {
+    margin-right: 0;
+    width: calc(100% - var(--sidebar-width));
+  }
+
+  .back-to-top {
+    right: calc(var(--right-rail-width) + 22px);
+  }
+  body.channel-rail-collapsed .back-to-top {
+    right: 22px;
+  }
+  .hyu-toast {
+    right: calc(var(--right-rail-width) + 22px);
+  }
+  body.channel-rail-collapsed .hyu-toast {
+    right: 22px;
+  }
+
+  aside.channel-rail {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    right: 0;
+    width: var(--right-rail-width);
+    background: #090d18;
+    border-left: 1px solid var(--border-subtle);
+    display: flex;
+    flex-direction: column;
+    z-index: 98;
+    backdrop-filter: blur(20px);
+    transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  body.channel-rail-collapsed aside.channel-rail {
+    transform: translateX(100%);
+  }
+
+  .ch-rail-header {
+    padding: 14px 12px 10px;
+    border-bottom: 1px solid var(--border-subtle);
+    background: rgba(11, 16, 30, 0.92);
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    flex-shrink: 0;
+  }
+
+  .ch-rail-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .ch-rail-title {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 0.86rem;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    color: #f8fafc;
+    text-transform: uppercase;
+  }
+
+  .ch-live-pulse {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #ef4444;
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.75);
+    animation: chLivePulse 1.8s infinite;
+    flex-shrink: 0;
+  }
+
+  @keyframes chLivePulse {
+    0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+    70% { box-shadow: 0 0 0 7px rgba(239, 68, 68, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+  }
+
+  .ch-rail-total-pill {
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(56, 189, 248, 0.14);
+    color: var(--primary);
+    border: 1px solid rgba(56, 189, 248, 0.25);
+  }
+
+  .ch-rail-icon-btn {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    color: var(--text-secondary);
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 0.82rem;
+    transition: all 0.15s ease;
+  }
+  .ch-rail-icon-btn:hover {
+    background: rgba(56, 189, 248, 0.16);
+    border-color: rgba(56, 189, 248, 0.35);
+    color: #fff;
+  }
+
+  .ch-scope-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    padding: 3px;
+    background: rgba(2, 6, 23, 0.75);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 9px;
+  }
+
+  .ch-scope-tab {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 5px 6px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .ch-scope-tab:hover { color: var(--text-primary); }
+  .ch-scope-tab.active {
+    background: rgba(56, 189, 248, 0.18);
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(14, 165, 233, 0.2);
+  }
+
+  .ch-rail-search-wrap {
+    position: relative;
+  }
+  .ch-rail-search {
+    width: 100%;
+    background: rgba(2, 6, 23, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    color: #f8fafc;
+    border-radius: 8px;
+    padding: 7px 26px 7px 10px;
+    font-size: 0.77rem;
+    outline: none;
+    transition: border-color 0.15s ease;
+  }
+  .ch-rail-search:focus { border-color: var(--primary); }
+  .ch-rail-search::placeholder { color: var(--text-muted); }
+
+  .ch-rail-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .ch-rail-act-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text-secondary);
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.16s ease;
+  }
+  .ch-rail-act-btn:hover {
+    background: rgba(56, 189, 248, 0.14);
+    border-color: rgba(56, 189, 248, 0.35);
+    color: #fff;
+  }
+  .ch-rail-act-btn.live-active {
+    background: linear-gradient(135deg, rgba(239, 68, 68, 0.28), rgba(244, 63, 94, 0.18));
+    border-color: rgba(239, 68, 68, 0.55);
+    color: #fecaca;
+  }
+
+  .ch-rail-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 8px 16px;
+    scrollbar-width: thin;
+  }
+
+  /* Discord Role / Presence Group Header */
+  .ch-group-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    padding: 12px 8px 5px;
+    user-select: none;
+  }
+  .ch-group-label:first-child { padding-top: 4px; }
+  .ch-group-label.group-live { color: #f87171; }
+  .ch-group-label.group-fresh { color: #34d399; }
+
+  /* Discord Member Row */
+  .ch-member-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 8px;
+    margin-bottom: 2px;
+    border-radius: 8px;
+    cursor: pointer;
+    position: relative;
+    transition: background 0.14s ease, transform 0.12s ease;
+    border: 1px solid transparent;
+  }
+  .ch-member-row:hover {
+    background: rgba(148, 163, 184, 0.11);
+  }
+  .ch-member-row.active {
+    background: rgba(56, 189, 248, 0.15);
+    border-color: rgba(56, 189, 248, 0.3);
+  }
+  .ch-member-row.active::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 7px;
+    bottom: 7px;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: var(--primary);
+  }
+  .ch-member-row.is-live {
+    background: rgba(239, 68, 68, 0.08);
+  }
+  .ch-member-row.is-live:hover {
+    background: rgba(239, 68, 68, 0.16);
+  }
+
+  .ch-avatar-wrap {
+    position: relative;
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+  }
+  .ch-avatar-img,
+  .ch-avatar-fallback {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    object-fit: cover;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.8rem;
+    font-weight: 800;
+    color: #fff;
+    background: linear-gradient(135deg, #1d4ed8, #7c3aed);
+  }
+  .ch-member-row.is-live .ch-avatar-img,
+  .ch-member-row.is-live .ch-avatar-fallback {
+    box-shadow: 0 0 0 2px #ef4444;
+  }
+
+  /* Discord Presence Dot with Dark Cutout Ring */
+  .ch-status-dot {
+    position: absolute;
+    bottom: -1px;
+    right: -1px;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    border: 2.5px solid #090d18;
+    background: #475569;
+  }
+  .ch-status-dot.status-live {
+    background: #ef4444;
+    box-shadow: 0 0 6px rgba(239, 68, 68, 0.9);
+  }
+  .ch-status-dot.status-fresh {
+    background: #22c55e;
+    box-shadow: 0 0 6px rgba(34, 197, 94, 0.7);
+  }
+  .ch-status-dot.status-active {
+    background: #38bdf8;
+  }
+  .ch-status-dot.status-idle {
+    background: #475569;
+  }
+
+  .ch-member-info {
+    min-width: 0;
+    flex: 1;
+  }
+  .ch-member-name {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #cbd5e1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.25;
+  }
+  .ch-member-row:hover .ch-member-name,
+  .ch-member-row.active .ch-member-name {
+    color: #ffffff;
+  }
+  .ch-member-row.is-live .ch-member-name {
+    color: #fca5a5;
+    font-weight: 700;
+  }
+
+  .ch-member-activity {
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 1px;
+  }
+  .ch-member-row.is-live .ch-member-activity { color: #f87171; }
+  .ch-member-row.is-fresh .ch-member-activity { color: #6ee7b7; }
+
+  .ch-count-pill {
+    font-size: 0.67rem;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text-muted);
+    flex-shrink: 0;
+  }
+  .ch-member-row.active .ch-count-pill {
+    background: rgba(56, 189, 248, 0.22);
+    color: #7dd3fc;
+  }
+  .ch-live-pill {
+    font-size: 0.62rem;
+    font-weight: 900;
+    letter-spacing: 0.05em;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: #ef4444;
+    color: #fff;
+    flex-shrink: 0;
+    animation: chLivePulse 1.8s infinite;
+  }
+
+  .ch-rail-footer {
+    padding: 9px 12px;
+    border-top: 1px solid var(--border-subtle);
+    background: rgba(6, 10, 20, 0.95);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    flex-shrink: 0;
+  }
+
+  .ch-rail-reopen-btn {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    z-index: 95;
+    display: none;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 13px;
+    border-radius: 999px;
+    background: rgba(9, 13, 24, 0.92);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    color: #fff;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(12px);
+    transition: all 0.2s ease;
+  }
+  .ch-rail-reopen-btn:hover {
+    background: rgba(14, 165, 233, 0.22);
+    border-color: var(--primary);
+    transform: translateY(-1px);
+  }
+  body.channel-rail-collapsed .ch-rail-reopen-btn {
+    display: inline-flex;
+  }
+
+  .ch-rail-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.62);
+    backdrop-filter: blur(4px);
+    z-index: 96;
+    display: none;
+  }
+  .ch-rail-backdrop.active { display: block; }
+
+  /* ================== LIVE CHANNEL DIRECT STREAM PANEL ================== */
+  .live-ch-panel {
+    background: linear-gradient(135deg, rgba(14, 21, 38, 0.95), rgba(10, 14, 27, 0.95));
+    border: 1px solid rgba(56, 189, 248, 0.24);
+    border-radius: var(--radius-lg);
+    padding: 20px 22px;
+    margin-bottom: 22px;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.4);
+  }
+  .live-video-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+    gap: 18px;
+  }
+
+  .live-ch-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding-bottom: 16px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    margin-bottom: 14px;
+  }
+
+  .live-ch-identity {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+  }
+
+  .live-ch-big-avatar {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    object-fit: cover;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.4rem;
+    font-weight: 800;
+    color: #fff;
+    background: linear-gradient(135deg, #0ea5e9, #6366f1);
+    border: 2px solid rgba(56, 189, 248, 0.45);
+  }
+  .live-ch-big-avatar.is-live {
+    border-color: #ef4444;
+    box-shadow: 0 0 18px rgba(239, 68, 68, 0.55);
+  }
+
+  .live-ch-title-wrap h2 {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 1.2rem;
+    font-weight: 800;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .live-ch-meta-line {
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    margin-top: 4px;
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .live-ch-tabs-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+
+  .live-mode-tabs {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .live-mode-tab {
+    padding: 8px 14px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text-secondary);
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.16s ease;
+  }
+  .live-mode-tab:hover { background: rgba(255, 255, 255, 0.09); color: #fff; }
+  .live-mode-tab.active-live {
+    background: linear-gradient(135deg, rgba(239, 68, 68, 0.25), rgba(244, 63, 94, 0.16));
+    border-color: rgba(239, 68, 68, 0.55);
+    color: #fff;
+  }
+  .live-mode-tab.active-saved {
+    background: rgba(56, 189, 248, 0.18);
+    border-color: rgba(56, 189, 248, 0.45);
+    color: #fff;
+  }
+
+  .live-filter-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+
+  .live-badge-floating {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 4;
+    padding: 4px 9px;
+    border-radius: 7px;
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    backdrop-filter: blur(8px);
+  }
+  .live-badge-floating.broadcast-live {
+    background: rgba(220, 38, 38, 0.94);
+    color: #fff;
+    box-shadow: 0 0 14px rgba(239, 68, 68, 0.65);
+  }
+  .live-badge-floating.broadcast-new {
+    background: rgba(16, 185, 129, 0.92);
+    color: #022c22;
+  }
+  .live-badge-floating.broadcast-saved {
+    background: rgba(15, 23, 42, 0.85);
+    color: #7dd3fc;
+    border: 1px solid rgba(56, 189, 248, 0.4);
+  }
+
+  .live-save-btn {
+    padding: 5px 10px;
+    border-radius: 7px;
+    border: 1px solid rgba(16, 185, 129, 0.45);
+    background: rgba(16, 185, 129, 0.16);
+    color: #6ee7b7;
+    font-size: 0.74rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .live-save-btn:hover {
+    background: #10b981;
+    color: #022c22;
+  }
+  .live-save-btn.already-saved {
+    border-color: rgba(56, 189, 248, 0.35);
+    background: rgba(56, 189, 248, 0.12);
+    color: #7dd3fc;
+    cursor: default;
+  }
+
+  .ch-rail-more-btn {
+    width: 100%;
+    margin-top: 8px;
+    padding: 7px 10px;
+    border-radius: 8px;
+    border: 1px dashed rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--text-secondary);
+    font-size: 0.74rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .ch-rail-more-btn:hover {
+    border-color: var(--primary);
+    color: #fff;
+    background: rgba(56, 189, 248, 0.1);
+  }
+
+  @media (max-width: 1200px) {
+    main.main-viewport {
+      margin-right: 0;
+      width: calc(100% - var(--sidebar-width));
+    }
+    .back-to-top, .hyu-toast { right: 22px; }
+    aside.channel-rail {
+      transform: translateX(100%);
+      box-shadow: -16px 0 40px rgba(0, 0, 0, 0.65);
+    }
+    aside.channel-rail.mobile-open {
+      transform: translateX(0);
+    }
+    .ch-rail-reopen-btn {
+      display: inline-flex;
+    }
+  }
+  @media (max-width: 900px) {
+    main.main-viewport {
+      margin-left: 0;
+      margin-right: 0;
+      width: 100%;
+    }
+    .ch-rail-reopen-btn {
+      display: none !important;
+    }
+  }
 </style>
 <!-- Firebase Realtime Database & Auth SDK (v9 compat) -->
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
@@ -3132,10 +3778,16 @@
   <div class="mobile-nav-bar">
     <button class="btn-mobile-menu" onclick="toggleMobileSidebar()">☰ Kho Nội Dung</button>
     <div style="font-weight: 800; font-size: 0.95rem; color:var(--primary);">HYU MULTIVERSE</div>
-    <button class="btn-mobile-menu" onclick="openYouTubeHub()" title="Đồng bộ YouTube">📺</button>
+    <div style="display:flex; gap:6px; align-items:center;">
+      <button class="btn-mobile-menu" onclick="openYouTubeHub()" title="Đồng bộ YouTube">📺</button>
+      <button class="btn-mobile-menu" onclick="toggleChannelRail()" title="Danh sách kênh Live">👥</button>
+    </div>
   </div>
 
   <div class="content-container">
+    <!-- Live Channel Direct Stream / Feed Panel (Top Focus when active) -->
+    <div id="liveChannelPanelContainer" style="display:none;"></div>
+
     <!-- Hero Banner -->
     <div class="repo-hero-banner">
       <div class="repo-title-col">
@@ -3247,6 +3899,55 @@
     </footer>
   </div>
 </main>
+
+<!-- ================== DISCORD-STYLE RIGHT CHANNEL SIDEBAR ================== -->
+<div class="ch-rail-backdrop" id="channelRailBackdrop" onclick="closeChannelRailDrawer()"></div>
+
+<button type="button" class="ch-rail-reopen-btn" id="channelRailReopenBtn" onclick="toggleChannelRail()" title="Mở cột kênh YouTube Live">
+  <span class="ch-live-pulse"></span>
+  <span>👥 Kênh Live</span>
+  <span class="ch-rail-total-pill" id="channelRailReopenCount">0</span>
+</button>
+
+<aside class="channel-rail" id="channelRail" aria-label="Danh sách kênh YouTube Live">
+  <div class="ch-rail-header">
+    <div class="ch-rail-title-row">
+      <div class="ch-rail-title">
+        <span class="ch-live-pulse" id="channelRailLivePulse"></span>
+        <span>Kênh Live</span>
+        <span class="ch-rail-total-pill" id="channelRailTotalCount">0</span>
+      </div>
+      <div style="display:flex; gap:4px;">
+        <button type="button" class="ch-rail-icon-btn" id="channelRailScanBtn" onclick="scanVisibleChannelsLive(true)" title="Quét trạng thái Live & video mới trực tiếp từ YouTube">🔄</button>
+        <button type="button" class="ch-rail-icon-btn" onclick="toggleChannelRail()" title="Thu gọn / Mở cột kênh">⟩</button>
+      </div>
+    </div>
+
+    <div class="ch-scope-tabs">
+      <button type="button" class="ch-scope-tab active" id="chScopeRepoBtn" onclick="setChannelRailScope('repo')">📂 Kho này</button>
+      <button type="button" class="ch-scope-tab" id="chScopeAllBtn" onclick="setChannelRailScope('all')">🌐 Tất cả kho</button>
+    </div>
+
+    <div class="ch-rail-search-wrap">
+      <input type="text" id="channelRailSearchInput" class="ch-rail-search" placeholder="🔍 Tìm kênh YouTube..." oninput="filterChannelRail(this.value)">
+    </div>
+
+    <div class="ch-rail-actions">
+      <button type="button" class="ch-rail-act-btn" id="btnOpenLiveFeed" onclick="openAllChannelsLiveFeed()">📡 Live Feed</button>
+      <button type="button" class="ch-rail-act-btn" id="btnClearActiveChannel" onclick="exitChannelLiveView()" style="display:none;">✕ Bỏ chọn</button>
+      <button type="button" class="ch-rail-act-btn" id="btnQuickScanLive" onclick="scanVisibleChannelsLive(true)">🔴 Quét Live</button>
+    </div>
+  </div>
+
+  <div class="ch-rail-scroll" id="channelRailList">
+    <!-- Discord-style grouped channel rows rendered dynamically -->
+  </div>
+
+  <div class="ch-rail-footer">
+    <span id="channelRailLiveStatusText">🟢 Sẵn sàng Live YouTube</span>
+    <button type="button" onclick="toggleLiveAutoRefresh()" id="btnToggleLiveAuto" style="background:none; border:none; color:var(--primary); font-size:0.7rem; font-weight:700; cursor:pointer;" title="Bật/tắt tự quét Live mỗi 5 phút">Auto: BẬT</button>
+  </div>
+</aside>
 
 <!-- ================== MOBILE BOTTOM NAVIGATION ================== -->
 <div class="mobile-bottom-bar" id="mobileBottomBar">
@@ -3903,6 +4604,10 @@ function listenToCloudRepos() {
       updateNavBadges();
       if (typeof refreshCurrentRepoFavChipAndStats === 'function') refreshCurrentRepoFavChipAndStats();
       renderCurrentRepo();
+      if (typeof renderChannelRail === 'function') {
+        renderChannelRail();
+        scheduleChannelRailHydration(false);
+      }
     }
   }, err => {
     console.warn('Firebase repos listener error:', err && err.message);
@@ -3967,6 +4672,7 @@ function listenToCloudRepos() {
       try { localStorage.setItem('hyu_yt_public_api_key', ytPublicApiKey); } catch(e){}
       renderYouTubeAuthUI();
       updateSidebarAccountCard();
+      if (typeof scheduleChannelRailHydration === 'function') scheduleChannelRailHydration(false);
     }
     if (metaVal.autoSyncConfig && typeof metaVal.autoSyncConfig === 'object') {
       if (typeof metaVal.autoSyncConfig.enabled === 'boolean') {
@@ -3992,6 +4698,7 @@ function listenToCloudRepos() {
       } else {
         renderSidebarRepos();
         updateNavBadges();
+  if (typeof renderChannelRail === 'function') renderChannelRail();
         if (currentRepo !== 'home' && typeof refreshCurrentRepoFavChipAndStats === 'function') {
           refreshCurrentRepoFavChipAndStats();
         }
@@ -4144,6 +4851,7 @@ function saveRepoMetaToStorageAndCloud() {
   rebuildRepoMeta();
   renderSidebarRepos();
   updateNavBadges();
+  if (typeof renderChannelRail === 'function') renderChannelRail();
 
   if (cloudDb) {
     cloudDb.ref('meta/customRepos').set(customReposMeta).catch(err => {
@@ -4692,6 +5400,7 @@ function saveRepoData(repoKey, data, silentToast = false) {
     localStorage.setItem('hyu_repo_' + repoKey, JSON.stringify(data));
   } catch(e) {}
   updateNavBadges();
+  if (typeof renderChannelRail === 'function') renderChannelRail();
 
   if (cloudDb) {
     cloudDb.ref('repos/' + repoKey).set(data).then(() => {
@@ -5103,6 +5812,7 @@ function switchRepo(repoKey) {
   if (delModeBtn) delModeBtn.classList.remove('active');
   const bulkBar = document.getElementById('bulkDeleteBarContainer');
   if (bulkBar) { bulkBar.style.display = 'none'; bulkBar.innerHTML = ''; }
+  if (typeof resetChannelLiveViewState === 'function') resetChannelLiveViewState();
 
   const heroBanner = document.querySelector('.repo-hero-banner');
   const statsContainer = document.getElementById('statsBarContainer');
@@ -5128,6 +5838,10 @@ function switchRepo(repoKey) {
 
   // Close mobile sidebar if open
   closeMobileSidebar();
+  if (typeof renderChannelRail === 'function') {
+    renderChannelRail();
+    scheduleChannelRailHydration(false);
+  }
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -5546,7 +6260,10 @@ function renderCurrentRepo() {
 // ================== MODAL CONTROLS ==================
 function openVideoById(vidId, rank = 1) {
   const allData = getAllReposData();
-  const v = allData.find(item => item.vid_id === vidId);
+  let v = allData.find(item => item.vid_id === vidId);
+  if (!v && typeof liveVideoObjLookup !== 'undefined' && liveVideoObjLookup.has(vidId)) {
+    v = liveVideoObjLookup.get(vidId);
+  }
   if (v) openVideoModal(v, rank);
 }
 
@@ -6358,6 +7075,7 @@ function toggleFavVideo(e, vidId, repoKeyOverride = null) {
     showToast(`Đã lưu vào "${catObj.icon} ${catObj.name}"${rName}`, catObj.icon);
   }
   updateNavBadges();
+  if (typeof renderChannelRail === 'function') renderChannelRail();
   refreshCurrentRepoFavChipAndStats();
   if (currentRepo !== 'home' && !showOnlyFav) setupRepoControls();
   renderCurrentRepo();
@@ -6386,6 +7104,7 @@ function toggleFavComic(e, comicId, repoKeyOverride = null) {
     showToast(`Đã lưu vào "${catObj.icon} ${catObj.name}"${rName}`, catObj.icon);
   }
   updateNavBadges();
+  if (typeof renderChannelRail === 'function') renderChannelRail();
   refreshCurrentRepoFavChipAndStats();
   if (currentRepo !== 'home' && !showOnlyFav) setupRepoControls();
   renderCurrentRepo();
@@ -6952,6 +7671,7 @@ function deleteSingleItem(e, itemId, repoKeyOverride = null) {
     setupRepoControls();
     renderCurrentRepo();
     updateNavBadges();
+  if (typeof renderChannelRail === 'function') renderChannelRail();
     showToast('🗑️ Đã xóa khỏi kho & cập nhật Cloud!', '🗑️');
   }
 }
@@ -7007,6 +7727,7 @@ function executeBulkDeleteSelected() {
   setupRepoControls();
   renderCurrentRepo();
   updateNavBadges();
+  if (typeof renderChannelRail === 'function') renderChannelRail();
   showToast(`🗑️ Đã xóa ${totalRemoved} mục & đồng bộ Cloud!`, '🗑️');
 }
 
@@ -7035,6 +7756,7 @@ function clearAllItemsInCurrentRepo() {
   setupRepoControls();
   renderCurrentRepo();
   updateNavBadges();
+  if (typeof renderChannelRail === 'function') renderChannelRail();
   showToast(`💣 Đã dọn sạch toàn bộ kho "${m.name}"!`, '🗑️');
 }
 
@@ -7106,6 +7828,7 @@ async function saveAndVerifyYtPublicApiKey(inputId = 'hubYtApiKeyInput') {
   if (currentVideoObj && currentVideoObj.vid_id && document.getElementById('modalVideoOverlay')?.classList.contains('active')) {
     loadVideoModalYouTubeData(currentVideoObj.vid_id, currentVideoModalSessionId, true);
   }
+  if (typeof scheduleChannelRailHydration === 'function') scheduleChannelRailHydration(true);
   return true;
 }
 
@@ -7996,6 +8719,7 @@ async function runBackgroundAutoSync(reason = 'timer') {
 
     if (totalAdded > 0 || totalUpdated > 0) {
       updateNavBadges();
+  if (typeof renderChannelRail === 'function') renderChannelRail();
       // Gently refresh view ONLY if user is NOT currently watching a video in the modal
       const videoModalOpen = document.getElementById('modalVideoOverlay')?.classList.contains('active');
       if (!videoModalOpen) {
@@ -8073,6 +8797,7 @@ async function syncPlaylistIntoRepo(playlistId, targetRepoKey, playlistTitle = '
       switchRepo(targetRepoKey);
     } else {
       updateNavBadges();
+  if (typeof renderChannelRail === 'function') renderChannelRail();
       if (currentRepo === 'home') renderHomePage();
     }
     renderYouTubePlaylistsList();
@@ -8615,6 +9340,7 @@ function resetCurrentVideoRepo() {
       renderCurrentRepo();
     }
     updateNavBadges();
+  if (typeof renderChannelRail === 'function') renderChannelRail();
     closeSyncVideoModal();
     showToast('✅ Đã khôi phục kho về mặc định!', '🔄');
   }
@@ -8630,6 +9356,7 @@ function resetComicsRepo() {
     setupRepoControls();
     renderCurrentRepo();
     updateNavBadges();
+  if (typeof renderChannelRail === 'function') renderChannelRail();
     closeSyncComicModal();
     showToast('✅ Đã khôi phục kho truyện tranh!', '🔄');
   }
@@ -8651,6 +9378,17 @@ function clearSearch() {
 
 function handlePrimaryFilterChange(val) {
   currentPrimaryFilter = val;
+  if (repoMeta[currentRepo] && repoMeta[currentRepo].type === 'video') {
+    if (val === 'all') {
+      resetChannelLiveViewState();
+    } else {
+      activeLiveChannelName = val;
+      liveFeedMode = false;
+      activeChannelTab = 'saved';
+      renderActiveChannelPanel();
+    }
+    renderChannelRail();
+  }
   renderCurrentRepo();
 }
 
@@ -8679,6 +9417,7 @@ function resetAllFilters() {
   currentSort = 'default';
   document.getElementById('sortSelect').value = 'default';
   showOnlyFav = false;
+  resetChannelLiveViewState();
 
   document.querySelectorAll('.sidebar .nav-item').forEach(el => el.classList.remove('active'));
   const activeNav = document.getElementById('nav-' + currentRepo);
@@ -8694,6 +9433,7 @@ function resetAllFilters() {
   if (favBtn) favBtn.classList.remove('active');
 
   renderCurrentRepo();
+  renderChannelRail();
 }
 
 function switchView(view) {
@@ -8780,6 +9520,7 @@ document.addEventListener('keydown', (e) => {
     closeDeleteReposModal();
     closeCreateFavCategoryModal();
     closeMobileSidebar();
+    closeChannelRailDrawer();
   }
   if (e.key === '/' && !['INPUT','TEXTAREA'].includes(document.activeElement.tagName)) {
     e.preventDefault();
@@ -8788,6 +9529,1223 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
+// ================== DISCORD RIGHT CHANNEL RAIL & LIVE YOUTUBE ENGINE ==================
+let channelDirCache = {};
+try {
+  channelDirCache = JSON.parse(localStorage.getItem('hyu_channel_dir_v1') || '{}') || {};
+} catch (e) { channelDirCache = {}; }
+
+let channelRailScope = localStorage.getItem('hyu_ch_rail_scope') || 'repo'; // 'repo' | 'all'
+let channelRailSearchQuery = '';
+let channelRailRenderLimit = 120;
+let channelRailCollapsed = localStorage.getItem('hyu_ch_rail_collapsed') === 'true';
+let liveAutoRefreshEnabled = localStorage.getItem('hyu_live_auto_refresh') !== 'false';
+
+let activeLiveChannelName = '';
+let activeChannelTab = 'live'; // 'live' | 'saved'
+let activeLiveChannelFilter = 'all'; // 'all' | 'live' | 'unsaved' | 'over1h' | 'shorts'
+let activeLiveChannelSearch = '';
+let liveFeedMode = false;
+let liveFeedFilter = 'all'; // 'all' | 'live' | 'unsaved' | 'over1h'
+let liveSaveTargetRepo = '';
+
+let isHydratingChannelDir = false;
+let isScanningChannelsLive = false;
+let liveChannelSessionCounter = 0;
+let liveAutoRefreshTimer = null;
+let lastLiveScanAt = 0;
+let channelHydrationDebounce = null;
+
+const liveChannelVideosCache = new Map(); // channelId -> { items: [], nextPageToken: '', fetchedAt: 0 }
+const liveVideoObjLookup = new Map(); // vidId -> normalized live video object
+const liveFeedItemsMap = new Map(); // vidId -> live video item across scanned channels
+
+const CH_AVATAR_GRADIENTS = [
+  'linear-gradient(135deg,#0ea5e9,#6366f1)',
+  'linear-gradient(135deg,#f43f5e,#f97316)',
+  'linear-gradient(135deg,#10b981,#0d9488)',
+  'linear-gradient(135deg,#8b5cf6,#ec4899)',
+  'linear-gradient(135deg,#f59e0b,#ef4444)',
+  'linear-gradient(135deg,#3b82f6,#06b6d4)',
+  'linear-gradient(135deg,#14b8a6,#84cc16)'
+];
+
+function getChannelAvatarGradient(name) {
+  let h = 0;
+  const s = String(name || 'YT');
+  for (let i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0;
+  return CH_AVATAR_GRADIENTS[Math.abs(h) % CH_AVATAR_GRADIENTS.length];
+}
+
+function formatCompactCountVi(num) {
+  const n = Number(num);
+  if (!Number.isFinite(n) || n <= 0) return '';
+  if (n >= 1000000) return (n / 1000000).toFixed(1).replace(/\.0$/, '') + 'Tr';
+  if (n >= 1000) return (n / 1000).toFixed(1).replace(/\.0$/, '') + 'N';
+  return String(n);
+}
+
+function persistChannelDirCache() {
+  try {
+    const keys = Object.keys(channelDirCache);
+    if (keys.length > 900) {
+      keys.sort((a, b) => (channelDirCache[b]?.hydratedAt || 0) - (channelDirCache[a]?.hydratedAt || 0));
+      const trimmed = {};
+      keys.slice(0, 750).forEach(k => { trimmed[k] = channelDirCache[k]; });
+      channelDirCache = trimmed;
+    }
+    localStorage.setItem('hyu_channel_dir_v1', JSON.stringify(channelDirCache));
+  } catch (e) {}
+}
+
+function getAllSavedVideoIdSet(repoKeyFilter = '') {
+  const set = new Set();
+  const keys = repoKeyFilter ? [repoKeyFilter] : getContentRepoKeys();
+  keys.forEach(k => {
+    if (!repoMeta[k] || repoMeta[k].type !== 'video') return;
+    getRepoData(k).forEach(v => {
+      if (v && v.vid_id) set.add(v.vid_id);
+    });
+  });
+  return set;
+}
+
+function getEffectiveLiveSaveTargetRepo() {
+  if (liveSaveTargetRepo && repoMeta[liveSaveTargetRepo] && repoMeta[liveSaveTargetRepo].type === 'video') {
+    return liveSaveTargetRepo;
+  }
+  if (currentRepo && currentRepo !== 'home' && repoMeta[currentRepo] && repoMeta[currentRepo].type === 'video') {
+    return currentRepo;
+  }
+  const firstVidRepo = getContentRepoKeys().find(k => repoMeta[k] && repoMeta[k].type === 'video');
+  return firstVidRepo || 'manhua_review';
+}
+
+function getEffectiveChannelRailScope() {
+  if (channelRailScope === 'repo' && currentRepo && currentRepo !== 'home' && repoMeta[currentRepo] && repoMeta[currentRepo].type === 'video') {
+    return 'repo';
+  }
+  return 'all';
+}
+
+function buildChannelRoster(forceAll = false) {
+  const effScope = forceAll ? 'all' : getEffectiveChannelRailScope();
+  const map = new Map();
+  const repoKeys = effScope === 'repo'
+    ? [currentRepo]
+    : getContentRepoKeys().filter(k => repoMeta[k] && repoMeta[k].type === 'video');
+
+  repoKeys.forEach(rk => {
+    const list = getRepoData(rk);
+    list.forEach(v => {
+      if (!v || !v.vid_id) return;
+      const chName = (v.channel || 'Kênh mới').trim() || 'Kênh mới';
+      if (!map.has(chName)) {
+        map.set(chName, {
+          name: chName,
+          vidIds: new Set(),
+          repoKeys: new Set(),
+          sampleVidId: v.vid_id,
+          sampleThumb: v.thumb || '',
+          maxSeconds: v.seconds || 0
+        });
+      }
+      const entry = map.get(chName);
+      entry.vidIds.add(v.vid_id);
+      entry.repoKeys.add(rk);
+      if (!entry.sampleVidId && v.vid_id) entry.sampleVidId = v.vid_id;
+      if ((v.seconds || 0) > entry.maxSeconds) entry.maxSeconds = v.seconds || 0;
+    });
+  });
+
+  const now = Date.now();
+  const FRESH_WINDOW_MS = 7 * 24 * 3600 * 1000;
+
+  return Array.from(map.values()).map(e => {
+    const meta = channelDirCache[e.name] || {};
+    const latestMs = meta.latestPublishedAt ? Date.parse(meta.latestPublishedAt) : 0;
+    const isLive = Boolean(meta.isLive);
+    const isFresh = !isLive && latestMs > 0 && (now - latestMs) <= FRESH_WINDOW_MS;
+    const status = isLive ? 'live' : (isFresh ? 'fresh' : (meta.channelId ? 'active' : 'idle'));
+    return {
+      name: e.name,
+      count: e.vidIds.size,
+      repoCount: e.repoKeys.size,
+      sampleVidId: e.sampleVidId,
+      maxSeconds: e.maxSeconds,
+      meta,
+      status,
+      isLive,
+      isFresh,
+      latestMs
+    };
+  }).sort((a, b) => {
+    if (a.isLive !== b.isLive) return a.isLive ? -1 : 1;
+    if (a.isFresh !== b.isFresh) return a.isFresh ? -1 : 1;
+    if (a.isFresh && b.isFresh && b.latestMs !== a.latestMs) return b.latestMs - a.latestMs;
+    if (b.count !== a.count) return b.count - a.count;
+    return a.name.localeCompare(b.name, 'vi');
+  });
+}
+
+function renderChannelAvatarHtml(name, avatarUrl, sizeClass = 'ch-avatar-img', fallbackClass = 'ch-avatar-fallback', extraClass = '') {
+  const initial = escapeHtml((name || '?').trim().charAt(0).toUpperCase() || '?');
+  const grad = getChannelAvatarGradient(name);
+  if (avatarUrl) {
+    return `<img class="${sizeClass} ${extraClass}" src="${escapeAttr(avatarUrl)}" alt="${initial}" loading="lazy" onerror="this.outerHTML='<div class=&quot;${fallbackClass} ${extraClass}&quot; style=&quot;background:${grad}&quot;>${initial}</div>'">`;
+  }
+  return `<div class="${fallbackClass} ${extraClass}" style="background:${grad}">${initial}</div>`;
+}
+
+function renderChannelRail() {
+  const listEl = document.getElementById('channelRailList');
+  if (!listEl) return;
+
+  const effScope = getEffectiveChannelRailScope();
+  const isVideoRepo = Boolean(currentRepo && currentRepo !== 'home' && repoMeta[currentRepo] && repoMeta[currentRepo].type === 'video');
+  const repoBtn = document.getElementById('chScopeRepoBtn');
+  const allBtn = document.getElementById('chScopeAllBtn');
+  if (repoBtn) {
+    repoBtn.classList.toggle('active', effScope === 'repo');
+    repoBtn.disabled = !isVideoRepo;
+    repoBtn.style.opacity = isVideoRepo ? '1' : '0.45';
+    repoBtn.title = isVideoRepo ? `Kênh trong ${repoMeta[currentRepo].name}` : 'Đang ở ngoài kho video — tự động hiển thị tất cả kho';
+  }
+  if (allBtn) allBtn.classList.toggle('active', effScope === 'all');
+
+  const clearBtn = document.getElementById('btnClearActiveChannel');
+  const scanQuickBtn = document.getElementById('btnQuickScanLive');
+  const feedBtn = document.getElementById('btnOpenLiveFeed');
+  if (clearBtn) clearBtn.style.display = (activeLiveChannelName || liveFeedMode) ? 'inline-flex' : 'none';
+  if (scanQuickBtn) scanQuickBtn.style.display = (activeLiveChannelName || liveFeedMode) ? 'none' : 'inline-flex';
+  if (feedBtn) feedBtn.classList.toggle('live-active', liveFeedMode);
+
+  const roster = buildChannelRoster();
+  const totalCountEl = document.getElementById('channelRailTotalCount');
+  const reopenCountEl = document.getElementById('channelRailReopenCount');
+  if (totalCountEl) totalCountEl.innerText = String(roster.length);
+  if (reopenCountEl) reopenCountEl.innerText = String(roster.length);
+
+  const q = channelRailSearchQuery.toLowerCase().trim();
+  const filtered = q
+    ? roster.filter(ch => {
+        const handle = (ch.meta && ch.meta.customUrl) || '';
+        return ch.name.toLowerCase().includes(q) || handle.toLowerCase().includes(q);
+      })
+    : roster;
+
+  if (filtered.length === 0) {
+    listEl.innerHTML = `<div style="padding:24px 12px; text-align:center; color:var(--text-muted); font-size:0.78rem;">Không tìm thấy kênh nào${q ? ` khớp "${escapeHtml(q)}"` : ''}.</div>`;
+    return;
+  }
+
+  const liveGroup = filtered.filter(c => c.isLive);
+  const freshGroup = filtered.filter(c => c.isFresh);
+  const savedGroup = filtered.filter(c => !c.isLive && !c.isFresh);
+
+  const renderMemberRow = (ch) => {
+    const isActive = (!liveFeedMode && activeLiveChannelName === ch.name);
+    const rowClasses = [
+      'ch-member-row',
+      isActive ? 'active' : '',
+      ch.isLive ? 'is-live' : '',
+      ch.isFresh ? 'is-fresh' : ''
+    ].filter(Boolean).join(' ');
+
+    const dotClass = ch.isLive ? 'status-live' : (ch.isFresh ? 'status-fresh' : (ch.meta.channelId ? 'status-active' : 'status-idle'));
+
+    let activityLine = `🎬 ${ch.count} video đã lưu`;
+    if (ch.isLive) {
+      const viewers = ch.meta.liveViewers ? ` • ${formatCompactCountVi(ch.meta.liveViewers)} đang xem` : '';
+      activityLine = `🔴 Đang Live${viewers}`;
+    } else if (ch.isFresh && ch.meta.latestPublishedAt) {
+      activityLine = `🆕 Đăng ${formatYtDateVi(ch.meta.latestPublishedAt)} • ${ch.count} vid`;
+    } else if (ch.meta.subCount) {
+      activityLine = `👥 ${formatCompactCountVi(ch.meta.subCount)} sub • ${ch.count} vid`;
+    } else if (effScope === 'all' && ch.repoCount > 1) {
+      activityLine = `🎬 ${ch.count} video • ${ch.repoCount} kho`;
+    }
+
+    const rightBadge = ch.isLive
+      ? `<span class="ch-live-pill">LIVE</span>`
+      : `<span class="ch-count-pill">${ch.count}</span>`;
+
+    return `
+      <div class="${rowClasses}" data-ch="${escapeAttr(ch.name)}" onclick="selectChannelFromRail(this.dataset.ch)" title="${escapeAttr(ch.name + ' — Bấm để xem Live trực tiếp từ YouTube')}">
+        <div class="ch-avatar-wrap">
+          ${renderChannelAvatarHtml(ch.name, ch.meta.avatar || '')}
+          <span class="ch-status-dot ${dotClass}"></span>
+        </div>
+        <div class="ch-member-info">
+          <div class="ch-member-name">${escapeHtml(ch.name)}</div>
+          <div class="ch-member-activity">${escapeHtml(activityLine)}</div>
+        </div>
+        ${rightBadge}
+      </div>
+    `;
+  };
+
+  let html = '';
+  let renderedCount = 0;
+
+  if (liveGroup.length > 0) {
+    html += `<div class="ch-group-label group-live"><span>🔴 ĐANG LIVE</span><span>${liveGroup.length}</span></div>`;
+    liveGroup.forEach(ch => { html += renderMemberRow(ch); renderedCount++; });
+  }
+
+  if (freshGroup.length > 0) {
+    html += `<div class="ch-group-label group-fresh"><span>🟢 VỪA RA VIDEO MỚI</span><span>${freshGroup.length}</span></div>`;
+    freshGroup.forEach(ch => { html += renderMemberRow(ch); renderedCount++; });
+  }
+
+  if (savedGroup.length > 0) {
+    const remainBudget = Math.max(20, channelRailRenderLimit - renderedCount);
+    const slice = savedGroup.slice(0, remainBudget);
+    const groupTitle = effScope === 'repo' ? '📺 KÊNH TRONG KHO' : '📺 TẤT CẢ KÊNH ĐÃ LƯU';
+    html += `<div class="ch-group-label"><span>${groupTitle}</span><span>${savedGroup.length}</span></div>`;
+    slice.forEach(ch => { html += renderMemberRow(ch); });
+    if (savedGroup.length > slice.length) {
+      html += `<button type="button" class="ch-rail-more-btn" onclick="loadMoreChannelRailRows()">⬇️ Hiện thêm kênh (còn ${savedGroup.length - slice.length})</button>`;
+    }
+  }
+
+  listEl.innerHTML = html;
+}
+
+function loadMoreChannelRailRows() {
+  channelRailRenderLimit += 120;
+  renderChannelRail();
+}
+
+function setChannelRailScope(scope) {
+  if (scope !== 'repo' && scope !== 'all') return;
+  channelRailScope = scope;
+  channelRailRenderLimit = 120;
+  try { localStorage.setItem('hyu_ch_rail_scope', scope); } catch (e) {}
+  renderChannelRail();
+  scheduleChannelRailHydration(false);
+}
+
+function filterChannelRail(val) {
+  channelRailSearchQuery = val || '';
+  channelRailRenderLimit = 120;
+  renderChannelRail();
+}
+
+function toggleChannelRail() {
+  const rail = document.getElementById('channelRail');
+  const bd = document.getElementById('channelRailBackdrop');
+  if (window.innerWidth <= 1200) {
+    const opening = !rail.classList.contains('mobile-open');
+    rail.classList.toggle('mobile-open', opening);
+    if (bd) bd.classList.toggle('active', opening);
+    return;
+  }
+  channelRailCollapsed = !channelRailCollapsed;
+  document.body.classList.toggle('channel-rail-collapsed', channelRailCollapsed);
+  try { localStorage.setItem('hyu_ch_rail_collapsed', String(channelRailCollapsed)); } catch (e) {}
+}
+
+function closeChannelRailDrawer() {
+  const rail = document.getElementById('channelRail');
+  const bd = document.getElementById('channelRailBackdrop');
+  if (rail) rail.classList.remove('mobile-open');
+  if (bd) bd.classList.remove('active');
+}
+
+function updateChannelRailLiveFooter(msg) {
+  const el = document.getElementById('channelRailLiveStatusText');
+  if (el && msg) el.innerText = msg;
+  const autoBtn = document.getElementById('btnToggleLiveAuto');
+  if (autoBtn) autoBtn.innerText = liveAutoRefreshEnabled ? 'Auto: BẬT' : 'Auto: TẮT';
+}
+
+function toggleLiveAutoRefresh() {
+  liveAutoRefreshEnabled = !liveAutoRefreshEnabled;
+  try { localStorage.setItem('hyu_live_auto_refresh', String(liveAutoRefreshEnabled)); } catch (e) {}
+  updateChannelRailLiveFooter(liveAutoRefreshEnabled ? '🟢 Tự quét Live mỗi 5 phút' : '⏸️ Đã tắt tự quét Live');
+  showToast(liveAutoRefreshEnabled ? '🟢 Đã bật tự động quét Live mỗi 5 phút' : '⏸️ Đã tắt tự động quét Live', '📡');
+}
+
+// Resolve channelId + real YouTube avatars/subs/uploadsPlaylistId in ultra-cheap batches (2 units / 50 channels!)
+async function hydrateChannelsBatch(channelsList) {
+  if (!ytPublicApiKey && !hasValidYouTubeToken()) return 0;
+  if (isHydratingChannelDir) return 0;
+
+  const now = Date.now();
+  const STALE_MS = 24 * 3600 * 1000;
+  const toResolve = channelsList
+    .filter(ch => ch && ch.sampleVidId && (!ch.meta || !ch.meta.channelId || !ch.meta.uploadsPlaylistId || (now - (ch.meta.hydratedAt || 0)) > STALE_MS))
+    .slice(0, 50);
+
+  if (toResolve.length === 0) return 0;
+  isHydratingChannelDir = true;
+  let hydrated = 0;
+
+  try {
+    // 1. Resolve channelId from sample video IDs (1 quota unit for 50 videos!)
+    const needVidLookup = toResolve.filter(c => !(c.meta && c.meta.channelId));
+    const vidToChName = {};
+    if (needVidLookup.length > 0) {
+      needVidLookup.forEach(c => { vidToChName[c.sampleVidId] = c.name; });
+      const vRes = await ytApiFetchPublic('videos', {
+        part: 'snippet',
+        id: needVidLookup.map(c => c.sampleVidId).join(',')
+      });
+      (vRes.items || []).forEach(it => {
+        const chName = vidToChName[it.id];
+        const chId = it.snippet && it.snippet.channelId;
+        if (chName && chId) {
+          channelDirCache[chName] = {
+            ...(channelDirCache[chName] || {}),
+            channelId: chId,
+            title: (it.snippet && it.snippet.channelTitle) || chName
+          };
+        }
+      });
+    }
+
+    // 2. Fetch real avatars, handles, subscriber counts & uploadsPlaylistId (1 quota unit for 50 channels!)
+    const chIdsToFetch = [];
+    const chIdToNames = {};
+    toResolve.forEach(c => {
+      const cid = channelDirCache[c.name] && channelDirCache[c.name].channelId;
+      if (cid) {
+        if (!chIdToNames[cid]) {
+          chIdToNames[cid] = [];
+          chIdsToFetch.push(cid);
+        }
+        chIdToNames[cid].push(c.name);
+      }
+    });
+
+    if (chIdsToFetch.length > 0) {
+      const cRes = await ytApiFetchPublic('channels', {
+        part: 'snippet,statistics,contentDetails',
+        id: chIdsToFetch.slice(0, 50).join(',')
+      });
+      (cRes.items || []).forEach(item => {
+        const names = chIdToNames[item.id] || [];
+        const sn = item.snippet || {};
+        const st = item.statistics || {};
+        const uploadsId = item.contentDetails && item.contentDetails.relatedPlaylists && item.contentDetails.relatedPlaylists.uploads || '';
+        const avatar = (sn.thumbnails && (sn.thumbnails.default?.url || sn.thumbnails.medium?.url)) || '';
+        names.forEach(name => {
+          channelDirCache[name] = {
+            ...(channelDirCache[name] || {}),
+            channelId: item.id,
+            title: sn.title || name,
+            customUrl: sn.customUrl || '',
+            avatar,
+            subCount: st.subscriberCount ? Number(st.subscriberCount) : 0,
+            videoCount: st.videoCount ? Number(st.videoCount) : 0,
+            uploadsPlaylistId: uploadsId,
+            hydratedAt: Date.now()
+          };
+          hydrated++;
+        });
+      });
+    }
+
+    if (hydrated > 0) {
+      persistChannelDirCache();
+      renderChannelRail();
+      if (activeLiveChannelName) renderActiveChannelPanel();
+    }
+  } catch (err) {
+    console.warn('[ChannelRail] Hydrate warning:', err && err.message);
+  } finally {
+    isHydratingChannelDir = false;
+  }
+  return hydrated;
+}
+
+// Fetch live uploads & active livestreams for a batch of top channels (super quota-efficient!)
+async function scanVisibleChannelsLive(manualTrigger = false, batchLimit = 14) {
+  if (!ytPublicApiKey && !hasValidYouTubeToken()) {
+    if (manualTrigger) {
+      showToast('🔑 Hãy cài Khóa YouTube API Vĩnh Viễn (hoặc đăng nhập Google) để quét Live trực tiếp!', '🔑');
+      openYouTubeHub('yt-direct');
+    }
+    return;
+  }
+  if (isScanningChannelsLive) return;
+
+  const roster = buildChannelRoster();
+  if (roster.length === 0) return;
+
+  isScanningChannelsLive = true;
+  const scanBtn = document.getElementById('channelRailScanBtn');
+  if (scanBtn) scanBtn.classList.add('spin-sync');
+  updateChannelRailLiveFooter('🔄 Đang quét Live từ YouTube...');
+
+  try {
+    await hydrateChannelsBatch(roster.slice(0, 50));
+
+    const refreshedRoster = buildChannelRoster();
+    const now = Date.now();
+    const RESCAN_TTL = manualTrigger ? 0 : (10 * 60 * 1000);
+    const candidates = refreshedRoster
+      .filter(c => c.meta && c.meta.uploadsPlaylistId && (manualTrigger || (now - (c.meta.latestScannedAt || 0)) > RESCAN_TTL))
+      .slice(0, batchLimit);
+
+    if (candidates.length === 0) {
+      const hhmm = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+      updateChannelRailLiveFooter(`🟢 Đã cập nhật Live (${hhmm})`);
+      if (manualTrigger) showToast('✅ Các kênh hàng đầu vừa được quét Live xong!', '📡');
+      return;
+    }
+
+    // Pull 3 latest uploads per channel in parallel (concurrency 5)
+    const videoIdOwnerMap = new Map();
+    const candidateVidIds = [];
+
+    for (let i = 0; i < candidates.length; i += 5) {
+      const chunk = candidates.slice(i, i + 5);
+      await Promise.all(chunk.map(async ch => {
+        try {
+          const plRes = await ytApiFetchPublic('playlistItems', {
+            part: 'snippet,contentDetails',
+            playlistId: ch.meta.uploadsPlaylistId,
+            maxResults: '3'
+          });
+          const items = plRes.items || [];
+          let newestItem = null;
+          items.forEach(it => {
+            const vidId = it.contentDetails?.videoId || it.snippet?.resourceId?.videoId;
+            if (!vidId) return;
+            if (!newestItem) newestItem = it;
+            if (!videoIdOwnerMap.has(vidId)) {
+              videoIdOwnerMap.set(vidId, ch.name);
+              candidateVidIds.push(vidId);
+            }
+          });
+          channelDirCache[ch.name] = {
+            ...(channelDirCache[ch.name] || {}),
+            isLive: false,
+            liveVideoId: '',
+            liveTitle: '',
+            liveViewers: 0,
+            latestVideoId: newestItem ? (newestItem.contentDetails?.videoId || newestItem.snippet?.resourceId?.videoId || '') : '',
+            latestTitle: newestItem ? (newestItem.snippet?.title || '') : '',
+            latestPublishedAt: newestItem ? (newestItem.contentDetails?.videoPublishedAt || newestItem.snippet?.publishedAt || '') : '',
+            latestThumb: newestItem ? (newestItem.snippet?.thumbnails?.medium?.url || '') : '',
+            latestScannedAt: Date.now()
+          };
+        } catch (e) {
+          channelDirCache[ch.name] = {
+            ...(channelDirCache[ch.name] || {}),
+            latestScannedAt: Date.now()
+          };
+        }
+      }));
+    }
+
+    // Batch-check all discovered recent video IDs for LIVE broadcasts, exact durations & view counts!
+    let liveChannelsFound = 0;
+    for (let i = 0; i < candidateVidIds.length; i += 50) {
+      const batch = candidateVidIds.slice(i, i + 50);
+      try {
+        const vRes = await ytApiFetchPublic('videos', {
+          part: 'snippet,contentDetails,statistics,liveStreamingDetails',
+          id: batch.join(',')
+        });
+        (vRes.items || []).forEach(v => {
+          const chName = videoIdOwnerMap.get(v.id) || (v.snippet && v.snippet.channelTitle) || 'YouTube';
+          const normalized = normalizeLiveYouTubeVideo(v, chName);
+          liveVideoObjLookup.set(normalized.vid_id, normalized);
+          liveFeedItemsMap.set(normalized.vid_id, normalized);
+
+          const entry = channelDirCache[chName] || {};
+          if (normalized.isLiveNow) {
+            entry.isLive = true;
+            entry.liveVideoId = normalized.vid_id;
+            entry.liveTitle = normalized.title;
+            entry.liveViewers = normalized.liveViewers;
+            liveChannelsFound++;
+          }
+          if (!entry.latestPublishedAt || Date.parse(normalized.publishedAt || 0) >= Date.parse(entry.latestPublishedAt || 0)) {
+            entry.latestVideoId = normalized.vid_id;
+            entry.latestTitle = normalized.title;
+            entry.latestPublishedAt = normalized.publishedAt;
+            entry.latestDurationSec = normalized.seconds;
+            entry.latestThumb = normalized.thumb;
+          }
+          channelDirCache[chName] = entry;
+        });
+      } catch (e) {
+        console.warn('[LiveScan] videos batch warning:', e && e.message);
+      }
+    }
+
+    lastLiveScanAt = Date.now();
+    persistChannelDirCache();
+    renderChannelRail();
+    if (liveFeedMode) renderLiveFeedPanel();
+    if (activeLiveChannelName) renderActiveChannelPanel();
+
+    const hhmm = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+    updateChannelRailLiveFooter(liveChannelsFound > 0 ? `🔴 ${liveChannelsFound} kênh đang Live (${hhmm})` : `🟢 Quét Live lúc ${hhmm}`);
+    if (manualTrigger) {
+      showToast(
+        liveChannelsFound > 0
+          ? `🔴 Phát hiện ${liveChannelsFound} kênh đang phát trực tiếp & đã cập nhật video mới!`
+          : `✅ Đã quét Live ${candidates.length} kênh trực tiếp từ YouTube!`,
+        '📡'
+      );
+    }
+  } finally {
+    isScanningChannelsLive = false;
+    if (scanBtn) scanBtn.classList.remove('spin-sync');
+  }
+}
+
+function scheduleChannelRailHydration(runLiveScanNow = false) {
+  if (!ytPublicApiKey && !hasValidYouTubeToken()) return;
+  if (channelHydrationDebounce) clearTimeout(channelHydrationDebounce);
+  channelHydrationDebounce = setTimeout(async () => {
+    const roster = buildChannelRoster();
+    if (roster.length === 0) return;
+    await hydrateChannelsBatch(roster.slice(0, 50));
+    if (runLiveScanNow || (liveAutoRefreshEnabled && (Date.now() - lastLiveScanAt) > 10 * 60 * 1000)) {
+      await scanVisibleChannelsLive(false, 12);
+    }
+  }, 200);
+}
+
+function normalizeLiveYouTubeVideo(vItem, fallbackChannelName = '') {
+  const sn = vItem.snippet || {};
+  const st = vItem.statistics || {};
+  const cd = vItem.contentDetails || {};
+  const lsd = vItem.liveStreamingDetails || {};
+  const sec = parseIsoDuration(cd.duration || '');
+  const isLiveNow = sn.liveBroadcastContent === 'live' || (Boolean(lsd.actualStartTime) && !lsd.actualEndTime);
+  const isUpcoming = sn.liveBroadcastContent === 'upcoming';
+  const isShort = !isLiveNow && ((sec > 0 && sec <= 65) || /#shorts/i.test(sn.title || ''));
+  const chTitle = sn.channelTitle || fallbackChannelName || 'YouTube';
+  const cls = autoClassifyVideo(sn.title || '', isShort);
+  return {
+    vid_id: vItem.id,
+    title: sn.title || 'Video YouTube',
+    channel: chTitle,
+    channelId: sn.channelId || '',
+    duration: isLiveNow ? 'LIVE' : (isUpcoming ? 'SẮP CHIẾU' : (sec > 0 ? formatDurationSec(sec) : '00:00')),
+    seconds: sec,
+    link: isShort ? `https://www.youtube.com/shorts/${vItem.id}` : `https://www.youtube.com/watch?v=${vItem.id}`,
+    thumb: (sn.thumbnails && (sn.thumbnails.medium?.url || sn.thumbnails.high?.url)) || `https://img.youtube.com/vi/${vItem.id}/mqdefault.jpg`,
+    thumb_high: (sn.thumbnails && (sn.thumbnails.high?.url || sn.thumbnails.standard?.url || sn.thumbnails.medium?.url)) || `https://img.youtube.com/vi/${vItem.id}/hqdefault.jpg`,
+    genre: isLiveNow ? '🔴 Phát Trực Tiếp' : cls.genre,
+    desc: sn.description || cls.desc,
+    publishedAt: sn.publishedAt || '',
+    viewCount: st.viewCount !== undefined ? Number(st.viewCount) : null,
+    likeCount: st.likeCount !== undefined ? Number(st.likeCount) : null,
+    isLiveNow,
+    isUpcoming,
+    isShort,
+    liveViewers: lsd.concurrentViewers ? Number(lsd.concurrentViewers) : 0
+  };
+}
+
+function setRepoChromeHiddenForLive(hide) {
+  const isHome = (currentRepo === 'home' && !showOnlyFav);
+  const hero = document.querySelector('.repo-hero-banner');
+  const stats = document.getElementById('statsBarContainer');
+  const hub = document.querySelector('.control-hub');
+  const status = document.querySelector('.status-line');
+  const favBar = document.getElementById('favCategoriesBarContainer');
+  if (hide) {
+    if (hero) hero.style.display = 'none';
+    if (stats) stats.style.display = 'none';
+    if (hub) hub.style.display = 'none';
+    if (status) status.style.display = 'none';
+    if (favBar) favBar.style.display = 'none';
+  } else if (!isHome) {
+    if (hero) hero.style.display = 'flex';
+    if (stats) stats.style.display = 'flex';
+    if (hub) hub.style.display = 'block';
+    if (status) status.style.display = 'flex';
+  }
+}
+
+function resetChannelLiveViewState() {
+  activeLiveChannelName = '';
+  liveFeedMode = false;
+  activeLiveChannelFilter = 'all';
+  activeLiveChannelSearch = '';
+  const panel = document.getElementById('liveChannelPanelContainer');
+  if (panel) {
+    panel.style.display = 'none';
+    panel.innerHTML = '';
+  }
+  const displayArea = document.getElementById('contentDisplayArea');
+  if (displayArea) displayArea.style.display = '';
+  setRepoChromeHiddenForLive(false);
+}
+
+function exitChannelLiveView() {
+  resetChannelLiveViewState();
+  if (repoMeta[currentRepo] && repoMeta[currentRepo].type === 'video') {
+    currentPrimaryFilter = 'all';
+    const sel = document.getElementById('primaryFilterSelect');
+    if (sel) sel.value = 'all';
+  }
+  renderChannelRail();
+  renderCurrentRepo();
+}
+
+async function selectChannelFromRail(chName) {
+  if (!chName) return;
+  closeChannelRailDrawer();
+  liveFeedMode = false;
+  activeLiveChannelName = chName;
+  activeChannelTab = (ytPublicApiKey || hasValidYouTubeToken()) ? 'live' : 'saved';
+  activeLiveChannelFilter = 'all';
+  activeLiveChannelSearch = '';
+  showOnlyFav = false;
+
+  // Keep repo channel filter dropdown in sync if active repo contains this channel
+  if (repoMeta[currentRepo] && repoMeta[currentRepo].type === 'video') {
+    const hasInRepo = getRepoData(currentRepo).some(v => (v.channel || 'Kênh mới') === chName);
+    if (hasInRepo) {
+      currentPrimaryFilter = chName;
+      const sel = document.getElementById('primaryFilterSelect');
+      if (sel) sel.value = chName;
+    } else {
+      currentPrimaryFilter = 'all';
+      const sel = document.getElementById('primaryFilterSelect');
+      if (sel) sel.value = 'all';
+    }
+  }
+
+  renderChannelRail();
+  renderActiveChannelPanel();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+
+  if (activeChannelTab === 'live') {
+    await loadLiveVideosForActiveChannel(false);
+  } else {
+    renderSavedVideosForActiveChannel();
+  }
+}
+
+function switchActiveChannelTab(tab) {
+  if (tab !== 'live' && tab !== 'saved') return;
+  activeChannelTab = tab;
+  renderActiveChannelPanel();
+  if (tab === 'live') {
+    loadLiveVideosForActiveChannel(false);
+  } else {
+    renderSavedVideosForActiveChannel();
+  }
+}
+
+function getSavedVideosForChannel(chName) {
+  const effScope = getEffectiveChannelRailScope();
+  const keys = (effScope === 'repo' && repoMeta[currentRepo] && repoMeta[currentRepo].type === 'video')
+    ? [currentRepo]
+    : getContentRepoKeys().filter(k => repoMeta[k] && repoMeta[k].type === 'video');
+
+  const seen = new Set();
+  const list = [];
+  keys.forEach(rk => {
+    getRepoData(rk).forEach(v => {
+      if (!v || !v.vid_id || seen.has(v.vid_id)) return;
+      if ((v.channel || 'Kênh mới').trim() === chName) {
+        seen.add(v.vid_id);
+        list.push({ ...v, _repoKey: rk, _repoType: 'video' });
+      }
+    });
+  });
+  return list.sort((a, b) => (b.seconds || 0) - (a.seconds || 0));
+}
+
+function renderSavedVideosForActiveChannel() {
+  const displayArea = document.getElementById('contentDisplayArea');
+  if (!displayArea || !activeLiveChannelName) return;
+  const saved = getSavedVideosForChannel(activeLiveChannelName);
+  const statusLine = document.querySelector('.status-line');
+  if (currentRepo === 'home' || (repoMeta[currentRepo] && repoMeta[currentRepo].type !== 'video')) {
+    if (statusLine) statusLine.style.display = 'none';
+    displayArea.style.display = '';
+    if (saved.length === 0) {
+      displayArea.innerHTML = `<div style="padding:36px; text-align:center; color:var(--text-muted);">Không có video đã lưu nào cho kênh này.</div>`;
+      return;
+    }
+    displayArea.innerHTML = `<div class="live-video-grid">${saved.map((v, idx) => renderLiveVideoCardHtml({ ...v, isSavedInTarget: true }, idx + 1, true)).join('')}</div>`;
+  } else {
+    if (statusLine) statusLine.style.display = 'flex';
+    displayArea.style.display = '';
+    currentPrimaryFilter = activeLiveChannelName;
+    const sel = document.getElementById('primaryFilterSelect');
+    if (sel) sel.value = activeLiveChannelName;
+    renderCurrentRepo();
+  }
+}
+
+function buildTargetRepoSelectOptionsHtml() {
+  const target = getEffectiveLiveSaveTargetRepo();
+  return getContentRepoKeys()
+    .filter(k => repoMeta[k] && repoMeta[k].type === 'video')
+    .map(k => `<option value="${escapeAttr(k)}" ${k === target ? 'selected' : ''}>${escapeHtml((repoMeta[k].icon || '🎬') + ' ' + repoMeta[k].name)}</option>`)
+    .join('');
+}
+
+function changeLiveSaveTargetRepo(repoKey) {
+  liveSaveTargetRepo = repoKey;
+  if (liveFeedMode) renderLiveFeedPanel();
+  else if (activeLiveChannelName) renderActiveChannelPanel();
+}
+
+function renderActiveChannelPanel(loadingMsg = '', errorMsg = '') {
+  const panel = document.getElementById('liveChannelPanelContainer');
+  const displayArea = document.getElementById('contentDisplayArea');
+  if (!panel || !activeLiveChannelName) return;
+
+  const chName = activeLiveChannelName;
+  const meta = channelDirCache[chName] || {};
+  const savedList = getSavedVideosForChannel(chName);
+  const chUrl = meta.channelId
+    ? `https://www.youtube.com/channel/${encodeURIComponent(meta.channelId)}`
+    : `https://www.youtube.com/results?search_query=${encodeURIComponent(chName)}`;
+
+  const liveCached = meta.channelId ? liveChannelVideosCache.get(meta.channelId) : null;
+  const rawLiveItems = liveCached ? liveCached.items : [];
+  const targetRepo = getEffectiveLiveSaveTargetRepo();
+  const savedIdsInTarget = getAllSavedVideoIdSet(targetRepo);
+
+  // Filter live items
+  const lq = activeLiveChannelSearch.toLowerCase().trim();
+  const filteredLive = rawLiveItems.filter(v => {
+    if (activeLiveChannelFilter === 'live' && !v.isLiveNow) return false;
+    if (activeLiveChannelFilter === 'unsaved' && savedIdsInTarget.has(v.vid_id)) return false;
+    if (activeLiveChannelFilter === 'over1h' && (v.seconds || 0) < 3600) return false;
+    if (activeLiveChannelFilter === 'shorts' && !v.isShort) return false;
+    if (lq && !(v.title || '').toLowerCase().includes(lq)) return false;
+    return true;
+  }).sort((a, b) => {
+    if (a.isLiveNow !== b.isLiveNow) return a.isLiveNow ? -1 : 1;
+    return Date.parse(b.publishedAt || 0) - Date.parse(a.publishedAt || 0);
+  });
+
+  const liveBodyHtml = activeChannelTab === 'live'
+    ? `
+      <div class="live-filter-row">
+        <input type="text" class="yt-comment-search" style="min-width:210px;" placeholder="🔍 Tìm trong video Live của kênh..." value="${escapeAttr(activeLiveChannelSearch)}" oninput="filterLiveChannelVideos(this.value)">
+        <button type="button" class="yt-sort-pill ${activeLiveChannelFilter === 'all' ? 'active' : ''}" onclick="setLiveChannelFilter('all')">Tất cả (${rawLiveItems.length})</button>
+        <button type="button" class="yt-sort-pill ${activeLiveChannelFilter === 'live' ? 'active' : ''}" onclick="setLiveChannelFilter('live')">🔴 Đang Live (${rawLiveItems.filter(v => v.isLiveNow).length})</button>
+        <button type="button" class="yt-sort-pill ${activeLiveChannelFilter === 'unsaved' ? 'active' : ''}" onclick="setLiveChannelFilter('unsaved')">🆕 Chưa lưu (${rawLiveItems.filter(v => !savedIdsInTarget.has(v.vid_id)).length})</button>
+        <button type="button" class="yt-sort-pill ${activeLiveChannelFilter === 'over1h' ? 'active' : ''}" onclick="setLiveChannelFilter('over1h')">⏳ Trên 1 Giờ</button>
+        <button type="button" class="yt-sort-pill ${activeLiveChannelFilter === 'shorts' ? 'active' : ''}" onclick="setLiveChannelFilter('shorts')">⚡ Shorts</button>
+        <div style="margin-left:auto; display:flex; align-items:center; gap:6px; font-size:0.76rem; color:var(--text-muted);">
+          <span>Lưu vào:</span>
+          <select id="liveSaveTargetRepoSelect" onchange="changeLiveSaveTargetRepo(this.value)" style="background:rgba(6,10,22,0.9); border:1px solid rgba(56,189,248,0.35); color:#fff; border-radius:7px; padding:4px 8px; font-size:0.76rem;">
+            ${buildTargetRepoSelectOptionsHtml()}
+          </select>
+        </div>
+      </div>
+
+      ${loadingMsg ? `<div style="padding:18px; text-align:center; color:var(--primary); font-weight:700; font-size:0.88rem;">⏳ ${escapeHtml(loadingMsg)}</div>` : ''}
+      ${errorMsg ? `<div style="padding:14px 16px; border-radius:10px; background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.35); color:#fecaca; font-size:0.84rem; margin-bottom:12px;">⚠️ ${escapeHtml(errorMsg)}</div>` : ''}
+
+      ${!loadingMsg && filteredLive.length === 0 && !errorMsg
+        ? `<div style="padding:28px; text-align:center; color:var(--text-muted); font-size:0.86rem;">Không có video nào khớp bộ lọc hiện tại.</div>`
+        : `<div class="live-video-grid">${filteredLive.map((v, idx) => renderLiveVideoCardHtml({ ...v, isSavedInTarget: savedIdsInTarget.has(v.vid_id) }, idx + 1, false)).join('')}</div>`
+      }
+
+      ${liveCached && liveCached.nextPageToken ? `
+        <div style="margin-top:16px; display:flex; justify-content:center;">
+          <button type="button" class="btn-action-hero highlight" style="padding:10px 20px;" onclick="loadMoreActiveChannelLiveVideos()">⬇️ Tải thêm (+25 video mới từ kênh này)</button>
+        </div>
+      ` : ''}
+    `
+    : '';
+
+  panel.style.display = 'block';
+  panel.innerHTML = `
+    <div class="live-ch-panel">
+      <div class="live-ch-header">
+        <div class="live-ch-identity">
+          ${renderChannelAvatarHtml(chName, meta.avatar || '', 'live-ch-big-avatar', 'live-ch-big-avatar', meta.isLive ? 'is-live' : '')}
+          <div class="live-ch-title-wrap">
+            <h2>
+              <span>${escapeHtml(meta.title || chName)}</span>
+              ${meta.isLive ? `<span class="ch-live-pill" style="font-size:0.72rem; padding:3px 8px;">🔴 ĐANG PHÁT TRỰC TIẾP</span>` : ''}
+            </h2>
+            <div class="live-ch-meta-line">
+              ${meta.customUrl ? `<span>${escapeHtml(meta.customUrl)}</span>` : ''}
+              ${meta.subCount ? `<span>👥 <strong>${formatCompactCountVi(meta.subCount)}</strong> người đăng ký</span>` : ''}
+              ${meta.videoCount ? `<span>🎞️ <strong>${formatViNumber(meta.videoCount)}</strong> video trên YouTube</span>` : ''}
+              <span>📂 <strong>${savedList.length}</strong> video đã lưu trong kho</span>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <a href="${escapeAttr(chUrl)}" target="_blank" rel="noopener" class="btn-action-hero" style="padding:7px 12px; font-size:0.8rem; text-decoration:none;">▶ Mở kênh YouTube</a>
+          <button type="button" class="btn-action-hero" style="padding:7px 12px; font-size:0.8rem;" onclick="reloadActiveChannelLive(true)">🔄 Làm mới Live</button>
+          <button type="button" class="btn-action-hero btn-danger-hero" style="padding:7px 12px; font-size:0.8rem;" onclick="exitChannelLiveView()">✕ Đóng kênh</button>
+        </div>
+      </div>
+
+      <div class="live-ch-tabs-bar">
+        <div class="live-mode-tabs">
+          <button type="button" class="live-mode-tab ${activeChannelTab === 'live' ? 'active-live' : ''}" onclick="switchActiveChannelTab('live')">
+            🔴 Live Trực Tiếp YouTube ${rawLiveItems.length > 0 ? `(${rawLiveItems.length})` : ''}
+          </button>
+          <button type="button" class="live-mode-tab ${activeChannelTab === 'saved' ? 'active-saved' : ''}" onclick="switchActiveChannelTab('saved')">
+            📂 Đã Lưu Trong Kho (${savedList.length})
+          </button>
+        </div>
+      </div>
+
+      ${liveBodyHtml}
+    </div>
+  `;
+
+  if (displayArea) {
+    displayArea.style.display = activeChannelTab === 'live' ? 'none' : '';
+  }
+  setRepoChromeHiddenForLive(activeChannelTab === 'live');
+}
+
+function renderLiveVideoCardHtml(v, idx, isSavedView = false) {
+  const isNew = !v.isLiveNow && v.publishedAt && (Date.now() - Date.parse(v.publishedAt)) <= 7 * 24 * 3600 * 1000;
+  let badgeHtml = '';
+  if (v.isLiveNow) {
+    const viewersTxt = v.liveViewers ? ` • ${formatCompactCountVi(v.liveViewers)} xem` : '';
+    badgeHtml = `<span class="live-badge-floating broadcast-live">🔴 LIVE${viewersTxt}</span>`;
+  } else if (isNew) {
+    badgeHtml = `<span class="live-badge-floating broadcast-new">🆕 MỚI • ${escapeHtml(formatYtDateVi(v.publishedAt))}</span>`;
+  } else if (v.isSavedInTarget && !isSavedView) {
+    badgeHtml = `<span class="live-badge-floating broadcast-saved">✅ Đã lưu</span>`;
+  }
+
+  const durClass = v.isLiveNow ? 'epic' : ((v.seconds || 0) >= 36000 ? 'epic' : ((v.seconds || 0) >= 3600 ? 'long' : 'normal'));
+  const viewsTxt = v.viewCount !== null && v.viewCount !== undefined ? `👁️ ${formatCompactCountVi(v.viewCount)}` : '';
+  const dateTxt = v.publishedAt ? formatYtDateVi(v.publishedAt) : '';
+
+  const saveActionHtml = isSavedView
+    ? `<span class="btn-read-now" style="color:var(--primary); border-color:var(--primary);">▶ Xem &amp; Bình luận</span>`
+    : (v.isSavedInTarget
+        ? `<span class="live-save-btn already-saved" onclick="event.stopPropagation()">✅ Đã có trong kho</span>`
+        : `<button type="button" class="live-save-btn" onclick="saveLiveVideoToRepo('${escapeAttr(v.vid_id)}', event)">➕ Lưu vào kho</button>`);
+
+  return `
+    <div class="card" onclick="openLiveVideoInModal('${escapeAttr(v.vid_id)}')">
+      <div class="thumb-wrap">
+        <img src="${escapeAttr(v.thumb || `https://img.youtube.com/vi/${v.vid_id}/mqdefault.jpg`)}" alt="${escapeAttr(v.title)}" loading="lazy">
+        <div class="thumb-gradient"></div>
+        ${badgeHtml}
+        <span class="duration-pill ${durClass}">${v.isLiveNow ? '🔴 LIVE' : '⏱ ' + escapeHtml(v.duration || '00:00')}</span>
+      </div>
+      <div class="card-body">
+        <div class="meta-top">
+          <span class="channel-badge">📺 ${escapeHtml(v.channel || 'YouTube')}</span>
+          ${viewsTxt ? `<span class="genre-badge">${escapeHtml(viewsTxt)}</span>` : `<span class="genre-badge">${escapeHtml((v.genre || 'VIDEO').toUpperCase())}</span>`}
+        </div>
+        <h3 class="card-title">${escapeHtml(v.title)}</h3>
+        <div class="card-footer">
+          <span class="detail-hint">${escapeHtml(dateTxt || '▶ Xem trực tiếp trên web')}</span>
+          ${saveActionHtml}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+async function loadLiveVideosForActiveChannel(forceRefresh = false, appendNextPage = false) {
+  const chName = activeLiveChannelName;
+  if (!chName) return;
+  const sessionId = ++liveChannelSessionCounter;
+
+  if (!ytPublicApiKey && !hasValidYouTubeToken()) {
+    renderActiveChannelPanel('', 'Chưa cài Khóa YouTube API Vĩnh Viễn hoặc chưa đăng nhập Google. Hãy vào Đồng Bộ YouTube để dán Khóa API 1 lần hoặc chuyển sang tab "📂 Đã Lưu Trong Kho".');
+    return;
+  }
+
+  try {
+    // 1. Ensure channelId + uploadsPlaylistId is resolved for this channel
+    let meta = channelDirCache[chName] || {};
+    if (!meta.channelId || !meta.uploadsPlaylistId) {
+      renderActiveChannelPanel(`Đang kết nối trực tiếp tới kênh "${chName}" trên YouTube...`);
+      const rosterEntry = buildChannelRoster(true).find(c => c.name === chName);
+      if (rosterEntry) {
+        await hydrateChannelsBatch([rosterEntry]);
+        if (sessionId !== liveChannelSessionCounter) return;
+        meta = channelDirCache[chName] || {};
+      }
+    }
+
+    if (!meta.uploadsPlaylistId) {
+      renderActiveChannelPanel('', `Không lấy được danh sách video trực tiếp của kênh "${chName}" (video mẫu có thể đã bị ẩn trên YouTube). Bạn vẫn xem được toàn bộ video ở tab "📂 Đã Lưu Trong Kho".`);
+      return;
+    }
+
+    const existing = liveChannelVideosCache.get(meta.channelId);
+    if (!forceRefresh && !appendNextPage && existing && existing.items.length > 0 && (Date.now() - existing.fetchedAt) < 5 * 60 * 1000) {
+      renderActiveChannelPanel();
+      return;
+    }
+
+    const pageToken = appendNextPage && existing ? (existing.nextPageToken || '') : '';
+    if (appendNextPage && !pageToken) return;
+
+    renderActiveChannelPanel(appendNextPage ? 'Đang tải thêm video trực tiếp từ YouTube...' : `Đang tải video mới nhất & Live trực tiếp từ "${meta.title || chName}"...`);
+
+    // 2. Fetch live uploads page (1 quota unit!)
+    const plParams = {
+      part: 'snippet,contentDetails',
+      playlistId: meta.uploadsPlaylistId,
+      maxResults: '25'
+    };
+    if (pageToken) plParams.pageToken = pageToken;
+
+    const plRes = await ytApiFetchPublic('playlistItems', plParams);
+    if (sessionId !== liveChannelSessionCounter) return;
+
+    const vidIds = [];
+    (plRes.items || []).forEach(it => {
+      const vid = it.contentDetails?.videoId || it.snippet?.resourceId?.videoId;
+      if (vid && !vidIds.includes(vid)) vidIds.push(vid);
+    });
+
+    // 3. Hydrate exact duration, stats & liveStreamingDetails (1 quota unit!)
+    const fetchedItems = [];
+    if (vidIds.length > 0) {
+      const vRes = await ytApiFetchPublic('videos', {
+        part: 'snippet,contentDetails,statistics,liveStreamingDetails',
+        id: vidIds.join(',')
+      });
+      if (sessionId !== liveChannelSessionCounter) return;
+
+      const byId = {};
+      (vRes.items || []).forEach(v => { byId[v.id] = normalizeLiveYouTubeVideo(v, chName); });
+      vidIds.forEach(vid => {
+        if (byId[vid]) {
+          fetchedItems.push(byId[vid]);
+          liveVideoObjLookup.set(vid, byId[vid]);
+          liveFeedItemsMap.set(vid, byId[vid]);
+        }
+      });
+    }
+
+    const mergedItems = appendNextPage && existing ? existing.items.slice() : [];
+    const seenIds = new Set(mergedItems.map(x => x.vid_id));
+    fetchedItems.forEach(it => {
+      if (!seenIds.has(it.vid_id)) {
+        seenIds.add(it.vid_id);
+        mergedItems.push(it);
+      }
+    });
+
+    liveChannelVideosCache.set(meta.channelId, {
+      items: mergedItems,
+      nextPageToken: plRes.nextPageToken || '',
+      fetchedAt: Date.now()
+    });
+
+    // Update live status in channelDirCache right away!
+    const liveItem = mergedItems.find(x => x.isLiveNow);
+    const newestItem = mergedItems[0];
+    channelDirCache[chName] = {
+      ...meta,
+      isLive: Boolean(liveItem),
+      liveVideoId: liveItem ? liveItem.vid_id : '',
+      liveTitle: liveItem ? liveItem.title : '',
+      liveViewers: liveItem ? liveItem.liveViewers : 0,
+      latestVideoId: newestItem ? newestItem.vid_id : (meta.latestVideoId || ''),
+      latestTitle: newestItem ? newestItem.title : (meta.latestTitle || ''),
+      latestPublishedAt: newestItem ? newestItem.publishedAt : (meta.latestPublishedAt || ''),
+      latestScannedAt: Date.now()
+    };
+    persistChannelDirCache();
+    renderChannelRail();
+    renderActiveChannelPanel();
+  } catch (err) {
+    if (sessionId !== liveChannelSessionCounter) return;
+    renderActiveChannelPanel('', `Không tải được kênh trực tiếp từ YouTube: ${(err && err.message) || 'Lỗi mạng'}`);
+  }
+}
+
+function reloadActiveChannelLive(forceRefresh = true) {
+  if (!activeLiveChannelName) return;
+  activeChannelTab = 'live';
+  loadLiveVideosForActiveChannel(forceRefresh, false);
+}
+
+function loadMoreActiveChannelLiveVideos() {
+  loadLiveVideosForActiveChannel(false, true);
+}
+
+function setLiveChannelFilter(f) {
+  activeLiveChannelFilter = f;
+  renderActiveChannelPanel();
+}
+
+function filterLiveChannelVideos(q) {
+  activeLiveChannelSearch = q || '';
+  renderActiveChannelPanel();
+}
+
+function openLiveVideoInModal(vidId) {
+  const liveObj = liveVideoObjLookup.get(vidId);
+  if (liveObj) {
+    openVideoModal(liveObj, 1);
+    return;
+  }
+  openVideoById(vidId, 1);
+}
+
+function saveLiveVideoToRepo(vidId, event) {
+  if (event) event.stopPropagation();
+  const liveObj = liveVideoObjLookup.get(vidId);
+  if (!liveObj) return;
+
+  const targetKey = getEffectiveLiveSaveTargetRepo();
+  const cur = getRepoData(targetKey);
+  if (cur.some(v => v && v.vid_id === vidId)) {
+    showToast('Video này đã có sẵn trong kho rồi!', 'ℹ️');
+    return;
+  }
+
+  // Remove from deleted list if user previously deleted it
+  if (deletedItemIdsByRepo[targetKey] && deletedItemIdsByRepo[targetKey].includes(vidId)) {
+    deletedItemIdsByRepo[targetKey] = deletedItemIdsByRepo[targetKey].filter(id => id !== vidId);
+    saveDeletedItemIdsToStorageAndCloud();
+  }
+
+  const toSave = {
+    title: liveObj.title,
+    duration: liveObj.duration === 'LIVE' ? '00:00' : liveObj.duration,
+    seconds: liveObj.seconds || 0,
+    vid_id: liveObj.vid_id,
+    channel: liveObj.channel,
+    link: liveObj.link,
+    thumb: liveObj.thumb,
+    thumb_high: liveObj.thumb_high,
+    genre: liveObj.genre,
+    desc: (liveObj.desc || '').slice(0, 400)
+  };
+
+  const next = [toSave, ...cur].sort((a, b) => (b.seconds || 0) - (a.seconds || 0));
+  saveRepoData(targetKey, next, false);
+  showToast(`➕ Đã lưu "${liveObj.title.slice(0, 48)}..." vào ${repoMeta[targetKey]?.name || targetKey}!`, '✅');
+
+  renderChannelRail();
+  if (liveFeedMode) renderLiveFeedPanel();
+  else if (activeLiveChannelName) renderActiveChannelPanel();
+}
+
+// ================== ALL-CHANNELS LIVE STREAM FEED ==================
+async function openAllChannelsLiveFeed() {
+  closeChannelRailDrawer();
+  activeLiveChannelName = '';
+  liveFeedMode = true;
+  showOnlyFav = false;
+  renderChannelRail();
+  renderLiveFeedPanel();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+
+  if (liveFeedItemsMap.size === 0) {
+    await scanVisibleChannelsLive(true, 15);
+  }
+}
+
+function setLiveFeedFilter(f) {
+  liveFeedFilter = f;
+  renderLiveFeedPanel();
+}
+
+async function scanMoreChannelsIntoLiveFeed() {
+  await scanVisibleChannelsLive(true, 25);
+}
+
+function renderLiveFeedPanel() {
+  const panel = document.getElementById('liveChannelPanelContainer');
+  const displayArea = document.getElementById('contentDisplayArea');
+  if (!panel || !liveFeedMode) return;
+
+  const targetRepo = getEffectiveLiveSaveTargetRepo();
+  const savedIdsInTarget = getAllSavedVideoIdSet(targetRepo);
+  const allItems = Array.from(liveFeedItemsMap.values()).sort((a, b) => {
+    if (a.isLiveNow !== b.isLiveNow) return a.isLiveNow ? -1 : 1;
+    return Date.parse(b.publishedAt || 0) - Date.parse(a.publishedAt || 0);
+  });
+
+  const filtered = allItems.filter(v => {
+    if (liveFeedFilter === 'live' && !v.isLiveNow) return false;
+    if (liveFeedFilter === 'unsaved' && savedIdsInTarget.has(v.vid_id)) return false;
+    if (liveFeedFilter === 'over1h' && (v.seconds || 0) < 3600) return false;
+    return true;
+  });
+
+  const liveCount = allItems.filter(v => v.isLiveNow).length;
+  const unsavedCount = allItems.filter(v => !savedIdsInTarget.has(v.vid_id)).length;
+
+  panel.style.display = 'block';
+  panel.innerHTML = `
+    <div class="live-ch-panel">
+      <div class="live-ch-header">
+        <div class="live-ch-identity">
+          <div class="live-ch-big-avatar ${liveCount > 0 ? 'is-live' : ''}" style="background:linear-gradient(135deg,#dc2626,#7c3aed);">📡</div>
+          <div class="live-ch-title-wrap">
+            <h2>
+              <span>📡 Live Feed Trực Tiếp Từ Các Kênh Đã Lưu</span>
+              ${liveCount > 0 ? `<span class="ch-live-pill" style="font-size:0.72rem; padding:3px 8px;">🔴 ${liveCount} ĐANG LIVE</span>` : ''}
+            </h2>
+            <div class="live-ch-meta-line">
+              <span>Tổng hợp video mới đăng &amp; phát trực tiếp theo thời gian thực từ các kênh bạn lưu</span>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn-action-hero highlight" style="padding:7px 13px; font-size:0.8rem;" onclick="scanMoreChannelsIntoLiveFeed()">🔄 Quét Live (+25 kênh)</button>
+          <button type="button" class="btn-action-hero btn-danger-hero" style="padding:7px 12px; font-size:0.8rem;" onclick="exitChannelLiveView()">✕ Đóng Live Feed</button>
+        </div>
+      </div>
+
+      <div class="live-filter-row">
+        <button type="button" class="yt-sort-pill ${liveFeedFilter === 'all' ? 'active' : ''}" onclick="setLiveFeedFilter('all')">Tất cả (${allItems.length})</button>
+        <button type="button" class="yt-sort-pill ${liveFeedFilter === 'live' ? 'active' : ''}" onclick="setLiveFeedFilter('live')">🔴 Đang Live (${liveCount})</button>
+        <button type="button" class="yt-sort-pill ${liveFeedFilter === 'unsaved' ? 'active' : ''}" onclick="setLiveFeedFilter('unsaved')">🆕 Video Mới Chưa Lưu (${unsavedCount})</button>
+        <button type="button" class="yt-sort-pill ${liveFeedFilter === 'over1h' ? 'active' : ''}" onclick="setLiveFeedFilter('over1h')">⏳ Trên 1 Giờ</button>
+        <div style="margin-left:auto; display:flex; align-items:center; gap:6px; font-size:0.76rem; color:var(--text-muted);">
+          <span>Lưu nhanh vào:</span>
+          <select id="liveSaveTargetRepoSelect" onchange="changeLiveSaveTargetRepo(this.value)" style="background:rgba(6,10,22,0.9); border:1px solid rgba(56,189,248,0.35); color:#fff; border-radius:7px; padding:4px 8px; font-size:0.76rem;">
+            ${buildTargetRepoSelectOptionsHtml()}
+          </select>
+        </div>
+      </div>
+
+      ${isScanningChannelsLive
+        ? `<div style="padding:20px; text-align:center; color:var(--primary); font-weight:700;">⏳ Đang quét trực tiếp video mới &amp; livestream từ YouTube...</div>`
+        : (filtered.length === 0
+            ? `<div style="padding:28px; text-align:center; color:var(--text-muted); font-size:0.86rem;">Chưa có video nào khớp bộ lọc. Bấm <strong>🔄 Quét Live</strong> hoặc bấm trực tiếp vào bất kỳ kênh nào ở cột bên phải!</div>`
+            : `<div class="live-video-grid">${filtered.map((v, idx) => renderLiveVideoCardHtml({ ...v, isSavedInTarget: savedIdsInTarget.has(v.vid_id) }, idx + 1, false)).join('')}</div>`
+          )
+      }
+    </div>
+  `;
+
+  if (displayArea) displayArea.style.display = 'none';
+  setRepoChromeHiddenForLive(true);
+}
+
+function initChannelRailLiveEngine() {
+  if (channelRailCollapsed && window.innerWidth > 1200) {
+    document.body.classList.add('channel-rail-collapsed');
+  }
+  updateChannelRailLiveFooter(liveAutoRefreshEnabled ? '🟢 Sẵn sàng Live YouTube' : '⏸️ Tự quét Live: TẮT');
+  renderChannelRail();
+  scheduleChannelRailHydration(false);
+
+  if (liveAutoRefreshTimer) clearInterval(liveAutoRefreshTimer);
+  liveAutoRefreshTimer = setInterval(() => {
+    if (liveAutoRefreshEnabled && document.visibilityState === 'visible' && (ytPublicApiKey || hasValidYouTubeToken())) {
+      scanVisibleChannelsLive(false, 12);
+    }
+  }, 5 * 60 * 1000);
+}
+
 // Initialization
 renderSidebarRepos();
 updateNavBadges();
@@ -8795,6 +10753,7 @@ switchRepo(currentRepo);
 listenToCloudRepos();
 initFirebaseAuthListener();
 initAutoSyncEngine();
+initChannelRailLiveEngine();
 </script>
 </body>
 </html>
