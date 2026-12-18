@@ -1083,6 +1083,196 @@ aside.channel-rail {
 .modal-ch-enter-btn:hover {
   background: var(--dc-blurple-hover) !important;
 }
+
+/* Smart Story Title & Spam-Filtered Links Card (Strictly inside Video Modal) */
+.modal-story-card {
+  background: #232428;
+  border: 1px solid rgba(88, 101, 242, 0.32);
+  border-radius: 10px;
+  padding: 13px 15px;
+  margin-bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.modal-story-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.modal-story-head-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.modal-story-kicker {
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #a5b4fc;
+}
+.modal-story-source-pill {
+  font-size: 0.69rem;
+  font-weight: 600;
+  color: var(--dc-text-sub);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--dc-border);
+  border-radius: 99px;
+  padding: 2px 8px;
+}
+.modal-story-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.modal-story-mini-btn {
+  padding: 4px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--dc-border-strong);
+  background: #1a1b1e;
+  color: var(--dc-text-sub);
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+.modal-story-mini-btn:hover {
+  background: var(--dc-blurple);
+  border-color: var(--dc-blurple);
+  color: #ffffff;
+}
+.modal-story-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.modal-story-cover {
+  width: 52px;
+  height: 74px;
+  border-radius: 6px;
+  object-fit: cover;
+  border: 1px solid var(--dc-border-strong);
+  flex-shrink: 0;
+  background: #141518;
+}
+.modal-story-info {
+  min-width: 0;
+  flex: 1;
+}
+.modal-story-title {
+  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+  font-size: 1.02rem;
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.3;
+  word-break: break-word;
+}
+.modal-story-alts {
+  font-size: 0.76rem;
+  color: var(--dc-text-muted);
+  margin-top: 3px;
+  line-height: 1.4;
+}
+.modal-story-status-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.69rem;
+  font-weight: 700;
+  color: #86efac;
+  background: rgba(35, 165, 90, 0.16);
+  border: 1px solid rgba(35, 165, 90, 0.35);
+  border-radius: 99px;
+  padding: 1px 8px;
+  margin-top: 5px;
+}
+.modal-story-links-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.modal-story-links-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--dc-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.modal-story-links-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.modal-story-link-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: #1a1b1e;
+  border: 1px solid var(--dc-border-strong);
+  color: var(--dc-text);
+  font-size: 0.76rem;
+  font-weight: 600;
+  text-decoration: none;
+  max-width: 100%;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.modal-story-link-pill:hover {
+  background: var(--dc-blurple);
+  border-color: var(--dc-blurple);
+  color: #ffffff;
+}
+.modal-story-link-pill.is-direct {
+  background: rgba(35, 165, 90, 0.16);
+  border-color: rgba(35, 165, 90, 0.42);
+  color: #bbf7d0;
+}
+.modal-story-link-pill.is-direct:hover {
+  background: var(--dc-green);
+  border-color: var(--dc-green);
+  color: #ffffff;
+}
+.modal-story-link-pill.is-anilist {
+  background: rgba(88, 101, 242, 0.18);
+  border-color: rgba(88, 101, 242, 0.45);
+  color: #c7cbff;
+}
+.modal-story-link-pill.is-anilist:hover {
+  background: var(--dc-blurple);
+  border-color: var(--dc-blurple);
+  color: #ffffff;
+}
+.modal-story-link-sub {
+  font-size: 0.67rem;
+  opacity: 0.75;
+}
+.modal-story-edit-box {
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--dc-border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.modal-story-edit-input {
+  width: 100%;
+  background: var(--dc-bg-input);
+  border: 1px solid var(--dc-border-strong);
+  border-radius: 6px;
+  padding: 7px 10px;
+  color: #ffffff;
+  font-size: 0.82rem;
+  outline: none;
+}
+.modal-story-edit-input:focus {
+  border-color: var(--dc-blurple);
+}
 .yt-desc-box {
   background: #232428 !important;
   border: 1px solid var(--dc-border) !important;

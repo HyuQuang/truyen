@@ -202,6 +202,15 @@ function listenToCloudRepos() {
   }, err => {
     console.warn('Firebase meta listener error:', err && err.message);
   });
+
+  // Sync manual video Story Title & Link overrides on dedicated path (avoids triggering full repo re-render!)
+  cloudDb.ref('storyOverrides').off();
+  cloudDb.ref('storyOverrides').on('value', snapshot => {
+    const val = snapshot.val();
+    if (val && typeof val === 'object' && window.HyuStoryExtractor) {
+      window.HyuStoryExtractor.hydrateOverridesFromCloud(val);
+    }
+  }, () => {});
 }
 
 // ================== DATA STORE ==================
@@ -2019,9 +2028,297 @@ let currentCommentTotalEstimate = null;
 let isLoadingComments = false;
 let isLoadingAllComments = false;
 let stopLoadingAllCommentsFlag = false;
+let modalCommentsInfiniteObserver = null;
+let modalCommentsScrollBound = false;
+let modalCommentsSearchDeepenCount = 0;
+
+let currentExtractedStory = null;
+let currentStoryAniListData = null;
+let currentStoryAniListQuery = '';
+let modalStoryEditOpen = false;
 
 const ytVideoDetailCache = new Map(); // vidId -> { description, viewCount, likeCount, commentCount, publishedAt, channelId, channelTitle, tags }
 const ytVideoCommentsCache = new Map(); // `${vidId}|${order}` -> { threads, nextPageToken, commentsDisabled }
+
+function disconnectModalCommentsObserver() {
+  if (modalCommentsInfiniteObserver) {
+    modalCommentsInfiniteObserver.disconnect();
+    modalCommentsInfiniteObserver = null;
+  }
+}
+
+function getEffectiveRepoKeyForCurrentVideo() {
+  if (!currentVideoObj) return currentRepo;
+  if (currentVideoObj._repoKey && repoMeta[currentVideoObj._repoKey]) {
+    return currentVideoObj._repoKey;
+  }
+  if (currentRepo && currentRepo !== 'home' && repoMeta[currentRepo]) {
+    return currentRepo;
+  }
+  // If opened from Live Feed on homepage, check if video belongs to an existing repo
+  if (currentVideoObj.vid_id) {
+    for (const k of getContentRepoKeys()) {
+      if (repoMeta[k] && repoMeta[k].type === 'video' && getRepoData(k).some(v => v.vid_id === currentVideoObj.vid_id)) {
+        return k;
+      }
+    }
+  }
+  return '';
+}
+
+function isStoryExtractorEnabledForCurrentVideo() {
+  if (!window.HyuStoryExtractor || !currentVideoObj) return false;
+  const rk = getEffectiveRepoKeyForCurrentVideo();
+  if (rk && repoMeta[rk]) {
+    return window.HyuStoryExtractor.isRepoAutoExtractEnabled(repoMeta[rk], rk);
+  }
+  return false;
+}
+
+function persistVideoStoryOverrideToCloud(vidId, payload) {
+  if (!vidId || !isCloudActive || !cloudDb) return;
+  try {
+    const ref = cloudDb.ref('storyOverrides/' + vidId);
+    if (!payload || (!payload.title && !payload.link)) {
+      ref.remove().catch(() => {});
+    } else {
+      ref.set(payload).catch(() => {});
+    }
+  } catch (e) {}
+}
+
+function renderModalStoryCardDom() {
+  const slot = document.getElementById('modalStoryCardSlot');
+  if (!slot) return;
+  if (!isStoryExtractorEnabledForCurrentVideo() || !currentExtractedStory) {
+    slot.style.display = 'none';
+    slot.innerHTML = '';
+    return;
+  }
+
+  const st = currentExtractedStory;
+  const al = currentStoryAniListData;
+  const hasName = Boolean(st.title);
+  const ov = currentVideoObj && currentVideoObj.vid_id && window.HyuStoryExtractor
+    ? window.HyuStoryExtractor.getManualOverride(currentVideoObj.vid_id)
+    : null;
+
+  // Combine alt names cleanly without duplicates
+  const altList = [];
+  const seenAlts = new Set([String(st.title || '').toLowerCase()]);
+  const pushAlt = (x) => {
+    const c = (x || '').trim();
+    if (!c) return;
+    const k = c.toLowerCase();
+    if (seenAlts.has(k)) return;
+    seenAlts.add(k);
+    altList.push(c);
+  };
+  (st.altNames || []).forEach(pushAlt);
+  if (al) {
+    pushAlt(al.english);
+    pushAlt(al.romaji);
+    pushAlt(al.native);
+  }
+
+  const videoLinksHtml = (st.videoLinks || []).length > 0
+    ? `
+      <div class="modal-story-links-block">
+        <div class="modal-story-links-label">🔗 Link truyện từ video (đã lọc sạch link rác)</div>
+        <div class="modal-story-links-row">
+          ${st.videoLinks.map(lk => `
+            <a href="${escapeAttr(lk.url)}" target="_blank" rel="noopener noreferrer" class="modal-story-link-pill is-direct" title="${escapeAttr(lk.url)}">
+              <span>${lk.isManual ? '📌' : '🔗'} ${escapeHtml(lk.domain)}</span>
+              <span class="modal-story-link-sub">(${escapeHtml(lk.source.replace(/^[^\w\p{L}]+/u, ''))})</span>
+              <span>↗</span>
+            </a>
+          `).join('')}
+        </div>
+      </div>
+    `
+    : '';
+
+  const aniListPills = [];
+  if (al && al.siteUrl) {
+    aniListPills.push(`
+      <a href="${escapeAttr(al.siteUrl)}" target="_blank" rel="noopener noreferrer" class="modal-story-link-pill is-anilist">
+        <span>📘 AniList</span><span>↗</span>
+      </a>
+    `);
+    (al.externalLinks || []).forEach(ext => {
+      aniListPills.push(`
+        <a href="${escapeAttr(ext.url)}" target="_blank" rel="noopener noreferrer" class="modal-story-link-pill is-anilist">
+          <span>🌐 ${escapeHtml(ext.site)}</span><span>↗</span>
+        </a>
+      `);
+    });
+  }
+
+  const searchPills = (st.searchLinks || []).map(sl => `
+    <a href="${escapeAttr(sl.url)}" target="_blank" rel="noopener noreferrer" class="modal-story-link-pill">
+      <span>${sl.icon} ${escapeHtml(sl.label)}</span><span>↗</span>
+    </a>
+  `);
+
+  const lookupLinksHtml = (aniListPills.length > 0 || searchPills.length > 0)
+    ? `
+      <div class="modal-story-links-block">
+        <div class="modal-story-links-label">📖 Đọc &amp; Tra Cứu Nhanh</div>
+        <div class="modal-story-links-row">
+          ${aniListPills.join('')}
+          ${searchPills.join('')}
+        </div>
+      </div>
+    `
+    : '';
+
+  const editBoxHtml = modalStoryEditOpen
+    ? `
+      <div class="modal-story-edit-box" id="modalStoryEditBox">
+        <input type="text" id="modalStoryEditTitle" class="modal-story-edit-input" placeholder="Nhập tên truyện chuẩn..." value="${escapeAttr(ov ? ov.title : st.title)}">
+        <input type="url" id="modalStoryEditLink" class="modal-story-edit-input" placeholder="Dán link đọc truyện (tùy chọn, vd: https://...)" value="${escapeAttr(ov ? ov.link : ((st.videoLinks[0] && st.videoLinks[0].url) || ''))}">
+        <div style="display:flex; gap:6px; justify-content:flex-end; flex-wrap:wrap;">
+          ${ov ? `<button type="button" class="modal-story-mini-btn" onclick="resetModalStoryOverride()">♻️ Về tự động</button>` : ''}
+          <button type="button" class="modal-story-mini-btn" onclick="toggleModalStoryEditForm(false)">Hủy</button>
+          <button type="button" class="modal-story-mini-btn" style="background:var(--dc-blurple); border-color:var(--dc-blurple); color:#fff;" onclick="saveModalStoryOverride()">💾 Lưu ghim</button>
+        </div>
+      </div>
+    `
+    : '';
+
+  slot.style.display = 'block';
+  slot.innerHTML = `
+    <div class="modal-story-card" id="modalStoryCard">
+      <div class="modal-story-head">
+        <div class="modal-story-head-left">
+          <span class="modal-story-kicker">📚 Tên &amp; Link Truyện</span>
+          <span class="modal-story-source-pill" id="modalStorySourceBadge">${escapeHtml(st.sourceLabel || 'Tự động trích xuất')}</span>
+        </div>
+        <div class="modal-story-actions">
+          ${hasName ? `<button type="button" class="modal-story-mini-btn" onclick="copyExtractedStoryTitle()" title="Copy tên truyện">📋 Copy</button>` : ''}
+          <button type="button" class="modal-story-mini-btn" onclick="toggleModalStoryEditForm()" title="Chỉnh sửa hoặc ghim tên & link truyện riêng cho video này">✏️ Sửa</button>
+          <button type="button" class="modal-story-mini-btn" onclick="disableStoryExtractForCurrentRepo()" title="Tắt tính năng tự lấy tên & link truyện cho kho này">✕ Ẩn kho này</button>
+        </div>
+      </div>
+
+      <div class="modal-story-main">
+        ${al && al.coverUrl ? `<img class="modal-story-cover" src="${escapeAttr(al.coverUrl)}" alt="${escapeAttr(st.title)}" loading="lazy" onerror="this.style.display='none'">` : ''}
+        <div class="modal-story-info">
+          <div class="modal-story-title" id="modalStoryTitleText">${hasName ? escapeHtml(st.title) : '<span style="color:var(--dc-text-muted); font-weight:600; font-size:0.88rem;">Chưa nhận diện được tên truyện — bấm ✏️ Sửa để tự ghim</span>'}</div>
+          ${altList.length > 0 ? `<div class="modal-story-alts">Tên khác: ${escapeHtml(altList.slice(0, 3).join(' • '))}</div>` : ''}
+          ${al && al.statusLabel ? `<span class="modal-story-status-tag">● ${escapeHtml(al.statusLabel)}${al.chapters ? ` • ${al.chapters} chap` : ''}</span>` : ''}
+        </div>
+      </div>
+
+      ${videoLinksHtml}
+      ${lookupLinksHtml}
+      ${editBoxHtml}
+    </div>
+  `;
+}
+
+async function refreshModalStoryCard(allowAniListLookup = true) {
+  const slot = document.getElementById('modalStoryCardSlot');
+  if (!slot) return;
+  if (!isStoryExtractorEnabledForCurrentVideo() || !currentVideoObj) {
+    currentExtractedStory = null;
+    currentStoryAniListData = null;
+    slot.style.display = 'none';
+    slot.innerHTML = '';
+    return;
+  }
+
+  const sessionId = currentVideoModalSessionId;
+  const extracted = window.HyuStoryExtractor.extractStoryFromVideo({
+    vidId: currentVideoObj.vid_id || '',
+    title: currentVideoObj.title || '',
+    description: currentVideoFullDescText || currentVideoObj.desc || '',
+    comments: currentCommentThreads || [],
+    ownerChannelId: currentVideoChannelId || ''
+  });
+
+  const prevTitle = currentExtractedStory ? currentExtractedStory.title : '';
+  currentExtractedStory = extracted;
+  if (extracted.title !== prevTitle) {
+    currentStoryAniListData = null;
+    currentStoryAniListQuery = '';
+  }
+
+  renderModalStoryCardDom();
+
+  if (allowAniListLookup && extracted.title && currentStoryAniListQuery !== extracted.title) {
+    const queryPrimary = extracted.title;
+    const altQuery = (extracted.altNames && extracted.altNames[0]) || '';
+    currentStoryAniListQuery = queryPrimary;
+
+    let hit = await window.HyuStoryExtractor.lookupAniList(queryPrimary);
+    if (!hit && altQuery && sessionId === currentVideoModalSessionId) {
+      hit = await window.HyuStoryExtractor.lookupAniList(altQuery);
+    }
+    if (sessionId !== currentVideoModalSessionId) return;
+    if (hit && currentExtractedStory && currentExtractedStory.title === queryPrimary) {
+      currentStoryAniListData = hit;
+      renderModalStoryCardDom();
+    }
+  }
+}
+
+function copyExtractedStoryTitle() {
+  if (!currentExtractedStory || !currentExtractedStory.title) return;
+  navigator.clipboard.writeText(currentExtractedStory.title).then(() => {
+    showToast(`📋 Đã copy tên truyện: ${currentExtractedStory.title}`, '📚');
+  }).catch(() => {});
+}
+
+function toggleModalStoryEditForm(forceState) {
+  modalStoryEditOpen = typeof forceState === 'boolean' ? forceState : !modalStoryEditOpen;
+  renderModalStoryCardDom();
+  if (modalStoryEditOpen) {
+    setTimeout(() => {
+      const inp = document.getElementById('modalStoryEditTitle');
+      if (inp) inp.focus();
+    }, 30);
+  }
+}
+
+function saveModalStoryOverride() {
+  if (!currentVideoObj || !currentVideoObj.vid_id || !window.HyuStoryExtractor) return;
+  const titleVal = (document.getElementById('modalStoryEditTitle')?.value || '').trim();
+  const linkVal = (document.getElementById('modalStoryEditLink')?.value || '').trim();
+  window.HyuStoryExtractor.setManualOverride(currentVideoObj.vid_id, { title: titleVal, link: linkVal });
+  persistVideoStoryOverrideToCloud(currentVideoObj.vid_id, window.HyuStoryExtractor.getManualOverride(currentVideoObj.vid_id));
+  modalStoryEditOpen = false;
+  currentStoryAniListData = null;
+  currentStoryAniListQuery = '';
+  refreshModalStoryCard(true);
+  showToast('📌 Đã lưu ghim Tên & Link truyện cho video này!', '📚');
+}
+
+function resetModalStoryOverride() {
+  if (!currentVideoObj || !currentVideoObj.vid_id || !window.HyuStoryExtractor) return;
+  window.HyuStoryExtractor.clearManualOverride(currentVideoObj.vid_id);
+  persistVideoStoryOverrideToCloud(currentVideoObj.vid_id, null);
+  modalStoryEditOpen = false;
+  currentStoryAniListData = null;
+  currentStoryAniListQuery = '';
+  refreshModalStoryCard(true);
+  showToast('♻️ Đã chuyển về chế độ tự động nhận diện!', '📚');
+}
+
+function disableStoryExtractForCurrentRepo() {
+  const rk = getEffectiveRepoKeyForCurrentVideo();
+  if (!rk || !repoMeta[rk]) return;
+  const meta = repoMeta[rk];
+  if (meta.builtin) {
+    repoMetaOverrides[rk] = { ...(repoMetaOverrides[rk] || {}), autoExtractStory: false };
+  } else {
+    customReposMeta[rk] = { ...(customReposMeta[rk] || {}), autoExtractStory: false };
+  }
+  saveRepoMetaToStorageAndCloud();
+  rebuildRepoMeta();
+  refreshModalStoryCard(false);
+  showToast(`Đã tắt lấy tên truyện cho "${meta.name}" (bật lại trong ⚙️ Cài Đặt Kho)`, '⚙️');
+}
 
 function openVideoModal(video, rank) {
   currentVideoObj = video;
@@ -2029,6 +2326,12 @@ function openVideoModal(video, rank) {
   stopLoadingAllCommentsFlag = true;
   isLoadingAllComments = false;
   isLoadingComments = false;
+  disconnectModalCommentsObserver();
+  modalCommentsSearchDeepenCount = 0;
+  currentExtractedStory = null;
+  currentStoryAniListData = null;
+  currentStoryAniListQuery = '';
+  modalStoryEditOpen = false;
   currentVideoFullDescText = video.desc || '';
   currentVideoDescExpanded = false;
   currentVideoChannelId = '';
@@ -2090,6 +2393,12 @@ function openVideoModal(video, rank) {
   document.getElementById('modalVideoOverlay').classList.add('active');
   document.body.style.overflow = 'hidden';
 
+  const modalScrollBox = document.querySelector('#modalVideoOverlay .modal-container');
+  if (modalScrollBox) modalScrollBox.scrollTop = 0;
+
+  // Immediate fast story card render (re-runs with full YT desc & comments + AniList once loaded!)
+  refreshModalStoryCard(!video.vid_id);
+
   if (video.vid_id) {
     loadVideoModalYouTubeData(video.vid_id, currentVideoModalSessionId, false);
   } else {
@@ -2131,6 +2440,7 @@ function closeVideoModal(e) {
   currentVideoModalSessionId++;
   stopLoadingAllCommentsFlag = true;
   isLoadingAllComments = false;
+  disconnectModalCommentsObserver();
   document.getElementById('modalVideoOverlay').classList.remove('active');
   document.body.style.overflow = '';
   document.getElementById('modalIframe').src = '';
@@ -2248,6 +2558,9 @@ function renderVideoDescriptionFromYT(detail) {
   } else {
     tagsWrap.style.display = 'none';
   }
+
+  // Re-extract Story Title & Spam-Filtered Links now that real YT description is available!
+  refreshModalStoryCard(true);
 }
 
 function toggleFullVideoDesc() {
@@ -2344,10 +2657,12 @@ async function loadVideoModalYouTubeData(vidId, sessionId, forceRefresh = false)
         detailLoaded = true;
       } else {
         document.getElementById('modalDescLabel').innerText = '📖 Mô Tả Video (video có thể ở chế độ riêng tư/đã ẩn):';
+        refreshModalStoryCard(true);
       }
     } catch (err) {
       if (sessionId !== currentVideoModalSessionId) return;
       document.getElementById('modalDescLabel').innerText = '📖 Tóm Tắt Sẵn Có (chưa kết nối được mô tả gốc YouTube):';
+      refreshModalStoryCard(true);
       if (err && (err.reason === 'auth_needed' || err.reason === 'api_disabled' || err.httpStatus === 401 || err.httpStatus === 403)) {
         renderVideoAuthPromptBox(err.reason === 'insufficient_scope' ? 'insufficient_scope' : 'auth_needed', err.message);
         statusEl.innerHTML = '';
@@ -2366,10 +2681,12 @@ async function loadVideoModalYouTubeData(vidId, sessionId, forceRefresh = false)
       statusEl.innerHTML = '🔕 Chủ kênh đã tắt bình luận cho video này.';
       document.getElementById('modalCommentsList').innerHTML = '';
       document.getElementById('modalCommentsFooter').innerHTML = '';
+      disconnectModalCommentsObserver();
       return;
     }
     statusEl.innerHTML = '';
     renderCommentsList();
+    refreshModalStoryCard(true);
     return;
   }
 
@@ -2401,10 +2718,14 @@ async function loadVideoCommentsPage(vidId, sessionId, isFirstPage = false) {
     }
 
     const res = await ytApiFetchPublic('commentThreads', params);
-    if (sessionId !== currentVideoModalSessionId) return false;
+    if (sessionId !== currentVideoModalSessionId) {
+      isLoadingComments = false;
+      return false;
+    }
 
     const items = Array.isArray(res.items) ? res.items : [];
     const seenIds = new Set(currentCommentThreads.map(t => t.id));
+    const newlyAddedThreads = [];
     items.forEach(item => {
       if (!item || !item.id || seenIds.has(item.id)) return;
       seenIds.add(item.id);
@@ -2422,7 +2743,7 @@ async function loadVideoCommentsPage(vidId, sessionId, isFirstPage = false) {
           updatedAt: rs.updatedAt || ''
         };
       });
-      currentCommentThreads.push({
+      const threadObj = {
         id: item.id,
         author: top.authorDisplayName || 'Người xem',
         authorAvatar: top.authorProfileImageUrl || '',
@@ -2436,7 +2757,9 @@ async function loadVideoCommentsPage(vidId, sessionId, isFirstPage = false) {
         allRepliesLoaded: inlineReplies.length >= (Number(item.snippet && item.snippet.totalReplyCount) || 0),
         repliesExpanded: false,
         loadingReplies: false
-      });
+      };
+      currentCommentThreads.push(threadObj);
+      newlyAddedThreads.push(threadObj);
     });
 
     currentCommentNextPageToken = res.nextPageToken || '';
@@ -2449,7 +2772,32 @@ async function loadVideoCommentsPage(vidId, sessionId, isFirstPage = false) {
 
     statusEl.innerHTML = '';
     isLoadingComments = false;
-    renderCommentsList();
+
+    if (!isFirstPage && !currentCommentSearchQuery && newlyAddedThreads.length > 0 && document.querySelector('#modalCommentsList .yt-comment-card')) {
+      appendCommentCardsToDom(newlyAddedThreads);
+      updateCommentsLoadedBadge();
+      renderCommentsFooter();
+    } else {
+      renderCommentsList();
+    }
+
+    if (isFirstPage) {
+      refreshModalStoryCard(true);
+    }
+
+    // If user is searching comments and current hits are sparse, auto-deepen up to 3 pages seamlessly
+    if (currentCommentSearchQuery && currentCommentNextPageToken && modalCommentsSearchDeepenCount < 3) {
+      const matchCount = getVisibleFilteredComments().length;
+      if (matchCount < 5) {
+        modalCommentsSearchDeepenCount++;
+        setTimeout(() => {
+          if (sessionId === currentVideoModalSessionId && currentCommentSearchQuery && currentCommentNextPageToken) {
+            loadMoreVideoComments();
+          }
+        }, 120);
+      }
+    }
+
     return Boolean(currentCommentNextPageToken);
   } catch (err) {
     isLoadingComments = false;
@@ -2460,6 +2808,7 @@ async function loadVideoCommentsPage(vidId, sessionId, isFirstPage = false) {
       statusEl.innerHTML = '🔕 Chủ kênh đã tắt bình luận cho video này.';
       document.getElementById('modalCommentsList').innerHTML = '';
       document.getElementById('modalCommentsFooter').innerHTML = '';
+      disconnectModalCommentsObserver();
       return false;
     }
     if (err && (err.reason === 'insufficient_scope' || err.reason === 'auth_needed' || err.reason === 'api_disabled' || err.httpStatus === 401 || err.httpStatus === 403)) {
@@ -2475,7 +2824,7 @@ async function loadVideoCommentsPage(vidId, sessionId, isFirstPage = false) {
 }
 
 async function loadMoreVideoComments() {
-  if (!currentVideoObj || !currentVideoObj.vid_id || !currentCommentNextPageToken) return;
+  if (!currentVideoObj || !currentVideoObj.vid_id || !currentCommentNextPageToken || isLoadingComments) return;
   await loadVideoCommentsPage(currentVideoObj.vid_id, currentVideoModalSessionId, false);
 }
 
@@ -2498,11 +2847,6 @@ async function loadAllVideoComments() {
   if (sessionId === currentVideoModalSessionId) {
     isLoadingAllComments = false;
     renderCommentsFooter();
-    if (!currentCommentNextPageToken) {
-      showToast(`✅ Đã tải toàn bộ ${currentCommentThreads.length} bình luận gốc của video!`, '💬');
-    } else if (stopLoadingAllCommentsFlag) {
-      showToast(`⏹️ Đã dừng — hiện đang có ${currentCommentThreads.length} bình luận!`, '💬');
-    }
   }
 }
 
@@ -2516,6 +2860,8 @@ function setCommentSortOrder(order) {
   currentCommentOrder = order;
   stopLoadingAllCommentsFlag = true;
   isLoadingAllComments = false;
+  disconnectModalCommentsObserver();
+  modalCommentsSearchDeepenCount = 0;
   document.getElementById('commentSortRelevanceBtn')?.classList.toggle('active', order === 'relevance');
   document.getElementById('commentSortTimeBtn')?.classList.toggle('active', order === 'time');
   if (currentVideoObj && currentVideoObj.vid_id) {
@@ -2525,7 +2871,29 @@ function setCommentSortOrder(order) {
 
 function filterLoadedComments(query) {
   currentCommentSearchQuery = (query || '').trim().toLowerCase();
+  modalCommentsSearchDeepenCount = 0;
   renderCommentsList();
+  if (currentCommentSearchQuery && currentCommentNextPageToken && getVisibleFilteredComments().length < 5) {
+    modalCommentsSearchDeepenCount++;
+    loadMoreVideoComments();
+  }
+}
+
+function updateSingleCommentCardInDom(th) {
+  const listEl = document.getElementById('modalCommentsList');
+  if (!listEl || !th) return false;
+  const cards = listEl.querySelectorAll('.yt-comment-card[data-thread-id]');
+  for (let i = 0; i < cards.length; i++) {
+    if (cards[i].dataset.threadId === th.id) {
+      const tmp = document.createElement('div');
+      tmp.innerHTML = buildSingleCommentCardHtml(th).trim();
+      if (tmp.firstElementChild) {
+        cards[i].replaceWith(tmp.firstElementChild);
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 async function toggleCommentReplies(threadId) {
@@ -2534,14 +2902,14 @@ async function toggleCommentReplies(threadId) {
 
   if (th.repliesExpanded) {
     th.repliesExpanded = false;
-    renderCommentsList();
+    if (!updateSingleCommentCardInDom(th)) renderCommentsList();
     return;
   }
 
   th.repliesExpanded = true;
   if (!th.allRepliesLoaded && th.totalReplyCount > th.replies.length) {
     th.loadingReplies = true;
-    renderCommentsList();
+    if (!updateSingleCommentCardInDom(th)) renderCommentsList();
     const sessionId = currentVideoModalSessionId;
     try {
       const fetched = [];
@@ -2577,7 +2945,9 @@ async function toggleCommentReplies(threadId) {
       th.loadingReplies = false;
     }
   }
-  renderCommentsList();
+  if (!updateSingleCommentCardInDom(th)) renderCommentsList();
+  // Re-check story extraction in case expanded replies revealed story name/link!
+  refreshModalStoryCard(true);
 }
 
 function renderCommentAvatarHtml(avatarUrl, authorName) {
@@ -2588,27 +2958,101 @@ function renderCommentAvatarHtml(avatarUrl, authorName) {
   return `<div class="yt-comment-avatar">${initial}</div>`;
 }
 
+function getVisibleFilteredComments() {
+  const q = currentCommentSearchQuery;
+  if (!q) return currentCommentThreads;
+  return currentCommentThreads.filter(t => {
+    const inTop = (t.author + ' ' + t.text).toLowerCase().includes(q);
+    const inRep = (t.replies || []).some(r => (r.author + ' ' + r.text).toLowerCase().includes(q));
+    return inTop || inRep;
+  });
+}
+
+function updateCommentsLoadedBadge() {
+  const badgeEl = document.getElementById('modalCommentsLoadedBadge');
+  if (!badgeEl) return;
+  const q = currentCommentSearchQuery;
+  const visible = getVisibleFilteredComments();
+  const totalTxt = currentCommentTotalEstimate !== null ? ` / ${formatViNumber(currentCommentTotalEstimate)}` : '';
+  badgeEl.innerText = currentCommentThreads.length > 0
+    ? (q ? `Khớp ${visible.length} trong ${currentCommentThreads.length} bình luận đã tải` : `Đã tải ${currentCommentThreads.length}${totalTxt}`)
+    : '';
+}
+
+function buildSingleCommentCardHtml(th) {
+  const isOwner = Boolean(currentVideoChannelId && th.authorChannelId === currentVideoChannelId);
+  const editedTag = th.updatedAt && th.publishedAt && th.updatedAt !== th.publishedAt ? ' (đã chỉnh sửa)' : '';
+  const replyBtnHtml = th.totalReplyCount > 0
+    ? `<button type="button" class="yt-replies-toggle-btn" onclick="toggleCommentReplies('${escapeAttr(th.id)}')">
+        ${th.repliesExpanded ? '▲ Ẩn' : '💬 Xem'} ${th.totalReplyCount} phản hồi
+      </button>`
+    : '';
+
+  let repliesBlockHtml = '';
+  if (th.repliesExpanded) {
+    if (th.loadingReplies) {
+      repliesBlockHtml = `<div class="yt-replies-list"><div style="font-size:0.78rem; color:var(--primary);">⏳ Đang tải toàn bộ ${th.totalReplyCount} phản hồi...</div></div>`;
+    } else {
+      repliesBlockHtml = `<div class="yt-replies-list">` + (th.replies || []).map(rp => {
+        const rpOwner = Boolean(currentVideoChannelId && rp.authorChannelId === currentVideoChannelId);
+        return `
+          <div class="yt-reply-card">
+            ${renderCommentAvatarHtml(rp.authorAvatar, rp.author)}
+            <div class="yt-comment-body">
+              <div class="yt-comment-meta">
+                <span class="yt-comment-author">${escapeHtml(rp.author)}</span>
+                ${rpOwner ? '<span class="yt-comment-owner-badge">✓ Chủ kênh</span>' : ''}
+                <span class="yt-comment-time" title="${escapeAttr(formatYtExactDate(rp.publishedAt))}">${escapeHtml(formatYtDateVi(rp.publishedAt))}</span>
+              </div>
+              <div class="yt-comment-text">${formatYouTubeRichText(rp.text)}</div>
+              ${rp.likeCount > 0 ? `<div class="yt-comment-footer"><span>👍 ${formatViNumber(rp.likeCount)}</span></div>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('') + `</div>`;
+    }
+  }
+
+  return `
+    <div class="yt-comment-card" data-thread-id="${escapeAttr(th.id)}">
+      ${renderCommentAvatarHtml(th.authorAvatar, th.author)}
+      <div class="yt-comment-body">
+        <div class="yt-comment-meta">
+          <span class="yt-comment-author">${escapeHtml(th.author)}</span>
+          ${isOwner ? '<span class="yt-comment-owner-badge">✓ Chủ kênh</span>' : ''}
+          <span class="yt-comment-time" title="${escapeAttr(formatYtExactDate(th.publishedAt))}">${escapeHtml(formatYtDateVi(th.publishedAt))}${editedTag}</span>
+        </div>
+        <div class="yt-comment-text">${formatYouTubeRichText(th.text)}</div>
+        <div class="yt-comment-footer">
+          <span>👍 ${formatViNumber(th.likeCount)}</span>
+          ${replyBtnHtml}
+        </div>
+        ${repliesBlockHtml}
+      </div>
+    </div>
+  `;
+}
+
+function appendCommentCardsToDom(newThreads) {
+  const listEl = document.getElementById('modalCommentsList');
+  if (!listEl || !Array.isArray(newThreads) || newThreads.length === 0) return;
+  const tmp = document.createElement('div');
+  tmp.innerHTML = newThreads.map(buildSingleCommentCardHtml).join('');
+  const frag = document.createDocumentFragment();
+  while (tmp.firstElementChild) {
+    frag.appendChild(tmp.firstElementChild);
+  }
+  listEl.appendChild(frag);
+}
+
 function renderCommentsList() {
   const listEl = document.getElementById('modalCommentsList');
-  const badgeEl = document.getElementById('modalCommentsLoadedBadge');
   const statusEl = document.getElementById('modalCommentsStatus');
   if (!listEl) return;
 
   const q = currentCommentSearchQuery;
-  const visible = q
-    ? currentCommentThreads.filter(t => {
-        const inTop = (t.author + ' ' + t.text).toLowerCase().includes(q);
-        const inRep = (t.replies || []).some(r => (r.author + ' ' + r.text).toLowerCase().includes(q));
-        return inTop || inRep;
-      })
-    : currentCommentThreads;
-
-  if (badgeEl) {
-    const totalTxt = currentCommentTotalEstimate !== null ? ` / ${formatViNumber(currentCommentTotalEstimate)}` : '';
-    badgeEl.innerText = currentCommentThreads.length > 0
-      ? (q ? `Khớp ${visible.length} trong ${currentCommentThreads.length} bình luận đã tải` : `Đã tải ${currentCommentThreads.length}${totalTxt}`)
-      : '';
-  }
+  const visible = getVisibleFilteredComments();
+  updateCommentsLoadedBadge();
 
   if (currentCommentThreads.length === 0) {
     listEl.innerHTML = '';
@@ -2620,93 +3064,87 @@ function renderCommentsList() {
   }
 
   if (visible.length === 0) {
-    listEl.innerHTML = `<div style="padding:16px; text-align:center; color:var(--text-muted); font-size:0.86rem;">Không tìm thấy bình luận nào chứa "${escapeHtml(q)}" trong ${currentCommentThreads.length} bình luận đã tải.${currentCommentNextPageToken ? ' Hãy bấm "Tải tất cả bình luận" để tìm sâu hơn!' : ''}</div>`;
+    listEl.innerHTML = `<div style="padding:16px; text-align:center; color:var(--text-muted); font-size:0.86rem;">Không tìm thấy bình luận nào chứa "${escapeHtml(q)}" trong ${currentCommentThreads.length} bình luận đã tải.${currentCommentNextPageToken ? ' Đang tự động quét thêm bình luận...' : ''}</div>`;
     renderCommentsFooter();
     return;
   }
 
-  listEl.innerHTML = visible.map(th => {
-    const isOwner = Boolean(currentVideoChannelId && th.authorChannelId === currentVideoChannelId);
-    const editedTag = th.updatedAt && th.publishedAt && th.updatedAt !== th.publishedAt ? ' (đã chỉnh sửa)' : '';
-    const replyBtnHtml = th.totalReplyCount > 0
-      ? `<button type="button" class="yt-replies-toggle-btn" onclick="toggleCommentReplies('${escapeAttr(th.id)}')">
-          ${th.repliesExpanded ? '▲ Ẩn' : '💬 Xem'} ${th.totalReplyCount} phản hồi
-        </button>`
-      : '';
-
-    let repliesBlockHtml = '';
-    if (th.repliesExpanded) {
-      if (th.loadingReplies) {
-        repliesBlockHtml = `<div class="yt-replies-list"><div style="font-size:0.78rem; color:var(--primary);">⏳ Đang tải toàn bộ ${th.totalReplyCount} phản hồi...</div></div>`;
-      } else {
-        repliesBlockHtml = `<div class="yt-replies-list">` + (th.replies || []).map(rp => {
-          const rpOwner = Boolean(currentVideoChannelId && rp.authorChannelId === currentVideoChannelId);
-          return `
-            <div class="yt-reply-card">
-              ${renderCommentAvatarHtml(rp.authorAvatar, rp.author)}
-              <div class="yt-comment-body">
-                <div class="yt-comment-meta">
-                  <span class="yt-comment-author">${escapeHtml(rp.author)}</span>
-                  ${rpOwner ? '<span class="yt-comment-owner-badge">✓ Chủ kênh</span>' : ''}
-                  <span class="yt-comment-time" title="${escapeAttr(formatYtExactDate(rp.publishedAt))}">${escapeHtml(formatYtDateVi(rp.publishedAt))}</span>
-                </div>
-                <div class="yt-comment-text">${formatYouTubeRichText(rp.text)}</div>
-                ${rp.likeCount > 0 ? `<div class="yt-comment-footer"><span>👍 ${formatViNumber(rp.likeCount)}</span></div>` : ''}
-              </div>
-            </div>
-          `;
-        }).join('') + `</div>`;
-      }
-    }
-
-    return `
-      <div class="yt-comment-card">
-        ${renderCommentAvatarHtml(th.authorAvatar, th.author)}
-        <div class="yt-comment-body">
-          <div class="yt-comment-meta">
-            <span class="yt-comment-author">${escapeHtml(th.author)}</span>
-            ${isOwner ? '<span class="yt-comment-owner-badge">✓ Chủ kênh</span>' : ''}
-            <span class="yt-comment-time" title="${escapeAttr(formatYtExactDate(th.publishedAt))}">${escapeHtml(formatYtDateVi(th.publishedAt))}${editedTag}</span>
-          </div>
-          <div class="yt-comment-text">${formatYouTubeRichText(th.text)}</div>
-          <div class="yt-comment-footer">
-            <span>👍 ${formatViNumber(th.likeCount)}</span>
-            ${replyBtnHtml}
-          </div>
-          ${repliesBlockHtml}
-        </div>
-      </div>
-    `;
-  }).join('');
-
+  listEl.innerHTML = visible.map(buildSingleCommentCardHtml).join('');
   renderCommentsFooter();
+}
+
+function maybeTriggerModalCommentsInfiniteScroll() {
+  const overlay = document.getElementById('modalVideoOverlay');
+  if (!overlay || !overlay.classList.contains('active')) return;
+  if (!currentVideoObj || !currentVideoObj.vid_id || isLoadingComments || !currentCommentNextPageToken) return;
+  const modalBox = overlay.querySelector('.modal-container');
+  const sentinel = document.getElementById('modalCommentsInfiniteSentinel');
+  if (!modalBox || !sentinel) return;
+  const cRect = modalBox.getBoundingClientRect();
+  const sRect = sentinel.getBoundingClientRect();
+  if (sRect.top <= cRect.bottom + 380) {
+    loadMoreVideoComments();
+  }
+}
+
+function setupModalCommentsInfiniteScroll() {
+  disconnectModalCommentsObserver();
+  const overlay = document.getElementById('modalVideoOverlay');
+  if (!overlay || !overlay.classList.contains('active')) return;
+  const modalBox = overlay.querySelector('.modal-container');
+  const sentinel = document.getElementById('modalCommentsInfiniteSentinel');
+  if (!modalBox) return;
+
+  if (!modalCommentsScrollBound) {
+    modalCommentsScrollBound = true;
+    modalBox.addEventListener('scroll', () => {
+      maybeTriggerModalCommentsInfiniteScroll();
+    }, { passive: true });
+  }
+
+  if (!sentinel || !currentCommentNextPageToken) return;
+
+  if (typeof IntersectionObserver !== 'undefined') {
+    modalCommentsInfiniteObserver = new IntersectionObserver((entries) => {
+      if (entries.some(e => e.isIntersecting)) {
+        loadMoreVideoComments();
+      }
+    }, { root: modalBox, rootMargin: '380px 0px', threshold: 0.01 });
+    modalCommentsInfiniteObserver.observe(sentinel);
+  }
 }
 
 function renderCommentsFooter() {
   const footer = document.getElementById('modalCommentsFooter');
   if (!footer) return;
 
-  if (isLoadingAllComments) {
-    const estTxt = currentCommentTotalEstimate ? ` / ~${formatViNumber(currentCommentTotalEstimate)}` : '';
+  const estTxt = currentCommentTotalEstimate ? ` / ${formatViNumber(currentCommentTotalEstimate)}` : '';
+  if (isLoadingComments || isLoadingAllComments) {
     footer.innerHTML = `
-      <span style="font-size:0.82rem; color:var(--primary); font-weight:700;">⏳ Đang tải toàn bộ bình luận (${currentCommentThreads.length}${estTxt})...</span>
-      <button type="button" class="btn-action-hero btn-danger-hero" style="padding:7px 14px; font-size:0.8rem;" onclick="stopLoadingAllComments()">⏹️ Dừng tải</button>
+      <div id="modalCommentsInfiniteSentinel" class="live-infinite-sentinel loading" style="width:100%;">
+        <span class="live-inf-spinner"></span>
+        <span>Đang tự động tải thêm bình luận trực tiếp... (đã có ${currentCommentThreads.length}${estTxt})</span>
+      </div>
     `;
     return;
   }
 
   if (currentCommentNextPageToken) {
     footer.innerHTML = `
-      <button type="button" class="btn-action-hero" style="padding:8px 16px; font-size:0.82rem;" onclick="loadMoreVideoComments()" ${isLoadingComments ? 'disabled' : ''}>
-        ${isLoadingComments ? '⏳ Đang tải...' : '⬇️ Tải thêm (+100 bình luận)'}
-      </button>
-      <button type="button" class="btn-action-hero highlight" style="padding:8px 16px; font-size:0.82rem;" onclick="loadAllVideoComments()" ${isLoadingComments ? 'disabled' : ''}>
-        ⚡ Tải TẤT CẢ bình luận
-      </button>
+      <div id="modalCommentsInfiniteSentinel" class="live-infinite-sentinel" style="width:100%;">
+        <span>↓ Cuộn xuống để tự tải tiếp bình luận... (đang hiện ${currentCommentThreads.length}${estTxt})</span>
+      </div>
     `;
+    setupModalCommentsInfiniteScroll();
   } else if (currentCommentThreads.length > 0) {
-    footer.innerHTML = `<span style="font-size:0.78rem; color:var(--text-muted);">✓ Đã hiển thị toàn bộ ${currentCommentThreads.length} bình luận gốc của video này.</span>`;
+    disconnectModalCommentsObserver();
+    footer.innerHTML = `
+      <div id="modalCommentsInfiniteSentinel" class="live-infinite-sentinel" style="width:100%;">
+        <span>✓ Đã hiển thị toàn bộ ${currentCommentThreads.length} bình luận gốc của video này.</span>
+      </div>
+    `;
   } else {
+    disconnectModalCommentsObserver();
     footer.innerHTML = '';
   }
 }
@@ -2965,6 +3403,10 @@ function openRepoManagerModal(editKey = null) {
     document.getElementById('repoFormPlaylist').value = m.youtubePlaylistId || '';
     document.getElementById('repoFormAutoSync').checked = false;
     if (autoSyncLabel) autoSyncLabel.style.display = m.type === 'video' ? 'flex' : 'none';
+    const extractCb = document.getElementById('repoFormAutoExtractStory');
+    if (extractCb && window.HyuStoryExtractor) {
+      extractCb.checked = window.HyuStoryExtractor.isRepoAutoExtractEnabled(m, editingRepoKey);
+    }
 
     selectedRepoIcon = m.icon || (m.type === 'comic' ? '📚' : '🎬');
     selectedRepoColor = m.accent || '#38bdf8';
@@ -2999,6 +3441,8 @@ function openRepoManagerModal(editKey = null) {
     document.getElementById('repoFormPlaylist').value = '';
     document.getElementById('repoFormAutoSync').checked = true;
     if (autoSyncLabel) autoSyncLabel.style.display = 'flex';
+    const extractCbNew = document.getElementById('repoFormAutoExtractStory');
+    if (extractCbNew) extractCbNew.checked = true;
 
     selectedRepoIcon = '🎬';
     selectedRepoColor = '#38bdf8';
@@ -3130,6 +3574,7 @@ async function saveRepoManagerForm() {
   const playlistId = selectedRepoType === 'video' ? extractPlaylistId(rawPl) : '';
   const matchedPl = myYouTubePlaylists.find(p => p.id === playlistId);
   const autoSync = document.getElementById('repoFormAutoSync').checked;
+  const autoExtractStory = Boolean(document.getElementById('repoFormAutoExtractStory')?.checked);
 
   let targetKey = editingRepoKey;
 
@@ -3142,7 +3587,8 @@ async function saveRepoManagerForm() {
       icon: selectedRepoIcon,
       accent: selectedRepoColor,
       youtubePlaylistId: existing.type === 'video' ? playlistId : '',
-      youtubePlaylistTitle: matchedPl ? matchedPl.title : (existing.youtubePlaylistId === playlistId ? (existing.youtubePlaylistTitle || '') : '')
+      youtubePlaylistTitle: matchedPl ? matchedPl.title : (existing.youtubePlaylistId === playlistId ? (existing.youtubePlaylistTitle || '') : ''),
+      autoExtractStory: existing.type === 'video' ? autoExtractStory : false
     };
     if (existing.builtin) {
       repoMetaOverrides[editingRepoKey] = { ...(repoMetaOverrides[editingRepoKey] || {}), ...patch };
@@ -3165,6 +3611,7 @@ async function saveRepoManagerForm() {
       unit: selectedRepoType === 'comic' ? 'truyện' : 'video',
       youtubePlaylistId: playlistId,
       youtubePlaylistTitle: matchedPl ? matchedPl.title : '',
+      autoExtractStory: selectedRepoType === 'video' ? autoExtractStory : false,
       isShort: /short|clip|ngắn/i.test(name),
       createdAt: Date.now()
     };
