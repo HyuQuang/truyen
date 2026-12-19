@@ -1273,6 +1273,72 @@ aside.channel-rail {
 .modal-story-edit-input:focus {
   border-color: var(--dc-blurple);
 }
+
+/* Permanent YouTube Bridge (Apps Script) Panel inside YouTube Hub */
+.yt-bridge-card {
+  background: #232428;
+  border: 1px solid var(--dc-border-strong);
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin-bottom: 12px;
+}
+.yt-bridge-card.is-connected {
+  border-color: rgba(35, 165, 90, 0.45);
+  background: linear-gradient(180deg, rgba(35, 165, 90, 0.08) 0%, #232428 100%);
+}
+.yt-bridge-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--dc-text-sub);
+}
+.yt-bridge-status-pill.connected {
+  background: rgba(35, 165, 90, 0.2);
+  color: #86efac;
+  border: 1px solid rgba(35, 165, 90, 0.4);
+}
+.yt-bridge-steps {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: var(--dc-text-sub);
+  line-height: 1.5;
+}
+.yt-bridge-steps strong { color: #ffffff; }
+.yt-bridge-steps a { color: #818cf8; text-decoration: underline; }
+.yt-bridge-code-pre {
+  background: #141518;
+  border: 1px solid var(--dc-border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.72rem;
+  color: #cbd5e1;
+  max-height: 155px;
+  overflow: auto;
+  white-space: pre;
+  margin-top: 8px;
+}
+.yt-bridge-queue-card {
+  background: rgba(240, 178, 50, 0.08);
+  border: 1px solid rgba(240, 178, 50, 0.35);
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
 .yt-desc-box {
   background: #232428 !important;
   border: 1px solid var(--dc-border) !important;

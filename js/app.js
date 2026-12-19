@@ -4041,6 +4041,10 @@ function updateSidebarAccountCard() {
   const nameEl = document.getElementById('sidebarAccountName');
   const subEl = document.getElementById('sidebarAccountSub');
   const ytBadge = document.getElementById('ytSidebarBadge');
+  const bridgeReady = Boolean(window.HyuYtBridge && window.HyuYtBridge.isConfigured());
+  const bridgeCfg = bridgeReady ? window.HyuYtBridge.getConfig() : null;
+  const tabBadge = document.getElementById('ytBridgeTabBadge');
+  if (tabBadge) tabBadge.style.display = bridgeReady ? 'inline-block' : 'none';
 
   if (currentAuthUser) {
     if (avatarEl) {
@@ -4051,22 +4055,33 @@ function updateSidebarAccountCard() {
       }
     }
     if (nameEl) nameEl.innerText = currentAuthUser.displayName || 'Tài khoản Google';
-    const hasKeyOrTok = hasValidYouTubeToken() || Boolean(ytPublicApiKey);
-    if (subEl) subEl.innerText = hasValidYouTubeToken()
-      ? '📺 YouTube đã kết nối'
-      : (ytPublicApiKey ? '🔑 Khóa YouTube vĩnh viễn' : (currentAuthUser.email || 'Bấm cài Khóa vĩnh viễn'));
+    const hasKeyOrTok = bridgeReady || hasValidYouTubeToken() || Boolean(ytPublicApiKey);
+    if (subEl) subEl.innerText = bridgeReady
+      ? '⚡ Cầu nối YT vĩnh viễn (2 chiều)'
+      : (hasValidYouTubeToken()
+        ? '📺 YouTube đã kết nối'
+        : (ytPublicApiKey ? '🔑 Khóa YouTube vĩnh viễn' : (currentAuthUser.email || 'Bấm cài Cầu nối vĩnh viễn')));
     if (ytBadge) {
-      ytBadge.innerText = hasValidYouTubeToken() ? 'LIVE' : (ytPublicApiKey ? 'KEY ✓' : 'AUTH');
+      ytBadge.innerText = bridgeReady ? 'BRIDGE ✓' : (hasValidYouTubeToken() ? 'LIVE' : (ytPublicApiKey ? 'KEY ✓' : 'AUTH'));
       ytBadge.style.background = hasKeyOrTok ? '#10b981' : '#f59e0b';
       ytBadge.style.color = '#06080e';
       ytBadge.style.borderColor = 'transparent';
     }
   } else {
-    if (avatarEl) avatarEl.innerText = ytPublicApiKey ? '🔑' : '👤';
-    if (nameEl) nameEl.innerText = ytPublicApiKey ? 'YouTube API Vĩnh Viễn' : 'Kết nối YouTube';
-    if (subEl) subEl.innerText = ytPublicApiKey ? 'Mô tả & Bình luận luôn mở' : 'Bấm đăng nhập Google';
+    if (avatarEl) avatarEl.innerText = bridgeReady ? '⚡' : (ytPublicApiKey ? '🔑' : '👤');
+    if (nameEl) nameEl.innerText = bridgeReady
+      ? (bridgeCfg?.channel?.title || 'Cầu Nối YT Vĩnh Viễn')
+      : (ytPublicApiKey ? 'YouTube API Vĩnh Viễn' : 'Kết nối YouTube');
+    if (subEl) subEl.innerText = bridgeReady
+      ? '⚡ Tự đẩy Playlist & đọc 2 chiều'
+      : (ytPublicApiKey ? 'Mô tả & Bình luận luôn mở' : 'Bấm cài Cầu nối hoặc đăng nhập');
     if (ytBadge) {
-      if (ytPublicApiKey) {
+      if (bridgeReady) {
+        ytBadge.innerText = 'BRIDGE ✓';
+        ytBadge.style.background = '#10b981';
+        ytBadge.style.color = '#06080e';
+        ytBadge.style.borderColor = 'transparent';
+      } else if (ytPublicApiKey) {
         ytBadge.innerText = 'KEY ✓';
         ytBadge.style.background = '#10b981';
         ytBadge.style.color = '#06080e';
@@ -4087,6 +4102,32 @@ function renderYouTubeAuthUI() {
   if (!card) return;
 
   const googleLogoSvg = `<svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>`;
+  const bridgeReady = Boolean(window.HyuYtBridge && window.HyuYtBridge.isConfigured());
+  const bridgeCfg = window.HyuYtBridge ? window.HyuYtBridge.getConfig() : null;
+  const queueLen = window.HyuYtBridge ? window.HyuYtBridge.getQueue().length : 0;
+
+  const bridgePromoHtml = `
+    <div class="yt-apikey-card" style="margin-top:12px; border-color:${bridgeReady ? 'rgba(35,165,90,0.45)' : 'rgba(88,101,242,0.4)'};">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+        <div style="flex:1; min-width:220px;">
+          <strong style="color:#fff; font-size:0.84rem;">
+            ⚡ Cầu Nối YouTube Vĩnh Viễn (0 Xác Minh App • 0 Hết Hạn 1 Tiếng)
+          </strong>
+          <div style="font-size:0.76rem; color:var(--text-secondary); margin-top:3px;">
+            ${bridgeReady
+              ? `🟢 Đang kết nối kênh <strong>${escapeHtml(bridgeCfg?.channel?.title || 'YouTube')}</strong> • Bấm <strong>"➕ Lưu vào kho"</strong> sẽ tự thêm thẳng vào Playlist YouTube!${queueLen > 0 ? ` (Đang chờ đẩy ${queueLen} video)` : ''}`
+              : `Cài 1 lần (~1 phút) bằng Google Apps Script chính chủ của bạn để bấm <strong>"➕ Lưu vào kho"</strong> là tự đẩy lên Playlist YouTube &amp; kéo Playlist riêng tư mãi mãi!${queueLen > 0 ? ` (Có ${queueLen} video đang chờ đẩy)` : ''}`}
+          </div>
+        </div>
+        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+          ${bridgeReady && queueLen > 0 ? `<button type="button" class="btn-action-hero highlight" style="padding:7px 12px; font-size:0.78rem;" onclick="flushPendingYouTubePushQueue()">🚀 Đẩy ${queueLen} video lên YT</button>` : ''}
+          <button type="button" class="btn-action-hero ${bridgeReady ? '' : 'highlight'}" style="padding:7px 13px; font-size:0.78rem;" onclick="switchSyncVideoTab('yt-bridge')">
+            ${bridgeReady ? '⚙️ Quản Lý Cầu Nối' : '⚡ Cài Cầu Nối (1 Phút)'}
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
 
   const apiKeyWidgetHtml = `
     <div class="yt-apikey-card" style="margin-top:12px;">
@@ -4105,7 +4146,7 @@ function renderYouTubeAuthUI() {
   `;
 
   if (!currentAuthUser) {
-    if (plSec) plSec.style.display = 'none';
+    if (plSec) plSec.style.display = bridgeReady ? 'block' : 'none';
     card.innerHTML = `
       <div style="display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;">
         <div style="flex:1; min-width:240px;">
@@ -4113,7 +4154,7 @@ function renderYouTubeAuthUI() {
             🔐 Đăng Nhập Tài Khoản YouTube (Google)
           </div>
           <div style="font-size:0.83rem; color:var(--text-secondary); line-height:1.5;">
-            Đăng nhập 1 lần để lưu Cloud vĩnh viễn và kéo tất cả Playlist (kể cả <strong>Riêng tư</strong> &amp; <strong>Video đã thích</strong>) về kho.
+            Đăng nhập 1 lần để lưu Cloud vĩnh viễn — hoặc dùng <strong>⚡ Cầu Nối Vĩnh Viễn</strong> bên dưới để tự đồng bộ &amp; đẩy video lên YouTube không bao giờ hết hạn!
           </div>
         </div>
         <div style="display:flex; flex-direction:column; gap:8px; align-items:flex-end;">
@@ -4126,13 +4167,14 @@ function renderYouTubeAuthUI() {
           </button>
         </div>
       </div>
+      ${bridgePromoHtml}
       ${apiKeyWidgetHtml}
     `;
     return;
   }
 
   const tokenOk = hasValidYouTubeToken();
-  if (plSec) plSec.style.display = tokenOk ? 'block' : 'none';
+  if (plSec) plSec.style.display = (tokenOk || bridgeReady) ? 'block' : 'none';
 
   card.innerHTML = `
     <div class="yt-user-row">
@@ -4141,23 +4183,280 @@ function renderYouTubeAuthUI() {
         <div>
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
             <strong style="color:#fff; font-size:0.95rem;">${escapeHtml(currentAuthUser.displayName || 'Người dùng YouTube')}</strong>
-            <span class="yt-token-pill ${tokenOk ? '' : 'expired'}">
-              ${tokenOk ? '● YouTube API Đang Mở' : (ytPublicApiKey ? '● Đang dùng Khóa Vĩnh Viễn' : '⚠ Cần gia hạn phiên Playlist riêng tư')}
+            <span class="yt-token-pill ${(tokenOk || bridgeReady) ? '' : 'expired'}">
+              ${bridgeReady ? '⚡ Cầu Nối Vĩnh Viễn Đang Bật' : (tokenOk ? '● YouTube API Đang Mở' : (ytPublicApiKey ? '● Đang dùng Khóa Vĩnh Viễn' : '⚠ Chưa nối Cầu Nối / Token hết hạn'))}
             </span>
           </div>
           <div style="font-size:0.78rem; color:var(--text-muted); margin-top:2px;">
-            ${escapeHtml(currentAuthUser.email || '')}${ytChannelInfo ? ' • Kênh: ' + escapeHtml(ytChannelInfo.title) : ''}
+            ${escapeHtml(currentAuthUser.email || '')}${ytChannelInfo ? ' • Kênh: ' + escapeHtml(ytChannelInfo.title) : (bridgeCfg?.channel?.title ? ' • Kênh: ' + escapeHtml(bridgeCfg.channel.title) : '')}
           </div>
         </div>
       </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        ${!tokenOk ? `<button type="button" class="btn-google-signin" style="padding:8px 14px; font-size:0.8rem;" onclick="signInWithGoogleYouTube(false)">${googleLogoSvg} <span>Kết Nối Lại YouTube</span></button>` : ''}
+        ${!tokenOk && !bridgeReady ? `<button type="button" class="btn-google-signin" style="padding:8px 14px; font-size:0.8rem;" onclick="signInWithGoogleYouTube(false)">${googleLogoSvg} <span>Kết Nối Lại YouTube</span></button>` : ''}
         <button type="button" class="btn-action-hero" style="padding:7px 12px; font-size:0.78rem;" onclick="toggleYtSetupGuide()">⚙️ Cấu hình</button>
         <button type="button" class="btn-action-hero" style="padding:7px 12px; font-size:0.78rem; border-color:rgba(239,68,68,0.35); color:#fca5a5;" onclick="signOutGoogleYouTube()">Đăng xuất</button>
       </div>
     </div>
+    ${bridgePromoHtml}
     ${apiKeyWidgetHtml}
   `;
+}
+
+// ================== PERMANENT YOUTUBE BRIDGE UI & PUSH ENGINE ==================
+function renderYtBridgeTab() {
+  const panel = document.getElementById('tabPanel-yt-bridge');
+  if (!panel || !window.HyuYtBridge) return;
+  const cfg = window.HyuYtBridge.getConfig();
+  const connected = window.HyuYtBridge.isConfigured();
+  const queue = window.HyuYtBridge.getQueue();
+  const scriptCode = window.HyuYtBridge.getAppsScriptCode(cfg.pin);
+
+  const queueHtml = queue.length > 0
+    ? `
+      <div class="yt-bridge-queue-card" id="ytBridgeQueueCard">
+        <div>
+          <strong style="color:#fde68a; font-size:0.85rem;">📥 Hàng Đợi Chờ Đẩy Lên YouTube (${queue.length} video)</strong>
+          <div style="font-size:0.76rem; color:var(--text-secondary); margin-top:2px;">
+            Gồm các video bạn bấm "➕ Lưu vào kho" lúc chưa kết nối Cầu Nối / Google.
+          </div>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn-action-hero highlight" style="padding:7px 13px; font-size:0.78rem;" onclick="flushPendingYouTubePushQueue()">🚀 Đẩy Ngay (${queue.length})</button>
+          <button type="button" class="btn-action-hero btn-danger-hero" style="padding:7px 10px; font-size:0.78rem;" onclick="clearPendingYouTubePushQueue()">🗑️ Xóa hàng đợi</button>
+        </div>
+      </div>
+    `
+    : '';
+
+  panel.innerHTML = `
+    <div class="yt-bridge-card ${connected ? 'is-connected' : ''}">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
+        <strong style="color:#fff; font-size:0.95rem;">⚡ Cầu Nối YouTube Vĩnh Viễn (Google Apps Script)</strong>
+        <span class="yt-bridge-status-pill ${connected ? 'connected' : ''}" id="ytBridgeStatusPill">
+          ${connected ? `● Đã kết nối • ${escapeHtml(cfg.channel?.title || 'YouTube')}` : '○ Chưa cấu hình'}
+        </span>
+      </div>
+      <div style="font-size:0.81rem; color:var(--text-secondary); line-height:1.55;">
+        Chạy trực tiếp trên chính tài khoản Google của bạn — <strong>không cần xác minh App Google</strong>, <strong>không hết hạn sau 1 tiếng</strong>. Khi bạn bấm <strong>"➕ Lưu vào kho"</strong>, web tự động đẩy video đó vào đúng Playlist tương ứng trên YouTube của bạn!
+      </div>
+
+      <label style="display:flex; align-items:center; gap:8px; margin-top:12px; font-size:0.82rem; color:#fff; font-weight:600; cursor:pointer;">
+        <input type="checkbox" id="ytBridgeAutoPushToggle" ${cfg.autoPushEnabled ? 'checked' : ''} onchange="toggleYtBridgeAutoPush(this.checked)" style="accent-color:var(--dc-blurple); width:16px; height:16px;">
+        <span>Tự động thêm vào Playlist YouTube mỗi khi bấm "➕ Lưu vào kho"</span>
+      </label>
+
+      <div style="display:grid; grid-template-columns:1fr 220px; gap:10px; margin-top:12px;">
+        <div>
+          <label style="display:block; font-size:0.74rem; font-weight:700; color:var(--text-muted); margin-bottom:4px;">URL Ứng dụng Web Apps Script (kết thúc bằng /exec):</label>
+          <input type="url" id="ytBridgeUrlInput" class="repo-form-input" placeholder="https://script.google.com/macros/s/.../exec" value="${escapeAttr(cfg.url)}">
+        </div>
+        <div>
+          <label style="display:block; font-size:0.74rem; font-weight:700; color:var(--text-muted); margin-bottom:4px;">Mã PIN bí mật (chỉ lưu máy này):</label>
+          <input type="text" id="ytBridgePinInput" class="repo-form-input" placeholder="vd: hyu_matkhau123" value="${escapeAttr(cfg.pin)}" oninput="handleBridgePinDraftInput(this.value)">
+        </div>
+      </div>
+
+      <div style="display:flex; gap:8px; align-items:center; justify-content:space-between; flex-wrap:wrap; margin-top:10px;">
+        <span style="font-size:0.73rem; color:var(--text-muted);">🔒 URL &amp; Mã PIN chỉ lưu riêng trên trình duyệt máy bạn (không gửi lên Firebase công khai).</span>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          ${connected ? `<button type="button" class="btn-action-hero btn-danger-hero" style="padding:8px 12px; font-size:0.8rem;" onclick="disconnectYtBridge()">🔌 Ngắt kết nối</button>` : ''}
+          <button type="button" class="btn-action-hero highlight" id="ytBridgeSaveBtn" style="padding:8px 16px; font-size:0.8rem;" onclick="saveAndTestYtBridge()">💾 Lưu &amp; Kiểm Tra Kết Nối</button>
+        </div>
+      </div>
+      <div id="ytBridgeFeedbackMsg" style="display:none; margin-top:10px; padding:9px 12px; border-radius:8px; font-size:0.8rem;"></div>
+    </div>
+
+    ${queueHtml}
+
+    <div class="yt-bridge-card">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+        <strong style="color:#fff; font-size:0.86rem;">📋 Hướng Dẫn Cài 1 Lần Duy Nhất (~1 Phút)</strong>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener noreferrer" class="btn-action-hero" style="padding:5px 11px; font-size:0.76rem; text-decoration:none;">🔗 Mở Google Apps Script ↗</a>
+          <button type="button" class="btn-action-hero highlight" style="padding:5px 11px; font-size:0.76rem;" onclick="copyYtBridgeAppsScript()">📋 Copy Code Apps Script</button>
+        </div>
+      </div>
+      <ol class="yt-bridge-steps">
+        <li>Bấm <strong>📋 Copy Code Apps Script</strong> (đã gắn sẵn Mã PIN của bạn ở trên) → Mở <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener noreferrer">Google Apps Script</a> → Xóa code mẫu cũ và <strong>dán code vừa copy</strong> rồi nhấn <code>Ctrl+S</code>.</li>
+        <li>Ở cột bên trái mục <strong>Dịch vụ (Services +)</strong> → tìm và chọn <strong>YouTube Data API v3</strong> → bấm <strong>Thêm (Add)</strong>.</li>
+        <li>Góc trên bên phải bấm <strong>Triển khai (Deploy)</strong> → <strong>Tùy chọn triển khai mới (New deployment)</strong> → bấm biểu tượng ⚙️ chọn <strong>Ứng dụng web (Web app)</strong>:
+          <br>• Thực thi dưới danh nghĩa (<em>Execute as</em>): <strong>Tôi (Me)</strong>
+          <br>• Ai có quyền truy cập (<em>Who has access</em>): <strong>Bất kỳ ai (Anyone)</strong>
+        </li>
+        <li>Bấm <strong>Triển khai</strong> → cấp quyền 1 lần cho tài khoản của bạn (nếu hiện cảnh báo hãy bấm <em>Nâng cao → Đi tới dự án</em> — chỉ cần làm đúng 1 lần duy nhất trong đời!) → Copy <strong>URL ứng dụng web (<code>.../exec</code>)</strong> dán vào ô phía trên và bấm <strong>💾 Lưu &amp; Kiểm Tra</strong>!</li>
+      </ol>
+      <pre class="yt-bridge-code-pre" id="ytBridgeCodePreview">${escapeHtml(scriptCode)}</pre>
+    </div>
+  `;
+}
+
+function handleBridgePinDraftInput(val) {
+  if (!window.HyuYtBridge) return;
+  window.HyuYtBridge.setLocalPinDraft(val);
+  const pre = document.getElementById('ytBridgeCodePreview');
+  if (pre) pre.textContent = window.HyuYtBridge.getAppsScriptCode(val);
+}
+
+function copyYtBridgeAppsScript() {
+  if (!window.HyuYtBridge) return;
+  const pin = document.getElementById('ytBridgePinInput')?.value || window.HyuYtBridge.getConfig().pin;
+  const code = window.HyuYtBridge.getAppsScriptCode(pin);
+  navigator.clipboard.writeText(code).then(() => {
+    showToast('📋 Đã copy trọn bộ code Google Apps Script (đã gắn sẵn Mã PIN)!', '⚡');
+  }).catch(() => {
+    alert('Hãy bôi đen và copy đoạn code trong khung bên dưới nhé!');
+  });
+}
+
+function toggleYtBridgeAutoPush(checked) {
+  if (!window.HyuYtBridge) return;
+  window.HyuYtBridge.setAutoPushEnabled(checked);
+  showToast(checked ? '✅ Đã BẬT tự động thêm lên Playlist YouTube khi lưu vào kho!' : '⏸️ Đã tắt tự động đẩy lên YouTube (chỉ lưu trên web)', '⚡');
+}
+
+async function saveAndTestYtBridge() {
+  if (!window.HyuYtBridge) return;
+  const url = (document.getElementById('ytBridgeUrlInput')?.value || '').trim();
+  const pin = (document.getElementById('ytBridgePinInput')?.value || '').trim();
+  const btn = document.getElementById('ytBridgeSaveBtn');
+  const fb = document.getElementById('ytBridgeFeedbackMsg');
+  if (btn) { btn.disabled = true; btn.innerText = '⏳ Đang kiểm tra...'; }
+  if (fb) {
+    fb.style.display = 'block';
+    fb.style.background = 'rgba(88,101,242,0.14)';
+    fb.style.border = '1px solid rgba(88,101,242,0.35)';
+    fb.style.color = '#c7cbff';
+    fb.innerText = '⏳ Đang kết nối thử tới Google Apps Script...';
+  }
+  try {
+    const res = await window.HyuYtBridge.testAndSave(url, pin);
+    if (res.channelTitle) {
+      ytChannelInfo = { title: res.channelTitle, id: res.channelId || '' };
+    }
+    updateSidebarAccountCard();
+    renderYouTubeAuthUI();
+    renderYtBridgeTab();
+    const fbAfter = document.getElementById('ytBridgeFeedbackMsg');
+    if (fbAfter) {
+      fbAfter.style.display = 'block';
+      fbAfter.style.background = 'rgba(35,165,90,0.16)';
+      fbAfter.style.border = '1px solid rgba(35,165,90,0.45)';
+      fbAfter.style.color = '#86efac';
+      fbAfter.innerText = `✅ Kết nối thành công vĩnh viễn tới kênh "${res.channelTitle || 'YouTube'}"!`;
+    }
+    showToast(`⚡ Cầu nối YouTube vĩnh viễn đã sẵn sàng (${res.channelTitle || 'OK'})!`, '✅');
+
+    // Auto-flush any queued videos waiting to push to YouTube!
+    if (window.HyuYtBridge.getQueue().length > 0) {
+      await flushPendingYouTubePushQueue();
+    }
+    if (myYouTubePlaylists.length === 0) {
+      loadMyYouTubePlaylists(false);
+    }
+    return true;
+  } catch (err) {
+    if (fb) {
+      fb.style.display = 'block';
+      fb.style.background = 'rgba(218,55,60,0.16)';
+      fb.style.border = '1px solid rgba(218,55,60,0.45)';
+      fb.style.color = '#fecaca';
+      fb.innerText = '❌ ' + (err && err.message || 'Không kết nối được Cầu Nối.');
+    }
+    if (btn) { btn.disabled = false; btn.innerText = '💾 Lưu & Kiểm Tra Kết Nối'; }
+    return false;
+  }
+}
+
+function disconnectYtBridge() {
+  if (!window.HyuYtBridge) return;
+  window.HyuYtBridge.disconnect();
+  updateSidebarAccountCard();
+  renderYouTubeAuthUI();
+  renderYtBridgeTab();
+  showToast('🔌 Đã ngắt kết nối Cầu Nối YouTube Vĩnh Viễn.', 'ℹ️');
+}
+
+async function flushPendingYouTubePushQueue() {
+  if (!window.HyuYtBridge) return { pushed: 0, already: 0, failed: 0, remaining: 0 };
+  const token = hasValidYouTubeToken() ? ytAccessToken : '';
+  const res = await window.HyuYtBridge.flushQueue(token);
+  renderYouTubeAuthUI();
+  renderYtBridgeTab();
+  if (res.needsAuth) {
+    showToast('⚠️ Hãy cài ⚡ Cầu Nối Vĩnh Viễn hoặc đăng nhập Google trước khi đẩy lên YouTube!', '⚠️');
+  } else if (res.pushed > 0 || res.already > 0) {
+    showToast(`🚀 Đã đồng bộ lên YouTube: +${res.pushed} video mới${res.already ? `, ${res.already} đã có sẵn` : ''}${res.failed ? ` (${res.failed} lỗi)` : ''}!`, '📺');
+  } else if (res.failed > 0) {
+    showToast(`⚠️ Chưa đẩy được ${res.failed} video lên YouTube — kiểm tra lại quyền playlist nhé!`, '⚠️');
+  }
+  return res;
+}
+
+function clearPendingYouTubePushQueue() {
+  if (!window.HyuYtBridge) return;
+  window.HyuYtBridge.clearQueue();
+  renderYouTubeAuthUI();
+  renderYtBridgeTab();
+  showToast('🗑️ Đã xóa hàng đợi chờ đẩy YouTube.', '🗑️');
+}
+
+async function autoPushSavedVideoToYouTube(targetRepoKey, videoObj) {
+  if (!window.HyuYtBridge || !videoObj || !videoObj.vid_id) return { skipped: true };
+  const meta = repoMeta[targetRepoKey];
+  if (!meta || meta.type !== 'video' || !meta.youtubePlaylistId) return { skipped: true };
+
+  const cfg = window.HyuYtBridge.getConfig();
+  if (!cfg.autoPushEnabled) return { skipped: true };
+
+  const pid = extractPlaylistId(meta.youtubePlaylistId);
+  if (!pid || pid === 'WL') return { skipped: true };
+
+  const oauthToken = hasValidYouTubeToken() ? ytAccessToken : '';
+  const canPushNow = window.HyuYtBridge.isConfigured() || Boolean(oauthToken);
+
+  if (!canPushNow) {
+    window.HyuYtBridge.enqueuePush({
+      repoKey: targetRepoKey,
+      repoName: meta.name || targetRepoKey,
+      playlistId: pid,
+      vidId: videoObj.vid_id,
+      title: videoObj.title || ''
+    });
+    renderYouTubeAuthUI();
+    showToast(`➕ Đã lưu vào "${meta.name}" • Chờ đẩy YouTube (cài ⚡ Cầu Nối Vĩnh Viễn để tự đẩy!)`, '⏳');
+    return { queued: true };
+  }
+
+  try {
+    const res = await window.HyuYtBridge.pushVideoToYouTube({
+      playlistId: pid,
+      videoId: videoObj.vid_id,
+      oauthToken
+    });
+    if (res && res.ok) {
+      if (res.alreadyExists) {
+        showToast(`✅ Đã lưu vào "${meta.name}" (video đã có sẵn trên YouTube Playlist!)`, '📺');
+      } else if (res.action === 'liked') {
+        showToast(`✅ Đã lưu vào "${meta.name}" & tự bấm Thích trên YouTube!`, '❤️');
+      } else {
+        showToast(`✅ Đã lưu vào "${meta.name}" & tự thêm vào Playlist YouTube!`, '📺');
+      }
+      return res;
+    }
+    throw new Error((res && res.error) || 'Không đẩy được lên YouTube');
+  } catch (err) {
+    window.HyuYtBridge.enqueuePush({
+      repoKey: targetRepoKey,
+      repoName: meta.name || targetRepoKey,
+      playlistId: pid,
+      vidId: videoObj.vid_id,
+      title: videoObj.title || ''
+    });
+    renderYouTubeAuthUI();
+    showToast(`⚠️ Đã lưu vào web, nhưng YouTube báo lỗi: ${(err && err.message || '').slice(0, 70)} (đã xếp hàng chờ)`, '⚠️');
+    return { ok: false, queued: true, error: err && err.message };
+  }
 }
 
 function toggleYtSetupGuide(forceState) {
@@ -4219,6 +4518,9 @@ async function signInWithGoogleYouTube(forceConsent = false) {
     renderYouTubeAuthUI();
     showToast('🎉 Đăng nhập Google & YouTube thành công!', '📺');
     await loadMyYouTubePlaylists(true);
+    if (window.HyuYtBridge && window.HyuYtBridge.getQueue().length > 0) {
+      flushPendingYouTubePushQueue();
+    }
     if (autoSyncEnabled) {
       runBackgroundAutoSync('login');
     }
@@ -4352,6 +4654,38 @@ async function loadMyYouTubePlaylists(forceRefresh = false) {
   if (!forceRefresh && myYouTubePlaylists.length > 0) {
     renderYouTubePlaylistsList();
     return myYouTubePlaylists;
+  }
+
+  // Prefer Permanent Bridge when OAuth token is not active (zero login popups!)
+  if (!hasValidYouTubeToken() && window.HyuYtBridge && window.HyuYtBridge.isConfigured()) {
+    if (statusEl) statusEl.innerHTML = `<span style="color:var(--primary);">⏳ Đang tải danh sách phát qua ⚡ Cầu Nối YouTube Vĩnh Viễn...</span>`;
+    if (gridEl) gridEl.innerHTML = '';
+    try {
+      const bRes = await window.HyuYtBridge.fetchPlaylistsViaBridge();
+      if (bRes.channelTitle) {
+        ytChannelInfo = { title: bRes.channelTitle, id: bRes.channelId || '' };
+      }
+      const playlists = Array.isArray(bRes.playlists) ? bRes.playlists.slice() : [];
+      playlists.unshift({
+        id: bRes.likesPlaylistId || 'LL',
+        title: '❤️ Video Đã Thích (Liked Videos)',
+        description: 'Toàn bộ các video bạn đã bấm Thích trên YouTube',
+        thumb: '',
+        itemCount: 'All',
+        privacy: 'private',
+        isSpecial: true
+      });
+      myYouTubePlaylists = playlists;
+      renderYouTubeAuthUI();
+      renderYouTubePlaylistsList();
+      if (statusEl) {
+        statusEl.innerHTML = `✅ Đã tải <strong>${playlists.length}</strong> danh sách phát qua <strong>⚡ Cầu Nối Vĩnh Viễn</strong> (kể cả Riêng tư).`;
+      }
+      return playlists;
+    } catch (err) {
+      if (statusEl) statusEl.innerHTML = `<span style="color:#fca5a5;">❌ Lỗi Cầu Nối: ${escapeHtml(err.message)}</span>`;
+      return [];
+    }
   }
 
   const token = await ensureYouTubeAccessToken(true);
@@ -4587,15 +4921,30 @@ async function fetchAllPlaylistVideosFromYouTube(playlistId, onProgress, isShort
   let pageNum = 0;
   let totalEst = 0;
 
-  // Step 1: Paginate playlistItems
+  // Step 1: Paginate playlistItems (uses Permanent Bridge automatically for Private/LL playlists!)
+  let useBridgeForItems = Boolean(!token && playlistId === 'LL' && window.HyuYtBridge && window.HyuYtBridge.isConfigured());
   do {
     pageNum++;
-    const data = await ytApiFetch('playlistItems', {
-      part: 'snippet,contentDetails',
-      playlistId,
-      maxResults: '50',
-      pageToken
-    }, token, silent);
+    let data;
+    if (useBridgeForItems) {
+      data = await window.HyuYtBridge.fetchPlaylistItemsViaBridge(playlistId, pageToken);
+    } else {
+      try {
+        data = await ytApiFetch('playlistItems', {
+          part: 'snippet,contentDetails',
+          playlistId,
+          maxResults: '50',
+          pageToken
+        }, token, silent);
+      } catch (e) {
+        if (window.HyuYtBridge && window.HyuYtBridge.isConfigured()) {
+          useBridgeForItems = true;
+          data = await window.HyuYtBridge.fetchPlaylistItemsViaBridge(playlistId, pageToken);
+        } else {
+          throw e;
+        }
+      }
+    }
     if (!totalEst && data.pageInfo && data.pageInfo.totalResults) {
       totalEst = data.pageInfo.totalResults;
     }
@@ -4872,8 +5221,9 @@ async function runBackgroundAutoSync(reason = 'timer') {
       const m = repoMeta[key];
       const pid = extractPlaylistId(m.youtubePlaylistId);
       if (!pid) continue;
-      // Liked Videos ('LL') requires OAuth token; skip quietly if not logged in
-      if (!token && pid === 'LL') continue;
+      // Liked Videos ('LL') requires OAuth token or Permanent Bridge; skip quietly if neither
+      const hasBridge = Boolean(window.HyuYtBridge && window.HyuYtBridge.isConfigured());
+      if (!token && !hasBridge && pid === 'LL') continue;
 
       try {
         const res = await syncPlaylistCore(pid, key, {
@@ -4955,9 +5305,10 @@ async function syncPlaylistIntoRepo(playlistId, targetRepoKey, playlistTitle = '
   const resBox = document.getElementById('syncVideoResultBox');
   if (resBox) resBox.style.display = 'none';
 
-  // Use OAuth token if available (required for Private & Liked playlists)
+  // Use OAuth token if available; skip OAuth popup when Permanent Bridge is configured!
   let token = hasValidYouTubeToken() ? ytAccessToken : '';
-  if (!token && (pid === 'LL' || currentAuthUser)) {
+  const hasBridge = Boolean(window.HyuYtBridge && window.HyuYtBridge.isConfigured());
+  if (!token && !hasBridge && (pid === 'LL' || currentAuthUser)) {
     token = await ensureYouTubeAccessToken(true);
   }
 
@@ -5045,8 +5396,11 @@ async function syncAllLinkedReposFromYouTube() {
     alert('Chưa có kho nào được gắn YouTube Playlist!');
     return;
   }
-  const token = await ensureYouTubeAccessToken(true);
-  if (!token) return;
+  const hasBridge = Boolean(window.HyuYtBridge && window.HyuYtBridge.isConfigured());
+  if (!hasBridge && !ytPublicApiKey) {
+    const token = await ensureYouTubeAccessToken(true);
+    if (!token) return;
+  }
 
   let done = 0;
   for (let key of linkedKeys) {
@@ -5132,7 +5486,7 @@ async function quickSyncCurrentRepoFromYouTube() {
     openYouTubeHub();
     return;
   }
-  if (meta.youtubePlaylistId && hasValidYouTubeToken()) {
+  if (meta.youtubePlaylistId && (hasValidYouTubeToken() || (window.HyuYtBridge && window.HyuYtBridge.isConfigured()))) {
     openYouTubeHub('yt-direct', currentRepo);
     await syncPlaylistIntoRepo(meta.youtubePlaylistId, currentRepo, meta.youtubePlaylistTitle || meta.name);
   } else {
@@ -5162,18 +5516,20 @@ function handleYtTargetRepoChange(repoKey) {
 }
 
 function switchSyncVideoTab(tabId) {
-  ['yt-direct', 'yt-link', 'yt-f12'].forEach(t => {
+  ['yt-direct', 'yt-bridge', 'yt-link', 'yt-f12'].forEach(t => {
     const btn = document.getElementById('tabBtn-' + t);
     const panel = document.getElementById('tabPanel-' + t);
     if (btn) btn.classList.toggle('active', t === tabId);
     if (panel) panel.classList.toggle('active', t === tabId);
   });
+  if (tabId === 'yt-bridge') renderYtBridgeTab();
 }
 
 function openYouTubeHub(initialTab = 'yt-direct', targetRepoKey = null) {
   const preferred = targetRepoKey || (repoMeta[currentRepo]?.type === 'video' ? currentRepo : 'manhua_review');
   populateYtTargetRepoSelect(preferred);
   renderYouTubeAuthUI();
+  renderYtBridgeTab();
   updateAutoSyncUI();
   updateYtProgress(false);
 
@@ -5190,7 +5546,8 @@ function openYouTubeHub(initialTab = 'yt-direct', targetRepoKey = null) {
   document.getElementById('syncVideoModalOverlay').classList.add('active');
   document.body.style.overflow = 'hidden';
 
-  if (hasValidYouTubeToken() && myYouTubePlaylists.length === 0) {
+  const canAutoLoadPl = hasValidYouTubeToken() || Boolean(window.HyuYtBridge && window.HyuYtBridge.isConfigured());
+  if (canAutoLoadPl && myYouTubePlaylists.length === 0) {
     loadMyYouTubePlaylists(false);
   } else if (myYouTubePlaylists.length > 0) {
     renderYouTubePlaylistsList();
@@ -7604,7 +7961,13 @@ function saveLiveVideoToRepo(vidId, event) {
 
   const next = [toSave, ...cur].sort((a, b) => (b.seconds || 0) - (a.seconds || 0));
   saveRepoData(targetKey, next, false);
-  showToast(`➕ Đã lưu "${liveObj.title.slice(0, 48)}..." vào ${repoMeta[targetKey]?.name || targetKey}!`, '✅');
+  const targetMeta = repoMeta[targetKey];
+  const willPushYt = Boolean(targetMeta && targetMeta.youtubePlaylistId && window.HyuYtBridge && window.HyuYtBridge.getConfig().autoPushEnabled);
+  if (!willPushYt) {
+    showToast(`➕ Đã lưu "${liveObj.title.slice(0, 48)}..." vào ${targetMeta?.name || targetKey}!`, '✅');
+  } else {
+    autoPushSavedVideoToYouTube(targetKey, toSave);
+  }
 
   renderChannelRail();
   // Remove the save button cleanly in-place (preserving infinite scroll position!)
