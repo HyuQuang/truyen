@@ -12,12 +12,16 @@
   const AUTOPUSH_KEY = 'hyu_yt_bridge_autopush_v1';
   const CHANNEL_KEY = 'hyu_yt_bridge_channel_v1';
   const QUEUE_KEY = 'hyu_yt_push_queue_v1';
+  const SYNCED_IDS_KEY = 'hyu_yt_synced_ids_v1';
+  const EXPLICIT_UNSYNCED_KEY = 'hyu_yt_explicit_unsynced_v1';
 
   let bridgeUrl = '';
   let bridgePin = '';
   let autoPushEnabled = true;
   let bridgeChannel = null;
   let pushQueue = [];
+  let syncedIdsByRepo = {}; // repoKey -> { playlistId, syncedAt, ids: [] }
+  let explicitUnsyncedByRepo = {}; // repoKey -> string[]
 
   function generateDefaultPin() {
     const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
@@ -37,6 +41,10 @@
     if (ch && typeof ch === 'object') bridgeChannel = ch;
     const q = JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]');
     if (Array.isArray(q)) pushQueue = q;
+    const sn = JSON.parse(localStorage.getItem(SYNCED_IDS_KEY) || '{}');
+    if (sn && typeof sn === 'object') syncedIdsByRepo = sn;
+    const ex = JSON.parse(localStorage.getItem(EXPLICIT_UNSYNCED_KEY) || '{}');
+    if (ex && typeof ex === 'object') explicitUnsyncedByRepo = ex;
   } catch (e) {}
 
   if (!bridgePin) {
@@ -57,6 +65,126 @@
 
   function saveQueueLocal() {
     try { localStorage.setItem(QUEUE_KEY, JSON.stringify(pushQueue.slice(0, 200))); } catch (e) {}
+  }
+
+  function saveSyncTrackersLocal() {
+    try {
+      localStorage.setItem(SYNCED_IDS_KEY, JSON.stringify(syncedIdsByRepo));
+      localStorage.setItem(EXPLICIT_UNSYNCED_KEY, JSON.stringify(explicitUnsyncedByRepo));
+    } catch (e) {}
+  }
+
+  // ---- YouTube Playlist Sync Diff Trackers ----
+  const syncedSetCache = new Map(); // repoKey -> Set<string>
+
+  function getSyncedSetForRepo(repoKey, playlistId) {
+    const entry = repoKey && syncedIdsByRepo[repoKey];
+    if (!entry || !Array.isArray(entry.ids)) return null;
+    if (playlistId && entry.playlistId && entry.playlistId !== playlistId) return null;
+    let cached = syncedSetCache.get(repoKey);
+    if (!cached || cached.size !== entry.ids.length) {
+      cached = new Set(entry.ids);
+      syncedSetCache.set(repoKey, cached);
+    }
+    return cached;
+  }
+
+  function recordPlaylistSnapshot(repoKey, playlistId, vidIdsIterable) {
+    if (!repoKey || !playlistId) return;
+    const unique = Array.from(new Set(Array.from(vidIdsIterable || []).filter(Boolean)));
+    syncedIdsByRepo[repoKey] = {
+      playlistId,
+      syncedAt: Date.now(),
+      ids: unique
+    };
+    const set = new Set(unique);
+    syncedSetCache.set(repoKey, set);
+
+    // Clear any IDs that are now confirmed present on YouTube from explicitUnsynced & pushQueue
+    if (Array.isArray(explicitUnsyncedByRepo[repoKey])) {
+      explicitUnsyncedByRepo[repoKey] = explicitUnsyncedByRepo[repoKey].filter(id => !set.has(id));
+    }
+    const beforeQ = pushQueue.length;
+    pushQueue = pushQueue.filter(q => !(q.playlistId === playlistId && set.has(q.vidId)));
+    if (pushQueue.length !== beforeQ) saveQueueLocal();
+    saveSyncTrackersLocal();
+  }
+
+  function markVideoSyncedOnYouTube(repoKey, playlistId, vidId) {
+    if (!vidId) return;
+    if (repoKey && syncedIdsByRepo[repoKey] && Array.isArray(syncedIdsByRepo[repoKey].ids)) {
+      if (!syncedIdsByRepo[repoKey].ids.includes(vidId)) {
+        syncedIdsByRepo[repoKey].ids.push(vidId);
+        syncedSetCache.delete(repoKey);
+      }
+    }
+    if (repoKey && Array.isArray(explicitUnsyncedByRepo[repoKey])) {
+      explicitUnsyncedByRepo[repoKey] = explicitUnsyncedByRepo[repoKey].filter(id => id !== vidId);
+    }
+    if (playlistId) removeFromQueue(playlistId, vidId);
+    saveSyncTrackersLocal();
+  }
+
+  function markVideoUnsyncedOnYouTube(repoKey, vidId) {
+    if (!repoKey || !vidId) return;
+    if (!Array.isArray(explicitUnsyncedByRepo[repoKey])) explicitUnsyncedByRepo[repoKey] = [];
+    if (!explicitUnsyncedByRepo[repoKey].includes(vidId)) {
+      explicitUnsyncedByRepo[repoKey].push(vidId);
+    }
+    if (syncedIdsByRepo[repoKey] && Array.isArray(syncedIdsByRepo[repoKey].ids)) {
+      const idx = syncedIdsByRepo[repoKey].ids.indexOf(vidId);
+      if (idx !== -1) {
+        syncedIdsByRepo[repoKey].ids.splice(idx, 1);
+        syncedSetCache.delete(repoKey);
+      }
+    }
+    saveSyncTrackersLocal();
+  }
+
+  function hasPlaylistSnapshot(repoKey, playlistId) {
+    return getSyncedSetForRepo(repoKey, playlistId) !== null;
+  }
+
+  function getPlaylistSnapshotTime(repoKey) {
+    return (repoKey && syncedIdsByRepo[repoKey] && syncedIdsByRepo[repoKey].syncedAt) || 0;
+  }
+
+  function isVideoUnsyncedOnYouTube(repoKey, playlistId, vidId) {
+    if (!repoKey || !playlistId || playlistId === 'WL' || !vidId) return false;
+    if (pushQueue.some(q => q.playlistId === playlistId && q.vidId === vidId)) return true;
+    const exp = explicitUnsyncedByRepo[repoKey];
+    if (Array.isArray(exp) && exp.includes(vidId)) return true;
+    const syncedSet = getSyncedSetForRepo(repoKey, playlistId);
+    if (syncedSet) {
+      return !syncedSet.has(vidId);
+    }
+    return false;
+  }
+
+  function getUnsyncedVideosForRepo(repoKey, playlistId, itemsArray) {
+    if (!repoKey || !playlistId || playlistId === 'WL' || !Array.isArray(itemsArray)) return [];
+    const expSet = new Set(explicitUnsyncedByRepo[repoKey] || []);
+    const qSet = new Set(pushQueue.filter(q => q.playlistId === playlistId).map(q => q.vidId));
+    const syncedSet = getSyncedSetForRepo(repoKey, playlistId);
+    return itemsArray.filter(v => {
+      if (!v || !v.vid_id) return false;
+      if (qSet.has(v.vid_id) || expSet.has(v.vid_id)) return true;
+      if (syncedSet) return !syncedSet.has(v.vid_id);
+      return false;
+    });
+  }
+
+  function clearSyncTrackersForRepo(repoKey) {
+    if (repoKey) {
+      delete syncedIdsByRepo[repoKey];
+      delete explicitUnsyncedByRepo[repoKey];
+      syncedSetCache.delete(repoKey);
+    } else {
+      syncedIdsByRepo = {};
+      explicitUnsyncedByRepo = {};
+      syncedSetCache.clear();
+    }
+    saveSyncTrackersLocal();
   }
 
   function isConfigured() {
@@ -418,7 +546,7 @@ function jsonOut(obj) {
           oauthToken
         });
         if (res && res.ok) {
-          removeFromQueue(item.playlistId, item.vidId);
+          markVideoSyncedOnYouTube(item.repoKey, item.playlistId, item.vidId);
           if (res.alreadyExists) already++;
           else pushed++;
         } else {
@@ -453,6 +581,14 @@ function jsonOut(obj) {
     removeFromQueue,
     clearQueue,
     getQueue: () => pushQueue.slice(),
-    flushQueue
+    flushQueue,
+    recordPlaylistSnapshot,
+    markVideoSyncedOnYouTube,
+    markVideoUnsyncedOnYouTube,
+    hasPlaylistSnapshot,
+    getPlaylistSnapshotTime,
+    isVideoUnsyncedOnYouTube,
+    getUnsyncedVideosForRepo,
+    clearSyncTrackersForRepo
   };
 })();

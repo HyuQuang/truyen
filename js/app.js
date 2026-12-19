@@ -425,6 +425,9 @@ let currentCategory = 'all';
 let currentSort = 'default';
 let currentView = 'grid';
 let showOnlyFav = false;
+let showOnlyUnsyncedYt = false;
+let isVerifyingYtRepoSync = false;
+let isPushingBatchToYt = false;
 
 // Per-Repository Favorites System (each repo keeps its own independent favorites list!)
 let favorites = new Set();
@@ -1476,6 +1479,7 @@ function switchRepo(repoKey) {
   currentCategory = 'all';
   currentSort = 'default';
   showOnlyFav = false;
+  showOnlyUnsyncedYt = false;
   favRepoScope = (repoKey && repoKey !== 'home') ? repoKey : 'all';
   bulkDeleteMode = false;
   selectedDeleteIds.clear();
@@ -1497,6 +1501,8 @@ function switchRepo(repoKey) {
     if (controlHub) controlHub.style.display = 'none';
     if (statusLine) statusLine.style.display = 'none';
     if (favContainer) favContainer.style.display = 'none';
+    const unsyncedBar = document.getElementById('ytUnsyncedBarContainer');
+    if (unsyncedBar) { unsyncedBar.style.display = 'none'; unsyncedBar.innerHTML = ''; }
     renderHomePage();
   } else {
     if (heroBanner) heroBanner.style.display = 'flex';
@@ -1561,6 +1567,11 @@ function setupRepoControls() {
     `;
 
     const repoFavCount = getRepoFavoritesCount(currentRepo);
+    const linkedPid = meta.youtubePlaylistId ? extractPlaylistId(meta.youtubePlaylistId) : '';
+    const unsyncedCount = (linkedPid && linkedPid !== 'WL') ? getUnsyncedCountForRepo(currentRepo) : 0;
+    const unsyncedChipHtml = (linkedPid && linkedPid !== 'WL')
+      ? `<button class="filter-chip unsynced-yt-chip ${unsyncedCount > 0 ? 'has-items' : ''} ${showOnlyUnsyncedYt ? 'active' : ''}" id="ytUnsyncedFilterBtn" onclick="toggleUnsyncedYtFilter(this)" title="Lọc các video đã lưu trong kho web nhưng chưa có trên Playlist YouTube">⚠️ Chưa lên YT (${unsyncedCount})</button>`
+      : '';
     // Category chips
     tagGroup.innerHTML = `
       <button class="filter-chip active" onclick="setCategory('all', this)">Tất cả thể loại</button>
@@ -1571,6 +1582,7 @@ function setupRepoControls() {
       <button class="filter-chip" onclick="setCategory('matthe', this)">🧟 Mạt Thế</button>
       <button class="filter-chip" onclick="setCategory('satthu', this)">🎯 Sát Thủ</button>
       <button class="filter-chip fav-chip ${showOnlyFav ? 'active' : ''}" id="favFilterBtn" onclick="toggleFavFilter(this)">❤️ Yêu thích (${repoFavCount})</button>
+      ${unsyncedChipHtml}
     `;
   } else {
     // COMIC CATALOG REPO
@@ -1627,12 +1639,15 @@ function renderCurrentRepo() {
     if (controlHub) controlHub.style.display = 'none';
     if (statusLine) statusLine.style.display = 'none';
     if (favContainer) favContainer.style.display = 'none';
+    const unsyncedBar = document.getElementById('ytUnsyncedBarContainer');
+    if (unsyncedBar) { unsyncedBar.style.display = 'none'; unsyncedBar.innerHTML = ''; }
     renderHomePage();
     return;
   }
 
   const meta = repoMeta[currentRepo] || repoMeta['manhua_review'];
   renderFavCategoriesPanel();
+  renderYtUnsyncedBar();
 
   // If viewing favorites, strictly scope to the active repository (or 'all' only when explicitly chosen)
   const activeFavScope = showOnlyFav ? getEffectiveFavRepoScope() : currentRepo;
@@ -1667,6 +1682,7 @@ function renderCurrentRepo() {
       // Normal repo filters
       const itemType = item._repoType || meta.type;
       if (itemType === 'video') {
+        if (showOnlyUnsyncedYt && !isVideoUnsyncedInRepo(itemId, itemRepoKey)) return false;
         if (currentPrimaryFilter !== 'all' && (item.channel || 'Kênh mới') !== currentPrimaryFilter) return false;
 
         if (currentCategory === 'nguthu') {
@@ -1746,11 +1762,25 @@ function renderCurrentRepo() {
     const catName = curCatObj ? `${curCatObj.icon} ${curCatObj.name}` : 'Tất Cả';
     const scopeName = activeFavScope === 'all' ? 'Toàn bộ các kho' : effectiveMeta.name;
     resultInfo.innerHTML = `Đang hiển thị <strong>${filtered.length}</strong> mục yêu thích ${currentFavCategory !== 'all' ? `thuộc mục <strong>${catName}</strong> ` : ''}(<strong>${escapeHtml(scopeName)}</strong>)`;
+  } else if (showOnlyUnsyncedYt) {
+    resultInfo.innerHTML = `⚠️ Đang hiển thị <strong>${filtered.length}</strong> video <strong>chưa có trên YouTube Playlist</strong> (trong tổng ${data.length} video của kho)`;
   } else {
     resultInfo.innerHTML = `Đang hiển thị <strong>${filtered.length}</strong> / ${data.length} ${meta.type === 'video' ? 'video' : 'truyện'}`;
   }
 
   if (filtered.length === 0) {
+    if (showOnlyUnsyncedYt) {
+      const pid = meta.youtubePlaylistId ? extractPlaylistId(meta.youtubePlaylistId) : '';
+      const hasSnap = Boolean(pid && window.HyuYtBridge && window.HyuYtBridge.hasPlaylistSnapshot(currentRepo, pid));
+      displayArea.innerHTML = `
+        <div style="text-align:center; padding:60px 20px; color:var(--text-muted);">
+          <h3 style="color:#fff; font-size:1.2rem; margin-bottom:8px;">${hasSnap ? '✅ Toàn bộ video trong kho này đều đã có trên YouTube Playlist!' : 'Chưa ghi nhận video nào bị thiếu trên YouTube!'}</h3>
+          <p style="margin-bottom:14px;">${hasSnap ? 'Bạn có thể bấm "🔍 Đối chiếu YouTube" phía trên để kiểm tra lại bất cứ lúc nào.' : 'Bấm nút bên dưới để quét đối chiếu toàn bộ kho web với Playlist YouTube ngay (mất ~1 giây).'}</p>
+          <button type="button" class="btn-action-hero highlight" style="padding:9px 18px;" onclick="verifyRepoAgainstYouTubePlaylist('${escapeAttr(currentRepo)}')">🔍 Đối Chiếu Với YouTube Ngay</button>
+        </div>
+      `;
+      return;
+    }
     displayArea.innerHTML = `
       <div style="text-align:center; padding:70px 20px; color:var(--text-muted);">
         <h3 style="color:#fff; font-size:1.3rem; margin-bottom:8px;">${showOnlyFav ? 'Chưa có tác phẩm nào trong mục này!' : 'Không tìm thấy kết quả nào phù hợp!'}</h3>
@@ -1779,6 +1809,7 @@ function renderCurrentRepo() {
   function createVideoCard(v, origRank) {
     const targetRepoKey = v._repoKey || (activeFavScope !== 'all' ? activeFavScope : currentRepo);
     const isFav = isItemFavorited(v.vid_id, targetRepoKey);
+    const isUnsyncedYt = isVideoUnsyncedInRepo(v.vid_id, targetRepoKey);
     const isSelectedDel = bulkDeleteMode && selectedDeleteIds.has(v.vid_id);
     let rankClass = 'normal';
     if (origRank === 1) rankClass = 'top-1';
@@ -1804,6 +1835,7 @@ function renderCurrentRepo() {
         <button class="fav-btn ${isFav ? 'is-fav' : ''}" title="Lưu yêu thích vào kho này" onclick="toggleFavVideo(event, '${escapeAttr(v.vid_id)}', '${escapeAttr(targetRepoKey)}')">
           ${isFav ? '❤️' : '🤍'}
         </button>
+        ${isUnsyncedYt ? `<span class="yt-unsynced-pill" title="Video đã lưu trong kho web nhưng chưa có trong Playlist YouTube">⚠️ Chưa lên YT</span>` : ''}
         <span class="duration-pill ${isEpic}">⏱ ${v.duration}</span>
       </div>
       <div class="card-body">
@@ -1815,7 +1847,10 @@ function renderCurrentRepo() {
         <h3 class="card-title">${escapeHtml(v.title)}</h3>
         <div class="card-footer">
           <span class="detail-hint">${bulkDeleteMode ? (isSelectedDel ? '✅ Đã chọn để xóa' : '☐ Bấm để chọn xóa') : 'ℹ️ Xem tóm tắt'}</span>
-          <a href="${v.link}" target="_blank" class="yt-button" onclick="event.stopPropagation()">▶ YouTube</a>
+          <div style="display:flex; align-items:center; gap:5px;">
+            ${isUnsyncedYt ? `<button type="button" class="yt-push-mini-btn" title="Đẩy video này lên Playlist YouTube ngay" onclick="pushSingleUnsyncedVideoToYouTube(event, '${escapeAttr(v.vid_id)}', '${escapeAttr(targetRepoKey)}')">📤 Đẩy YT</button>` : ''}
+            <a href="${v.link}" target="_blank" class="yt-button" onclick="event.stopPropagation()">▶ YouTube</a>
+          </div>
         </div>
       </div>
     `;
@@ -1875,6 +1910,7 @@ function renderCurrentRepo() {
   function createVideoListItem(v, origRank) {
     const targetRepoKey = v._repoKey || (activeFavScope !== 'all' ? activeFavScope : currentRepo);
     const isFav = isItemFavorited(v.vid_id, targetRepoKey);
+    const isUnsyncedYt = isVideoUnsyncedInRepo(v.vid_id, targetRepoKey);
     const isSelectedDel = bulkDeleteMode && selectedDeleteIds.has(v.vid_id);
     const item = document.createElement('div');
     item.className = 'list-item' + (isSelectedDel ? ' bulk-selected' : '');
@@ -1887,11 +1923,13 @@ function renderCurrentRepo() {
       <div class="list-thumb"><img src="${v.thumb}" alt="Thumbnail" loading="lazy"></div>
       <div class="list-title">
         ${escapeHtml(v.title)}
+        ${isUnsyncedYt ? `<span class="yt-unsynced-inline-tag">⚠️ Chưa lên YT</span>` : ''}
         ${isFav ? buildFavCatBadgeHtml(v.vid_id, v) : ''}
       </div>
       <div class="list-channel">📺 ${escapeHtml(v.channel || 'Kênh mới')}</div>
       <div class="list-time">⏱ ${v.duration}</div>
       <div class="list-btn-col" style="display:flex; gap:6px; align-items:center;">
+        ${isUnsyncedYt ? `<button type="button" class="yt-push-mini-btn" title="Đẩy video này lên Playlist YouTube ngay" onclick="pushSingleUnsyncedVideoToYouTube(event, '${escapeAttr(v.vid_id)}', '${escapeAttr(targetRepoKey)}')">📤 Đẩy YT</button>` : ''}
         <a href="${v.link}" target="_blank" class="yt-button" onclick="event.stopPropagation()">▶ Xem</a>
         <button class="list-del-btn" title="Xóa video này" onclick="deleteSingleItem(event, '${escapeAttr(v.vid_id)}', '${escapeAttr(targetRepoKey)}')">🗑️</button>
       </div>
@@ -2353,6 +2391,7 @@ function openVideoModal(video, rank) {
   document.getElementById('modalYtTagsWrap').style.display = 'none';
   document.getElementById('modalYtStatsBar').style.display = 'none';
   document.getElementById('modalYtStatsBar').innerHTML = '';
+  renderModalYtSyncAlert();
   if (typeof renderVideoModalChannelCard === 'function') {
     renderVideoModalChannelCard(video.channel || 'Kênh mới', video.channelId || '');
   }
@@ -3285,6 +3324,11 @@ function toggleFavComic(e, comicId, repoKeyOverride = null) {
 
 function toggleOnlyFavorites() {
   showOnlyFav = !showOnlyFav;
+  if (showOnlyFav) {
+    showOnlyUnsyncedYt = false;
+    const ytBtn = document.getElementById('ytUnsyncedFilterBtn');
+    if (ytBtn) ytBtn.classList.remove('active');
+  }
   currentFavCategory = 'all';
 
   if (showOnlyFav) {
@@ -3349,6 +3393,11 @@ function toggleOnlyFavorites() {
 
 function toggleFavFilter(btn) {
   showOnlyFav = !showOnlyFav;
+  if (showOnlyFav) {
+    showOnlyUnsyncedYt = false;
+    const ytBtn = document.getElementById('ytUnsyncedFilterBtn');
+    if (ytBtn) ytBtn.classList.remove('active');
+  }
   currentFavCategory = 'all';
   // Inside a repo, clicking "❤️ Yêu thích" ALWAYS shows ONLY favorites of THIS repository!
   if (showOnlyFav && currentRepo && currentRepo !== 'home' && repoMeta[currentRepo]) {
@@ -4383,6 +4432,7 @@ async function flushPendingYouTubePushQueue() {
   const res = await window.HyuYtBridge.flushQueue(token);
   renderYouTubeAuthUI();
   renderYtBridgeTab();
+  refreshYtUnsyncedUi();
   if (res.needsAuth) {
     showToast('⚠️ Hãy cài ⚡ Cầu Nối Vĩnh Viễn hoặc đăng nhập Google trước khi đẩy lên YouTube!', '⚠️');
   } else if (res.pushed > 0 || res.already > 0) {
@@ -4423,8 +4473,10 @@ async function autoPushSavedVideoToYouTube(targetRepoKey, videoObj) {
       vidId: videoObj.vid_id,
       title: videoObj.title || ''
     });
+    window.HyuYtBridge.markVideoUnsyncedOnYouTube(targetRepoKey, videoObj.vid_id);
     renderYouTubeAuthUI();
-    showToast(`➕ Đã lưu vào "${meta.name}" • Chờ đẩy YouTube (cài ⚡ Cầu Nối Vĩnh Viễn để tự đẩy!)`, '⏳');
+    refreshYtUnsyncedUi();
+    showToast(`➕ Đã lưu vào "${meta.name}" • Chưa lên YouTube (đã gắn nhãn ⚠️ Chưa lên YT)`, '⏳');
     return { queued: true };
   }
 
@@ -4435,6 +4487,8 @@ async function autoPushSavedVideoToYouTube(targetRepoKey, videoObj) {
       oauthToken
     });
     if (res && res.ok) {
+      window.HyuYtBridge.markVideoSyncedOnYouTube(targetRepoKey, pid, videoObj.vid_id);
+      refreshYtUnsyncedUi();
       if (res.alreadyExists) {
         showToast(`✅ Đã lưu vào "${meta.name}" (video đã có sẵn trên YouTube Playlist!)`, '📺');
       } else if (res.action === 'liked') {
@@ -4453,10 +4507,316 @@ async function autoPushSavedVideoToYouTube(targetRepoKey, videoObj) {
       vidId: videoObj.vid_id,
       title: videoObj.title || ''
     });
+    window.HyuYtBridge.markVideoUnsyncedOnYouTube(targetRepoKey, videoObj.vid_id);
     renderYouTubeAuthUI();
-    showToast(`⚠️ Đã lưu vào web, nhưng YouTube báo lỗi: ${(err && err.message || '').slice(0, 70)} (đã xếp hàng chờ)`, '⚠️');
+    refreshYtUnsyncedUi();
+    showToast(`⚠️ Đã lưu vào web, nhưng YouTube báo lỗi: ${(err && err.message || '').slice(0, 70)} (đã gắn ⚠️ Chưa lên YT)`, '⚠️');
     return { ok: false, queued: true, error: err && err.message };
   }
+}
+
+// ================== UNSYNCED-ON-YOUTUBE FILTER, BADGE & PUSH ACTIONS ==================
+function isVideoUnsyncedInRepo(vidId, repoKey) {
+  if (!window.HyuYtBridge || !vidId || !repoKey || !repoMeta[repoKey]) return false;
+  const meta = repoMeta[repoKey];
+  if (meta.type !== 'video' || !meta.youtubePlaylistId) return false;
+  const pid = extractPlaylistId(meta.youtubePlaylistId);
+  if (!pid || pid === 'WL') return false;
+  return window.HyuYtBridge.isVideoUnsyncedOnYouTube(repoKey, pid, vidId);
+}
+
+function getUnsyncedVideosListForRepo(repoKey) {
+  if (!window.HyuYtBridge || !repoKey || !repoMeta[repoKey]) return [];
+  const meta = repoMeta[repoKey];
+  if (meta.type !== 'video' || !meta.youtubePlaylistId) return [];
+  const pid = extractPlaylistId(meta.youtubePlaylistId);
+  if (!pid || pid === 'WL') return [];
+  return window.HyuYtBridge.getUnsyncedVideosForRepo(repoKey, pid, getRepoData(repoKey));
+}
+
+function getUnsyncedCountForRepo(repoKey) {
+  return getUnsyncedVideosListForRepo(repoKey).length;
+}
+
+function refreshYtUnsyncedUi() {
+  const btn = document.getElementById('ytUnsyncedFilterBtn');
+  if (btn && currentRepo && currentRepo !== 'home' && repoMeta[currentRepo]) {
+    const cnt = getUnsyncedCountForRepo(currentRepo);
+    btn.innerText = `⚠️ Chưa lên YT (${cnt})`;
+    btn.classList.toggle('has-items', cnt > 0);
+    btn.classList.toggle('active', showOnlyUnsyncedYt);
+  }
+  renderYtUnsyncedBar();
+  renderModalYtSyncAlert();
+}
+
+function renderYtUnsyncedBar() {
+  const bar = document.getElementById('ytUnsyncedBarContainer');
+  if (!bar) return;
+  if (currentRepo === 'home' || showOnlyFav || activeLiveChannelName || liveFeedMode || !repoMeta[currentRepo]) {
+    bar.style.display = 'none';
+    bar.innerHTML = '';
+    return;
+  }
+  const meta = repoMeta[currentRepo];
+  const pid = (meta.type === 'video' && meta.youtubePlaylistId) ? extractPlaylistId(meta.youtubePlaylistId) : '';
+  if (!pid || pid === 'WL') {
+    bar.style.display = 'none';
+    bar.innerHTML = '';
+    return;
+  }
+
+  const unsyncedList = getUnsyncedVideosListForRepo(currentRepo);
+  const count = unsyncedList.length;
+  const hasSnap = Boolean(window.HyuYtBridge && window.HyuYtBridge.hasPlaylistSnapshot(currentRepo, pid));
+  const snapTime = window.HyuYtBridge ? window.HyuYtBridge.getPlaylistSnapshotTime(currentRepo) : 0;
+
+  if (!showOnlyUnsyncedYt && count === 0) {
+    bar.style.display = 'none';
+    bar.innerHTML = '';
+    return;
+  }
+
+  const snapLabel = hasSnap
+    ? `Đối chiếu gần nhất: ${formatRelativeSyncTime(snapTime)}`
+    : 'Chưa quét đối chiếu toàn bộ Playlist YouTube';
+
+  bar.style.display = 'block';
+  bar.innerHTML = `
+    <div class="yt-unsynced-banner">
+      <div style="flex:1; min-width:220px;">
+        <div style="font-weight:800; color:#fde68a; font-size:0.86rem;">
+          ${count > 0
+            ? `⚠️ Có ${count} video trong "${escapeHtml(meta.name)}" chưa có trên YouTube Playlist`
+            : `✅ Hiện chưa phát hiện video nào thiếu trên YouTube trong "${escapeHtml(meta.name)}"`}
+        </div>
+        <div style="font-size:0.75rem; color:var(--text-secondary); margin-top:2px;">
+          ${escapeHtml(snapLabel)} • Các video thiếu sẽ gắn nhãn <strong>⚠️ Chưa lên YT</strong> để bạn dễ nhận biết và đẩy bù.
+        </div>
+      </div>
+      <div style="display:flex; gap:7px; flex-wrap:wrap; align-items:center;">
+        <button type="button" class="btn-action-hero" style="padding:7px 12px; font-size:0.78rem;" onclick="verifyRepoAgainstYouTubePlaylist('${escapeAttr(currentRepo)}')" ${isVerifyingYtRepoSync ? 'disabled' : ''}>
+          ${isVerifyingYtRepoSync ? '⏳ Đang đối chiếu...' : '🔍 Đối chiếu YouTube'}
+        </button>
+        ${count > 0 ? `
+          <button type="button" class="btn-action-hero highlight" style="padding:7px 13px; font-size:0.78rem;" onclick="pushAllUnsyncedRepoVideosToYouTube('${escapeAttr(currentRepo)}')" ${isPushingBatchToYt ? 'disabled' : ''}>
+            ${isPushingBatchToYt ? '⏳ Đang đẩy lên YT...' : `🚀 Đẩy tất cả (${count}) lên YouTube`}
+          </button>
+        ` : ''}
+        ${!showOnlyUnsyncedYt && count > 0 ? `
+          <button type="button" class="btn-action-hero" style="padding:7px 11px; font-size:0.78rem;" onclick="toggleUnsyncedYtFilter(document.getElementById('ytUnsyncedFilterBtn'))">👁️ Lọc riêng (${count})</button>
+        ` : ''}
+      </div>
+    </div>
+  `;
+}
+
+function toggleUnsyncedYtFilter(btn) {
+  showOnlyUnsyncedYt = !showOnlyUnsyncedYt;
+  if (showOnlyUnsyncedYt) {
+    showOnlyFav = false;
+    const favBtn = document.getElementById('favFilterBtn');
+    if (favBtn) favBtn.classList.remove('active');
+  }
+  if (btn) btn.classList.toggle('active', showOnlyUnsyncedYt);
+  renderCurrentRepo();
+}
+
+function renderModalYtSyncAlert() {
+  const slot = document.getElementById('modalYtSyncAlertSlot');
+  if (!slot) return;
+  if (!currentVideoObj || !currentVideoObj.vid_id) {
+    slot.style.display = 'none';
+    slot.innerHTML = '';
+    return;
+  }
+  const rk = getEffectiveRepoKeyForCurrentVideo();
+  if (!rk || !isVideoUnsyncedInRepo(currentVideoObj.vid_id, rk)) {
+    slot.style.display = 'none';
+    slot.innerHTML = '';
+    return;
+  }
+  const meta = repoMeta[rk] || {};
+  slot.style.display = 'block';
+  slot.innerHTML = `
+    <div class="modal-yt-unsynced-strip" id="modalYtUnsyncedStrip">
+      <div style="font-size:0.8rem; color:#fde68a; line-height:1.45;">
+        <strong>⚠️ Chưa lưu trên YouTube:</strong> Video này đã nằm trong kho <strong>${escapeHtml(meta.name || rk)}</strong> trên web nhưng chưa có trong Playlist YouTube liên kết.
+      </div>
+      <button type="button" class="yt-push-mini-btn" style="padding:6px 12px; font-size:0.78rem;" onclick="pushSingleUnsyncedVideoToYouTube(event, '${escapeAttr(currentVideoObj.vid_id)}', '${escapeAttr(rk)}')">
+        📤 Đẩy lên YouTube ngay
+      </button>
+    </div>
+  `;
+}
+
+async function verifyRepoAgainstYouTubePlaylist(repoKey) {
+  if (isVerifyingYtRepoSync || !repoKey || !repoMeta[repoKey] || !window.HyuYtBridge) return 0;
+  const meta = repoMeta[repoKey];
+  const pid = meta.youtubePlaylistId ? extractPlaylistId(meta.youtubePlaylistId) : '';
+  if (!pid || pid === 'WL') {
+    showToast('Kho này chưa gắn YouTube Playlist (hoặc đang là Xem sau WL)!', 'ℹ️');
+    return 0;
+  }
+
+  isVerifyingYtRepoSync = true;
+  renderYtUnsyncedBar();
+
+  try {
+    const ytIds = new Set();
+    const token = hasValidYouTubeToken() ? ytAccessToken : '';
+    let useBridge = Boolean(!token && pid === 'LL' && window.HyuYtBridge.isConfigured());
+    let pageToken = '';
+    let pageNum = 0;
+
+    do {
+      pageNum++;
+      let data;
+      if (useBridge) {
+        data = await window.HyuYtBridge.fetchPlaylistItemsViaBridge(pid, pageToken);
+      } else {
+        try {
+          data = await ytApiFetch('playlistItems', {
+            part: 'contentDetails',
+            playlistId: pid,
+            maxResults: '50',
+            pageToken
+          }, token, true);
+        } catch (err) {
+          if (window.HyuYtBridge.isConfigured()) {
+            useBridge = true;
+            data = await window.HyuYtBridge.fetchPlaylistItemsViaBridge(pid, pageToken);
+          } else {
+            throw err;
+          }
+        }
+      }
+      (data.items || []).forEach(it => {
+        const vid = it.contentDetails?.videoId || it.snippet?.resourceId?.videoId;
+        if (vid) ytIds.add(vid);
+      });
+      pageToken = data.nextPageToken || '';
+    } while (pageToken && pageNum < 100);
+
+    window.HyuYtBridge.recordPlaylistSnapshot(repoKey, pid, ytIds);
+    const missing = getUnsyncedCountForRepo(repoKey);
+    isVerifyingYtRepoSync = false;
+    refreshYtUnsyncedUi();
+    renderCurrentRepo();
+    showToast(
+      missing > 0
+        ? `🔍 Đối chiếu xong: phát hiện ${missing} video trong "${meta.name}" chưa có trên YouTube!`
+        : `✅ Đối chiếu xong: toàn bộ video trong "${meta.name}" đều đã có đủ trên YouTube!`,
+      missing > 0 ? '⚠️' : '✅'
+    );
+    return missing;
+  } catch (err) {
+    isVerifyingYtRepoSync = false;
+    renderYtUnsyncedBar();
+    showToast('⚠️ Không đối chiếu được Playlist YouTube: ' + (err && err.message || 'Kiểm tra Cầu Nối / API Key'), '⚠️');
+    return -1;
+  }
+}
+
+async function pushSingleUnsyncedVideoToYouTube(event, vidId, repoKey) {
+  if (event) event.stopPropagation();
+  if (!window.HyuYtBridge || !vidId || !repoKey || !repoMeta[repoKey]) return false;
+  const meta = repoMeta[repoKey];
+  const pid = meta.youtubePlaylistId ? extractPlaylistId(meta.youtubePlaylistId) : '';
+  if (!pid || pid === 'WL') return false;
+
+  const oauthToken = hasValidYouTubeToken() ? ytAccessToken : '';
+  if (!window.HyuYtBridge.isConfigured() && !oauthToken) {
+    showToast('⚡ Cần cài Cầu Nối YouTube Vĩnh Viễn (~1 phút) để tự đẩy video lên YouTube!', '⚡');
+    openYouTubeHub('yt-bridge', repoKey);
+    return false;
+  }
+
+  const triggerBtn = event && event.currentTarget ? event.currentTarget : null;
+  if (triggerBtn) {
+    triggerBtn.disabled = true;
+    triggerBtn.innerText = '⏳ Đang đẩy...';
+  }
+
+  try {
+    const res = await window.HyuYtBridge.pushVideoToYouTube({
+      playlistId: pid,
+      videoId: vidId,
+      oauthToken
+    });
+    if (res && res.ok) {
+      window.HyuYtBridge.markVideoSyncedOnYouTube(repoKey, pid, vidId);
+      refreshYtUnsyncedUi();
+      renderCurrentRepo();
+      showToast(
+        res.alreadyExists
+          ? `✅ Video đã có sẵn trên YouTube Playlist "${meta.name}"!`
+          : `🚀 Đã đẩy thành công video lên YouTube Playlist "${meta.name}"!`,
+        '📺'
+      );
+      return true;
+    }
+    throw new Error((res && res.error) || 'Không đẩy được lên YouTube');
+  } catch (err) {
+    if (triggerBtn) {
+      triggerBtn.disabled = false;
+      triggerBtn.innerText = '📤 Đẩy YT';
+    }
+    showToast('❌ Lỗi đẩy lên YouTube: ' + (err && err.message || ''), '⚠️');
+    return false;
+  }
+}
+
+async function pushAllUnsyncedRepoVideosToYouTube(repoKey) {
+  if (isPushingBatchToYt || !window.HyuYtBridge || !repoKey || !repoMeta[repoKey]) return { pushed: 0, failed: 0 };
+  const meta = repoMeta[repoKey];
+  const pid = meta.youtubePlaylistId ? extractPlaylistId(meta.youtubePlaylistId) : '';
+  if (!pid || pid === 'WL') return { pushed: 0, failed: 0 };
+
+  const oauthToken = hasValidYouTubeToken() ? ytAccessToken : '';
+  if (!window.HyuYtBridge.isConfigured() && !oauthToken) {
+    showToast('⚡ Cần cài Cầu Nối YouTube Vĩnh Viễn (~1 phút) để đẩy hàng loạt lên YouTube!', '⚡');
+    openYouTubeHub('yt-bridge', repoKey);
+    return { pushed: 0, failed: 0 };
+  }
+
+  const list = getUnsyncedVideosListForRepo(repoKey);
+  if (list.length === 0) return { pushed: 0, failed: 0 };
+
+  isPushingBatchToYt = true;
+  renderYtUnsyncedBar();
+  let pushed = 0;
+  let already = 0;
+  let failed = 0;
+
+  for (let i = 0; i < list.length; i++) {
+    const v = list[i];
+    try {
+      const res = await window.HyuYtBridge.pushVideoToYouTube({
+        playlistId: pid,
+        videoId: v.vid_id,
+        oauthToken
+      });
+      if (res && res.ok) {
+        window.HyuYtBridge.markVideoSyncedOnYouTube(repoKey, pid, v.vid_id);
+        if (res.alreadyExists) already++;
+        else pushed++;
+      } else {
+        failed++;
+      }
+    } catch (e) {
+      failed++;
+    }
+  }
+
+  isPushingBatchToYt = false;
+  refreshYtUnsyncedUi();
+  renderCurrentRepo();
+  showToast(
+    `🚀 Hoàn tất đẩy lên YouTube: +${pushed} video mới${already ? `, ${already} đã có sẵn` : ''}${failed ? ` (${failed} lỗi)` : ''}!`,
+    failed ? '⚠️' : '📺'
+  );
+  return { pushed, already, failed };
 }
 
 function toggleYtSetupGuide(forceState) {
@@ -5124,6 +5484,12 @@ async function syncPlaylistCore(playlistId, targetRepoKey, opts = {}) {
     token,
     silent
   );
+
+  // Record exact YouTube Playlist snapshot so we instantly highlight any web-only videos!
+  if (window.HyuYtBridge) {
+    window.HyuYtBridge.recordPlaylistSnapshot(targetRepoKey, pid, crawled.map(c => c.vid_id));
+    if (currentRepo === targetRepoKey) refreshYtUnsyncedUi();
+  }
 
   // Link playlist ID to this repo if manual/explicit
   if (updateLinkMeta) {
@@ -5966,7 +6332,9 @@ function handleSortChange(val) {
 function setCategory(cat, btn) {
   currentCategory = cat;
   document.querySelectorAll('#genreTagGroup .filter-chip').forEach(b => {
-    if (b !== document.getElementById('favFilterBtn')) b.classList.remove('active');
+    if (b !== document.getElementById('favFilterBtn') && b !== document.getElementById('ytUnsyncedFilterBtn')) {
+      b.classList.remove('active');
+    }
   });
   btn.classList.add('active');
   renderCurrentRepo();
@@ -5975,6 +6343,7 @@ function setCategory(cat, btn) {
 function resetAllFilters() {
   currentSearch = '';
   document.getElementById('searchInput').value = '';
+  if (document.getElementById('dcTopbarSearchInput')) document.getElementById('dcTopbarSearchInput').value = '';
   document.getElementById('clearSearchBtn').style.display = 'none';
   currentPrimaryFilter = 'all';
   document.getElementById('primaryFilterSelect').value = 'all';
@@ -5983,6 +6352,7 @@ function resetAllFilters() {
   currentSort = 'default';
   document.getElementById('sortSelect').value = 'default';
   showOnlyFav = false;
+  showOnlyUnsyncedYt = false;
   resetChannelLiveViewState();
 
   document.querySelectorAll('.sidebar .nav-item').forEach(el => el.classList.remove('active'));
@@ -5990,13 +6360,17 @@ function resetAllFilters() {
   if (activeNav) activeNav.classList.add('active');
 
   document.querySelectorAll('#genreTagGroup .filter-chip').forEach(b => {
-    if (b !== document.getElementById('favFilterBtn')) b.classList.remove('active');
+    if (b !== document.getElementById('favFilterBtn') && b !== document.getElementById('ytUnsyncedFilterBtn')) {
+      b.classList.remove('active');
+    }
   });
   const firstChip = document.querySelector('#genreTagGroup .filter-chip');
   if (firstChip) firstChip.classList.add('active');
 
   const favBtn = document.getElementById('favFilterBtn');
   if (favBtn) favBtn.classList.remove('active');
+  const ytUnBtn = document.getElementById('ytUnsyncedFilterBtn');
+  if (ytUnBtn) ytUnBtn.classList.remove('active');
 
   renderCurrentRepo();
   renderChannelRail();
@@ -6962,12 +7336,14 @@ function setRepoChromeHiddenForLive(hide) {
   const hub = document.querySelector('.control-hub');
   const status = document.querySelector('.status-line');
   const favBar = document.getElementById('favCategoriesBarContainer');
+  const ytUnBar = document.getElementById('ytUnsyncedBarContainer');
   if (hide) {
     if (hero) hero.style.display = 'none';
     if (stats) stats.style.display = 'none';
     if (hub) hub.style.display = 'none';
     if (status) status.style.display = 'none';
     if (favBar) favBar.style.display = 'none';
+    if (ytUnBar) ytUnBar.style.display = 'none';
   } else if (!isHome) {
     if (hero) hero.style.display = 'flex';
     if (stats) stats.style.display = 'flex';
@@ -7964,6 +8340,10 @@ function saveLiveVideoToRepo(vidId, event) {
   const targetMeta = repoMeta[targetKey];
   const willPushYt = Boolean(targetMeta && targetMeta.youtubePlaylistId && window.HyuYtBridge && window.HyuYtBridge.getConfig().autoPushEnabled);
   if (!willPushYt) {
+    if (targetMeta && targetMeta.youtubePlaylistId && window.HyuYtBridge) {
+      window.HyuYtBridge.markVideoUnsyncedOnYouTube(targetKey, toSave.vid_id);
+      refreshYtUnsyncedUi();
+    }
     showToast(`➕ Đã lưu "${liveObj.title.slice(0, 48)}..." vào ${targetMeta?.name || targetKey}!`, '✅');
   } else {
     autoPushSavedVideoToYouTube(targetKey, toSave);

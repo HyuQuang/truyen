@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./css/base.css?v=2">
-<link rel="stylesheet" href="./css/discord-v2.css?v=4">
+<link rel="stylesheet" href="./css/discord-v2.css?v=5">
 <link rel="stylesheet" href="./css/motion-fx.css?v=2">
 <!-- Firebase Realtime Database & Auth SDK (v9 compat) -->
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
@@ -357,6 +357,9 @@
     <!-- Favorite Categories Bar (Rendered in Favorites view) -->
     <div id="favCategoriesBarContainer" style="display:none;"></div>
 
+    <!-- Unsynced-on-YouTube Action Bar (Rendered when viewing unsynced videos or unsynced items exist) -->
+    <div id="ytUnsyncedBarContainer" style="display:none;"></div>
+
     <!-- Bulk Delete Mode Bar -->
     <div id="bulkDeleteBarContainer" style="display:none;"></div>
 
@@ -477,6 +480,9 @@
 
       <!-- Live YouTube Statistics Bar -->
       <div class="yt-live-stats-bar" id="modalYtStatsBar" style="display:none;"></div>
+
+      <!-- Unsynced-on-YouTube Alert Strip inside Video Modal -->
+      <div id="modalYtSyncAlertSlot" style="display:none;"></div>
 
       <!-- Quick Channel Access Box inside Video Modal -->
       <div id="modalChannelCardSlot"></div>
@@ -1007,8 +1013,8 @@ Ta Thu Nhận Đồ Đệ Đều Là Khí Vận Chi Tử..."></textarea>
 </button>
 
 <script src="./js/story-extractor.js?v=1"></script>
-<script src="./js/yt-bridge.js?v=1"></script>
-<script src="./js/app.js?v=4"></script>
+<script src="./js/yt-bridge.js?v=2"></script>
+<script src="./js/app.js?v=5"></script>
 <script src="./js/fx-engine.js?v=2"></script>
 </body>
 </html>
