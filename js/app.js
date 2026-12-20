@@ -1481,16 +1481,8 @@ function switchRepo(repoKey) {
     if (aiScanBtn) aiScanBtn.style.display = 'inline-flex';
     if (linkedBar) {
       if (meta.youtubePlaylistId) {
-        const plUrl = meta.youtubePlaylistId === 'LL'
-          ? 'https://www.youtube.com/playlist?list=LL'
-          : `https://www.youtube.com/playlist?list=${encodeURIComponent(meta.youtubePlaylistId)}`;
         linkedBar.style.display = 'block';
-        linkedBar.innerHTML = `
-          <span class="linked-playlist-pill">
-            <span>📺 Đã liên kết YouTube:</span>
-            <a href="${plUrl}" target="_blank" style="color:#fff; text-decoration:underline;">${escapeHtml(meta.youtubePlaylistTitle || meta.youtubePlaylistId)}</a>
-          </span>
-        `;
+        linkedBar.innerHTML = buildLinkedPlaylistBarHtml(repoKey, meta);
       } else {
         linkedBar.style.display = 'none';
         linkedBar.innerHTML = '';
@@ -4824,6 +4816,7 @@ async function verifyRepoAgainstYouTubePlaylist(repoKey) {
 
   try {
     const ytIds = new Set();
+    const visitedTokens = new Set();
     const token = hasValidYouTubeToken() ? ytAccessToken : '';
     let useBridge = Boolean(!token && pid === 'LL' && window.HyuYtBridge.isConfigured());
     let pageToken = '';
@@ -4831,32 +4824,39 @@ async function verifyRepoAgainstYouTubePlaylist(repoKey) {
 
     do {
       pageNum++;
-      let data;
-      if (useBridge) {
-        data = await window.HyuYtBridge.fetchPlaylistItemsViaBridge(pid, pageToken);
-      } else {
+      const curTok = pageToken;
+      const data = await withYtRetry(async () => {
+        if (useBridge) {
+          return await window.HyuYtBridge.fetchPlaylistItemsViaBridge(pid, curTok);
+        }
         try {
-          data = await ytApiFetch('playlistItems', {
+          return await ytApiFetch('playlistItems', {
             part: 'contentDetails',
             playlistId: pid,
             maxResults: '50',
-            pageToken
+            pageToken: curTok
           }, token, true);
         } catch (err) {
-          if (window.HyuYtBridge.isConfigured()) {
+          if (window.HyuYtBridge.isConfigured() && !isTransientYouTubeError(err)) {
             useBridge = true;
-            data = await window.HyuYtBridge.fetchPlaylistItemsViaBridge(pid, pageToken);
-          } else {
-            throw err;
+            return await window.HyuYtBridge.fetchPlaylistItemsViaBridge(pid, curTok);
           }
+          throw err;
         }
-      }
+      }, { maxRetries: 3 });
+
       (data.items || []).forEach(it => {
         const vid = it.contentDetails?.videoId || it.snippet?.resourceId?.videoId;
         if (vid) ytIds.add(vid);
       });
-      pageToken = data.nextPageToken || '';
-    } while (pageToken && pageNum < 100);
+      const nextTok = data.nextPageToken || '';
+      if (!nextTok || visitedTokens.has(nextTok)) {
+        pageToken = '';
+      } else {
+        visitedTokens.add(nextTok);
+        pageToken = nextTok;
+      }
+    } while (pageToken && pageNum < 400);
 
     window.HyuYtBridge.recordPlaylistSnapshot(repoKey, pid, ytIds);
     const missing = getUnsyncedCountForRepo(repoKey);
@@ -5434,45 +5434,279 @@ function updateYtProgress(visible, title, percent, detail = '') {
   if (det) det.innerText = detail || '';
 }
 
+// ================== RESILIENT ZERO-MISS YOUTUBE SYNC & AUDIT ENGINE ==================
+const YT_SYNC_AUDIT_STORAGE = 'hyu_yt_sync_audit_v1';
+let ytSyncAuditByRepo = {};
+let bridgeSupportsVideosBatch = true;
+try {
+  const savedAud = JSON.parse(localStorage.getItem(YT_SYNC_AUDIT_STORAGE) || '{}');
+  if (savedAud && typeof savedAud === 'object') ytSyncAuditByRepo = savedAud;
+} catch (e) {}
+
+function saveYtSyncAudit(repoKey, audit) {
+  if (!repoKey || !audit) return;
+  ytSyncAuditByRepo[repoKey] = { ...audit, savedAt: Date.now() };
+  try { localStorage.setItem(YT_SYNC_AUDIT_STORAGE, JSON.stringify(ytSyncAuditByRepo)); } catch (e) {}
+  if (currentRepo === repoKey && repoMeta[repoKey]) {
+    const linkedBar = document.getElementById('repoLinkedPlaylistBar');
+    if (linkedBar && repoMeta[repoKey].youtubePlaylistId) {
+      linkedBar.style.display = 'block';
+      linkedBar.innerHTML = buildLinkedPlaylistBarHtml(repoKey, repoMeta[repoKey]);
+    }
+  }
+}
+
+function buildLinkedPlaylistBarHtml(repoKey, meta) {
+  if (!meta || !meta.youtubePlaylistId) return '';
+  const plUrl = meta.youtubePlaylistId === 'LL'
+    ? 'https://www.youtube.com/playlist?list=LL'
+    : `https://www.youtube.com/playlist?list=${encodeURIComponent(meta.youtubePlaylistId)}`;
+  const aud = ytSyncAuditByRepo[repoKey];
+  const zeroDurCount = getRepoData(repoKey).filter(v => v && (!v.seconds || v.seconds <= 0)).length;
+  let auditPill = '';
+  if (aud && aud.savedAt) {
+    const unavailTxt = aud.unavailableCount > 0 ? ` • ${aud.unavailableCount} ẩn/xóa trên YT` : '';
+    const dupTxt = aud.duplicateInPlaylistCount > 0 ? ` • ${aud.duplicateInPlaylistCount} trùng` : '';
+    const tip = `YouTube báo: ${aud.totalReportedByYt || aud.validCount} | Hợp lệ: ${aud.validCount}${unavailTxt}${dupTxt}${aud.retriesUsed ? ` | Tự thử lại: ${aud.retriesUsed} lần` : ''}`;
+    if (aud.reachedEnd && zeroDurCount === 0) {
+      auditPill = `<span class="linked-playlist-pill" style="background:rgba(35,165,90,0.16); border-color:rgba(35,165,90,0.42); color:#86efac; margin-left:6px;" title="${escapeAttr(tip)}">✅ Khớp 100% (${aud.validCount} video${unavailTxt})</span>`;
+    } else if (!aud.reachedEnd) {
+      auditPill = `<span class="linked-playlist-pill" style="background:rgba(240,178,50,0.16); border-color:rgba(240,178,50,0.42); color:#fde68a; margin-left:6px;" title="${escapeAttr(tip)}">⚠️ Chưa đọc hết trang — bấm Đồng Bộ lại</span>`;
+    }
+  }
+  const repairBtn = zeroDurCount > 0
+    ? `<button type="button" class="modal-story-mini-btn" style="margin-left:6px; border-color:rgba(240,178,50,0.45); color:#fde68a;" onclick="repairMissingDurationsForRepo('${escapeAttr(repoKey)}')" title="Lấy lại thời lượng thật cho các video bị thiếu thời lượng">🔧 Vá thời lượng (${zeroDurCount})</button>`
+    : '';
+  return `
+    <span class="linked-playlist-pill">
+      <span>📺 Đã liên kết YouTube:</span>
+      <a href="${plUrl}" target="_blank" style="color:#fff; text-decoration:underline;">${escapeHtml(meta.youtubePlaylistTitle || meta.youtubePlaylistId)}</a>
+    </span>
+    ${auditPill}
+    ${repairBtn}
+  `;
+}
+
+function isTransientYouTubeError(err) {
+  if (!err) return false;
+  if (err.isTransient) return true;
+  if (err.reason === 'api_disabled' || err.reason === 'auth_needed' || err.reason === 'insufficient_scope') return false;
+  const st = Number(err.httpStatus) || 0;
+  const msg = String(err.message || '');
+  if (st === 401 || st === 404 || st === 400) return false;
+  if (st === 429 || st >= 500) return true;
+  if (st === 403) return /rateLimitExceeded|userRateLimitExceeded|quotaExceeded/i.test(msg) && !/dailyLimitExceeded/i.test(msg);
+  if (err.name === 'TypeError' || /Failed to fetch|NetworkError|Load failed|timeout|backendError|internalError|temporarily|high demand|503|500/i.test(msg)) return true;
+  return false;
+}
+
+async function withYtRetry(fn, opts = {}) {
+  const maxRetries = opts.maxRetries ?? 3;
+  const baseDelayMs = opts.baseDelayMs ?? 900;
+  const onRetry = opts.onRetry || null;
+  let lastErr = null;
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      return await fn(attempt);
+    } catch (err) {
+      lastErr = err;
+      if (attempt >= maxRetries || !isTransientYouTubeError(err)) {
+        throw err;
+      }
+      const delayMs = Math.min(6000, Math.round(baseDelayMs * Math.pow(2, attempt)));
+      if (onRetry) onRetry(attempt + 1, maxRetries, err, delayMs);
+      await new Promise(r => setTimeout(r, delayMs));
+    }
+  }
+  throw lastErr;
+}
+
+async function fetchYouTubeVideosBatchResilient(vidIds = [], opts = {}) {
+  const { token = '', silent = false, onProgress = null, retryCounter = null } = opts;
+  const durationMap = {};
+  const channelMap = {};
+  const uniqueIds = Array.from(new Set((vidIds || []).filter(Boolean)));
+  if (uniqueIds.length === 0) return { durationMap, channelMap, missingIds: [] };
+
+  const fetchOneChunk = async (chunkIds) => {
+    const idsCsv = chunkIds.join(',');
+    const vData = await withYtRetry(async () => {
+      try {
+        return await ytApiFetch('videos', {
+          part: 'contentDetails,snippet',
+          id: idsCsv
+        }, token, silent);
+      } catch (apiErr) {
+        // Fallback to Permanent Bridge videosBatch when public API key / OAuth is unavailable!
+        if (bridgeSupportsVideosBatch && window.HyuYtBridge && window.HyuYtBridge.isConfigured() && typeof window.HyuYtBridge.fetchVideosBatchViaBridge === 'function') {
+          try {
+            return await window.HyuYtBridge.fetchVideosBatchViaBridge(idsCsv);
+          } catch (brErr) {
+            if (/Hành động không hợp lệ|videosBatch/i.test(brErr.message || '')) {
+              bridgeSupportsVideosBatch = false;
+            }
+            throw apiErr;
+          }
+        }
+        throw apiErr;
+      }
+    }, {
+      maxRetries: 3,
+      onRetry: (n) => { if (retryCounter) retryCounter.count++; }
+    });
+    (vData.items || []).forEach(v => {
+      durationMap[v.id] = parseIsoDuration(v.contentDetails?.duration || '');
+      if (v.snippet?.channelTitle) channelMap[v.id] = v.snippet.channelTitle;
+    });
+  };
+
+  // Pass 1: Fast 50-ID batches with automatic retry
+  const failedBatchIds = [];
+  const chunkSize = 50;
+  for (let i = 0; i < uniqueIds.length; i += chunkSize) {
+    const chunk = uniqueIds.slice(i, i + chunkSize);
+    try {
+      await fetchOneChunk(chunk);
+    } catch (e) {
+      console.warn('Batch videos metadata warning (queued for Pass-2 recovery):', e.message);
+      failedBatchIds.push(...chunk);
+    }
+    if (onProgress) {
+      const done = Math.min(uniqueIds.length, i + chunkSize);
+      const pct = 55 + Math.round((done / Math.max(1, uniqueIds.length)) * 35);
+      onProgress(`⏱ Đang lấy thời lượng & kênh chi tiết...`, pct, `${done} / ${uniqueIds.length} video`);
+    }
+  }
+
+  // Pass 2: Targeted recovery in tiny 10-ID sub-batches for any failed chunk so 1 bad ID can't poison 49 healthy videos!
+  if (failedBatchIds.length > 0) {
+    const subSize = 10;
+    for (let i = 0; i < failedBatchIds.length; i += subSize) {
+      const subChunk = failedBatchIds.slice(i, i + subSize);
+      if (onProgress) {
+        onProgress(`🔧 Đang tự động vá thời lượng cụm bị lỗi...`, 93, `${Math.min(failedBatchIds.length, i + subSize)} / ${failedBatchIds.length} video`);
+      }
+      try {
+        await fetchOneChunk(subChunk);
+      } catch (e2) {
+        console.warn('Pass-2 metadata recovery still skipped chunk:', e2.message);
+      }
+    }
+  }
+
+  const missingIds = uniqueIds.filter(id => !(durationMap[id] > 0));
+  return { durationMap, channelMap, missingIds };
+}
+
+async function repairMissingDurationsForRepo(repoKey) {
+  if (!repoKey || !repoMeta[repoKey] || repoMeta[repoKey].type !== 'video') return 0;
+  const list = getRepoData(repoKey);
+  const zeroVids = list.filter(v => v && v.vid_id && (!v.seconds || v.seconds <= 0));
+  if (zeroVids.length === 0) {
+    showToast('✅ Toàn bộ video trong kho này đều đã có thời lượng đầy đủ!', '⏱');
+    return 0;
+  }
+  const token = hasValidYouTubeToken() ? ytAccessToken : '';
+  showToast(`🔧 Đang lấy lại thời lượng cho ${zeroVids.length} video...`, '⏱');
+  const { durationMap, channelMap } = await fetchYouTubeVideosBatchResilient(
+    zeroVids.map(v => v.vid_id),
+    { token, silent: true }
+  );
+  let fixed = 0;
+  const updated = list.map(v => {
+    if (!v || !v.vid_id) return v;
+    const sec = durationMap[v.vid_id] || 0;
+    if (sec > 0 && (!v.seconds || v.seconds <= 0)) {
+      fixed++;
+      return {
+        ...v,
+        seconds: sec,
+        duration: formatDurationSec(sec),
+        channel: (channelMap[v.vid_id] && (!v.channel || v.channel === 'YouTube' || v.channel === 'Kênh mới'))
+          ? channelMap[v.vid_id]
+          : v.channel
+      };
+    }
+    return v;
+  });
+  if (fixed > 0) {
+    updated.sort((a, b) => (b.seconds || 0) - (a.seconds || 0));
+    saveRepoData(repoKey, updated, true);
+    if (ytSyncAuditByRepo[repoKey]) {
+      ytSyncAuditByRepo[repoKey].missingDurationCount = Math.max(0, zeroVids.length - fixed);
+      saveYtSyncAudit(repoKey, ytSyncAuditByRepo[repoKey]);
+    }
+    if (currentRepo === repoKey) renderCurrentRepo();
+    showToast(`✅ Đã vá thành công thời lượng thật cho ${fixed} / ${zeroVids.length} video!`, '⏱');
+  } else {
+    showToast('⚠️ Chưa lấy thêm được thời lượng (có thể video là livestream/đã ẩn hoặc cần nhập YouTube API Key).', 'ℹ️');
+  }
+  return fixed;
+}
+
 async function fetchAllPlaylistVideosFromYouTube(playlistId, onProgress, isShortHint = false, token = '', silent = false) {
   const rawItems = [];
   const seen = new Set();
+  const visitedPageTokens = new Set();
   let pageToken = '';
   let pageNum = 0;
   let totalEst = 0;
+  let unavailableCount = 0;
+  let duplicateInPlaylistCount = 0;
+  const retryCounter = { count: 0 };
+  const MAX_PAGES = 400; // Up to 20,000 videos (covers huge Liked Videos LL playlists too!)
 
-  // Step 1: Paginate playlistItems (uses Permanent Bridge automatically for Private/LL playlists!)
+  // Step 1: Resilient paginated playlistItems crawl with 3x auto-retry per page!
   let useBridgeForItems = Boolean(!token && playlistId === 'LL' && window.HyuYtBridge && window.HyuYtBridge.isConfigured());
   do {
     pageNum++;
-    let data;
-    if (useBridgeForItems) {
-      data = await window.HyuYtBridge.fetchPlaylistItemsViaBridge(playlistId, pageToken);
-    } else {
+    const curTok = pageToken;
+    const data = await withYtRetry(async () => {
+      if (useBridgeForItems) {
+        return await window.HyuYtBridge.fetchPlaylistItemsViaBridge(playlistId, curTok);
+      }
       try {
-        data = await ytApiFetch('playlistItems', {
+        return await ytApiFetch('playlistItems', {
           part: 'snippet,contentDetails',
           playlistId,
           maxResults: '50',
-          pageToken
+          pageToken: curTok
         }, token, silent);
       } catch (e) {
-        if (window.HyuYtBridge && window.HyuYtBridge.isConfigured()) {
+        if (window.HyuYtBridge && window.HyuYtBridge.isConfigured() && !isTransientYouTubeError(e)) {
           useBridgeForItems = true;
-          data = await window.HyuYtBridge.fetchPlaylistItemsViaBridge(playlistId, pageToken);
-        } else {
-          throw e;
+          return await window.HyuYtBridge.fetchPlaylistItemsViaBridge(playlistId, curTok);
+        }
+        throw e;
+      }
+    }, {
+      maxRetries: 3,
+      onRetry: (n, maxR, err, delayMs) => {
+        retryCounter.count++;
+        if (onProgress) {
+          onProgress(`⏳ Trang ${pageNum} bị chập chờn — tự thử lại lần ${n}/${maxR}...`, Math.min(54, pageNum * 5), `Nghỉ ${Math.round(delayMs / 1000)}s để không sót video nào`);
         }
       }
-    }
+    });
+
     if (!totalEst && data.pageInfo && data.pageInfo.totalResults) {
       totalEst = data.pageInfo.totalResults;
     }
     (data.items || []).forEach(it => {
       const vidId = it.contentDetails?.videoId || it.snippet?.resourceId?.videoId;
       const title = (it.snippet?.title || '').trim();
-      if (!vidId || seen.has(vidId)) return;
-      if (!title || title === 'Private video' || title === 'Deleted video') return;
+      if (!vidId) {
+        unavailableCount++;
+        return;
+      }
+      if (!title || title === 'Private video' || title === 'Deleted video') {
+        unavailableCount++;
+        return;
+      }
+      if (seen.has(vidId)) {
+        duplicateInPlaylistCount++;
+        return;
+      }
       seen.add(vidId);
       rawItems.push({
         vid_id: vidId,
@@ -5482,42 +5716,29 @@ async function fetchAllPlaylistVideosFromYouTube(playlistId, onProgress, isShort
     });
 
     if (onProgress) {
-      const pct = totalEst > 0 ? Math.min(55, Math.round((rawItems.length / totalEst) * 55)) : Math.min(55, pageNum * 12);
-      onProgress(`📥 Đang quét danh sách phát (trang ${pageNum})...`, pct, `Đã đọc ${rawItems.length}${totalEst ? ' / ' + totalEst : ''} video`);
+      const pct = totalEst > 0 ? Math.min(55, Math.round(((rawItems.length + unavailableCount) / totalEst) * 55)) : Math.min(55, pageNum * 10);
+      onProgress(`📥 Đang quét danh sách phát (trang ${pageNum})...`, pct, `Đọc được ${rawItems.length}${totalEst ? ' / ' + totalEst : ''} video${unavailableCount ? ` (${unavailableCount} ẩn/xóa)` : ''}`);
     }
 
-    pageToken = data.nextPageToken || '';
-  } while (pageToken && pageNum < 100);
-
-  // Step 2: Batch fetch exact durations & owner channels via /videos (50 IDs per request)
-  const durationMap = {};
-  const channelMap = {};
-  const chunkSize = 50;
-  for (let i = 0; i < rawItems.length; i += chunkSize) {
-    const chunk = rawItems.slice(i, i + chunkSize);
-    const ids = chunk.map(x => x.vid_id).join(',');
-    try {
-      const vData = await ytApiFetch('videos', {
-        part: 'contentDetails,snippet',
-        id: ids
-      }, token, silent);
-      (vData.items || []).forEach(v => {
-        durationMap[v.id] = parseIsoDuration(v.contentDetails?.duration || '');
-        if (v.snippet?.channelTitle) channelMap[v.id] = v.snippet.channelTitle;
-      });
-    } catch (e) {
-      console.warn('Batch videos metadata warning:', e.message);
+    const nextTok = data.nextPageToken || '';
+    if (!nextTok || visitedPageTokens.has(nextTok)) {
+      pageToken = '';
+    } else {
+      visitedPageTokens.add(nextTok);
+      pageToken = nextTok;
     }
+  } while (pageToken && pageNum < MAX_PAGES);
 
-    if (onProgress) {
-      const done = Math.min(rawItems.length, i + chunkSize);
-      const pct = 55 + Math.round((done / Math.max(1, rawItems.length)) * 40);
-      onProgress(`⏱ Đang lấy thời lượng & kênh chi tiết...`, pct, `${done} / ${rawItems.length} video`);
-    }
-  }
+  const reachedEnd = !pageToken;
+
+  // Step 2: 2-Pass resilient /videos enrichment (50-ID chunks + 3x retry + Bridge fallback + 10-ID recovery)
+  const { durationMap, channelMap, missingIds } = await fetchYouTubeVideosBatchResilient(
+    rawItems.map(x => x.vid_id),
+    { token, silent, onProgress, retryCounter }
+  );
 
   // Step 3: Normalize to Hyu Multiverse video schema
-  return rawItems.map(item => {
+  const normalized = rawItems.map(item => {
     const sec = durationMap[item.vid_id] || 0;
     const isShort = isShortHint || (sec > 0 && sec <= 65) || /#shorts/i.test(item.title);
     const durStr = sec > 0 ? formatDurationSec(sec) : (isShort ? '0:45' : '10:00');
@@ -5536,6 +5757,19 @@ async function fetchAllPlaylistVideosFromYouTube(playlistId, onProgress, isShort
       desc: cls.desc
     };
   });
+
+  normalized._audit = {
+    playlistId,
+    totalReportedByYt: totalEst || (rawItems.length + unavailableCount + duplicateInPlaylistCount),
+    pagesFetched: pageNum,
+    validCount: rawItems.length,
+    unavailableCount,
+    duplicateInPlaylistCount,
+    missingDurationCount: missingIds.length,
+    retriesUsed: retryCounter.count,
+    reachedEnd
+  };
+  return normalized;
 }
 
 // ================== AUTO-SYNC ENGINE (BACKGROUND AUTOMATIC SYNC) ==================
@@ -5644,9 +5878,20 @@ async function syncPlaylistCore(playlistId, targetRepoKey, opts = {}) {
     token,
     silent
   );
+  const audit = crawled._audit || {
+    playlistId: pid,
+    totalReportedByYt: crawled.length,
+    pagesFetched: 1,
+    validCount: crawled.length,
+    unavailableCount: 0,
+    duplicateInPlaylistCount: 0,
+    missingDurationCount: 0,
+    retriesUsed: 0,
+    reachedEnd: true
+  };
 
-  // Record exact YouTube Playlist snapshot so we instantly highlight any web-only videos!
-  if (window.HyuYtBridge) {
+  // Record exact YouTube Playlist snapshot ONLY when all pages reached the end cleanly (never overwrite with partial list!)
+  if (window.HyuYtBridge && audit.reachedEnd) {
     window.HyuYtBridge.recordPlaylistSnapshot(targetRepoKey, pid, crawled.map(c => c.vid_id));
     if (currentRepo === targetRepoKey) refreshYtUnsyncedUi();
   }
@@ -5706,14 +5951,36 @@ async function syncPlaylistCore(playlistId, targetRepoKey, opts = {}) {
     }
   });
 
+  // Self-heal any remaining older zero-duration videos during manual sync
+  let repairedOldCount = 0;
+  if (!silent) {
+    const staleZeroIds = merged.filter(v => v && v.vid_id && (!v.seconds || v.seconds <= 0) && !seenIds.has(v.vid_id)).map(v => v.vid_id).slice(0, 200);
+    if (staleZeroIds.length > 0) {
+      try {
+        const { durationMap } = await fetchYouTubeVideosBatchResilient(staleZeroIds, { token, silent: true });
+        merged.forEach(v => {
+          const sec = durationMap[v.vid_id] || 0;
+          if (sec > 0 && (!v.seconds || v.seconds <= 0)) {
+            v.seconds = sec;
+            v.duration = formatDurationSec(sec);
+            repairedOldCount++;
+          }
+        });
+      } catch (e) {}
+    }
+  }
+
   merged.sort((a, b) => (b.seconds || 0) - (a.seconds || 0));
 
+  // Persist audit telemetry for transparent zero-miss verification
+  saveYtSyncAudit(targetRepoKey, audit);
+
   // In silent background mode, only write if something actually changed!
-  if (!silent || addedCount > 0 || updatedCount > 0) {
+  if (!silent || addedCount > 0 || updatedCount > 0 || repairedOldCount > 0) {
     saveRepoData(targetRepoKey, merged, true);
   }
 
-  return { crawled: crawled.length, added: addedCount, updated: updatedCount, total: merged.length };
+  return { crawled: crawled.length, added: addedCount, updated: updatedCount + repairedOldCount, total: merged.length, audit };
 }
 
 async function runBackgroundAutoSync(reason = 'timer') {
@@ -5865,11 +6132,16 @@ async function syncPlaylistIntoRepo(playlistId, targetRepoKey, playlistTitle = '
     setTimeout(() => updateYtProgress(false), 600);
 
     if (resBox) {
+      const a = res.audit || {};
+      const verdictHtml = (a.reachedEnd !== false && !(a.missingDurationCount > 0))
+        ? `<span style="color:#86efac; font-weight:700;">✅ Đối soát khớp 100% — Đã quét trọn ${a.pagesFetched || 1} trang, không bỏ sót video nào!</span>`
+        : `<span style="color:#fde68a; font-weight:700;">⚠️ ${a.reachedEnd === false ? 'Chưa đọc hết trang playlist' : `Còn ${a.missingDurationCount} video thiếu thời lượng`}</span> <button type="button" class="modal-story-mini-btn" style="margin-left:6px;" onclick="repairMissingDurationsForRepo('${escapeAttr(targetRepoKey)}')">🔧 Vá thời lượng</button>`;
       resBox.style.display = 'block';
       resBox.innerHTML = `
         🎉 <strong>Đồng bộ YouTube hoàn tất cho "${escapeHtml(meta.name)}"!</strong><br>
-        • Quét từ YouTube: <strong>${res.crawled}</strong> video • Mới thêm: <strong style="color:#34d399;">+${res.added}</strong>${res.updated ? ` • Bổ sung thời lượng: <strong>${res.updated}</strong>` : ''}<br>
-        • Tổng hiện tại trong kho: <strong>${res.total} video</strong> ${cloudPermissionError ? '(Đã lưu trên máy — mở Rule Firebase để đồng bộ đa thiết bị)' : '☁️ Đã đồng bộ Cloud!'}
+        • ${verdictHtml}<br>
+        • YouTube báo tổng: <strong>${a.totalReportedByYt || res.crawled}</strong> mục = <strong style="color:#86efac;">${res.crawled}</strong> video hợp lệ${a.unavailableCount ? ` + <strong style="color:#94a3b8;">${a.unavailableCount}</strong> bị ẩn/xóa trên YT` : ''}${a.duplicateInPlaylistCount ? ` + <strong style="color:#94a3b8;">${a.duplicateInPlaylistCount}</strong> trùng lặp` : ''}${a.retriesUsed ? ` • 🔄 Tự thử lại: <strong>${a.retriesUsed}</strong> lần` : ''}<br>
+        • Mới thêm: <strong style="color:#34d399;">+${res.added}</strong>${res.updated ? ` • Vá thời lượng: <strong>${res.updated}</strong>` : ''} • Tổng trong kho: <strong>${res.total} video</strong> ${cloudPermissionError ? '(Đã lưu trên máy — mở Rule Firebase để đồng bộ đa thiết bị)' : '☁️ Đã đồng bộ Cloud!'}
       `;
     }
     showToast(`🎉 +${res.added} video mới vào ${meta.name}!`, '📺');

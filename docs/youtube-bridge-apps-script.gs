@@ -128,6 +128,16 @@ function doPost(e) {
       });
     }
 
+    if (action === 'videosBatch') {
+      const ids = String(body.ids || '').trim();
+      if (!ids) return jsonOut({ ok: true, items: [] });
+      const res = YouTube.Videos.list('contentDetails,snippet', { id: ids });
+      return jsonOut({
+        ok: true,
+        items: res.items || []
+      });
+    }
+
     return jsonOut({ ok: false, error: 'Hành động không hợp lệ: ' + action });
   } catch (err) {
     return jsonOut({ ok: false, error: err && err.message ? err.message : String(err) });

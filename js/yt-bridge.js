@@ -327,6 +327,17 @@ function doPost(e) {
       });
     }
 
+    // 5. Lấy chi tiết thời lượng & tên kênh hàng loạt (tối đa 50 video/lượt)
+    if (action === 'videosBatch') {
+      const ids = String(body.ids || '').trim();
+      if (!ids) return jsonOut({ ok: true, items: [] });
+      const res = YouTube.Videos.list('contentDetails,snippet', { id: ids });
+      return jsonOut({
+        ok: true,
+        items: res.items || []
+      });
+    }
+
     return jsonOut({ ok: false, error: 'Hành động không hợp lệ: ' + action });
   } catch (err) {
     return jsonOut({ ok: false, error: err && err.message ? err.message : String(err) });
@@ -352,28 +363,51 @@ function jsonOut(obj) {
       throw new Error('Chưa cấu hình Cầu Nối YouTube Vĩnh Viễn.');
     }
 
-    const res = await fetch(targetUrl, {
-      method: 'POST',
-      redirect: 'follow',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ secret: targetPin, action, ...payload })
-    });
+    let lastErr = null;
+    for (let attempt = 0; attempt <= 2; attempt++) {
+      try {
+        const res = await fetch(targetUrl, {
+          method: 'POST',
+          redirect: 'follow',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ secret: targetPin, action, ...payload })
+        });
 
-    const text = await res.text();
-    let json = null;
-    try {
-      json = JSON.parse(text);
-    } catch (e) {
-      if (text.includes('ServiceLogin') || text.includes('accounts.google.com')) {
-        throw new Error('Apps Script chưa chọn "Ai có quyền truy cập: Bất kỳ ai (Anyone)". Hãy vào Deploy → Manage deployments chỉnh lại nhé!');
+        if (res.status >= 500 || res.status === 429) {
+          const tErr = new Error(`Cầu Nối tạm bận (HTTP ${res.status})`);
+          tErr.httpStatus = res.status;
+          tErr.isTransient = true;
+          throw tErr;
+        }
+
+        const text = await res.text();
+        let json = null;
+        try {
+          json = JSON.parse(text);
+        } catch (e) {
+          if (text.includes('ServiceLogin') || text.includes('accounts.google.com')) {
+            throw new Error('Apps Script chưa chọn "Ai có quyền truy cập: Bất kỳ ai (Anyone)". Hãy vào Deploy → Manage deployments chỉnh lại nhé!');
+          }
+          const pErr = new Error(`Phản hồi không hợp lệ từ Cầu Nối (HTTP ${res.status}). Hãy kiểm tra đúng URL kết thúc bằng /exec.`);
+          pErr.isTransient = res.status >= 500;
+          throw pErr;
+        }
+
+        if (!json || json.ok === false) {
+          const msg = (json && json.error) || 'Cầu nối trả về lỗi không xác định.';
+          const jErr = new Error(msg);
+          jErr.isTransient = /service invoked too many times|backend|temporarily|rate|limit|timeout|503|500/i.test(msg);
+          throw jErr;
+        }
+        return json;
+      } catch (err) {
+        lastErr = err;
+        const transient = Boolean(err && (err.isTransient || err.name === 'TypeError' || /Failed to fetch|NetworkError|Load failed/i.test(err.message || '')));
+        if (!transient || attempt >= 2) throw err;
+        await new Promise(r => setTimeout(r, (attempt + 1) * 1200));
       }
-      throw new Error(`Phản hồi không hợp lệ từ Cầu Nối (HTTP ${res.status}). Hãy kiểm tra đúng URL kết thúc bằng /exec.`);
     }
-
-    if (!json || json.ok === false) {
-      throw new Error((json && json.error) || 'Cầu nối trả về lỗi không xác định.');
-    }
-    return json;
+    throw lastErr;
   }
 
   async function testAndSave(url, pin) {
@@ -498,6 +532,10 @@ function jsonOut(obj) {
     return await callBridge('listPlaylistItems', { playlistId, pageToken });
   }
 
+  async function fetchVideosBatchViaBridge(idsCsv = '') {
+    return await callBridge('videosBatch', { ids: idsCsv });
+  }
+
   // ---- Offline Pending Push Queue ----
   function enqueuePush(item) {
     if (!item || !item.playlistId || !item.vidId) return;
@@ -577,6 +615,7 @@ function jsonOut(obj) {
     pushVideoToYouTube,
     fetchPlaylistsViaBridge,
     fetchPlaylistItemsViaBridge,
+    fetchVideosBatchViaBridge,
     enqueuePush,
     removeFromQueue,
     clearQueue,
