@@ -80,39 +80,7 @@ function listenToCloudRepos() {
     }
   });
 
-  cloudDb.ref('repos').off();
-  cloudDb.ref('repos').on('value', snapshot => {
-    cloudPermissionError = false;
-    updateCloudStatusBadge('Cloud Online', '#10b981');
-    const val = snapshot.val();
-    if (val) {
-      cloudDataCache = val;
-      for (let k in val) {
-        if (Array.isArray(val[k])) {
-          try { localStorage.setItem('hyu_repo_' + k, JSON.stringify(val[k])); } catch(e){}
-        }
-      }
-      if (typeof pendingLegacyFavIds !== 'undefined' && pendingLegacyFavIds.size > 0) {
-        migrateLegacyFavoritesToPerRepo(pendingLegacyFavIds, true);
-      }
-      updateNavBadges();
-      if (typeof refreshCurrentRepoFavChipAndStats === 'function') refreshCurrentRepoFavChipAndStats();
-      renderCurrentRepo();
-      if (typeof renderChannelRail === 'function') {
-        renderChannelRail();
-        scheduleChannelRailHydration(false);
-      }
-    }
-  }, err => {
-    console.warn('Firebase repos listener error:', err && err.message);
-    if (err && (err.code === 'PERMISSION_DENIED' || String(err.message).toLowerCase().includes('permission'))) {
-      cloudPermissionError = true;
-      updateCloudStatusBadge('Cần mở Rule ☁️', '#f59e0b');
-      if (currentRepo === 'home') renderHomePage();
-    }
-  });
-
-  // Sync dynamic custom repositories & metadata overrides across devices
+  // Sync dynamic custom repositories & metadata overrides FIRST (tiny payload -> instant sidebar/routing!)
   cloudDb.ref('meta').off();
   cloudDb.ref('meta').on('value', snapshot => {
     const metaVal = snapshot.val();
@@ -201,6 +169,38 @@ function listenToCloudRepos() {
     }
   }, err => {
     console.warn('Firebase meta listener error:', err && err.message);
+  });
+
+  cloudDb.ref('repos').off();
+  cloudDb.ref('repos').on('value', snapshot => {
+    cloudPermissionError = false;
+    updateCloudStatusBadge('Cloud Online', '#10b981');
+    const val = snapshot.val();
+    if (val) {
+      cloudDataCache = val;
+      for (let k in val) {
+        if (Array.isArray(val[k])) {
+          try { localStorage.setItem('hyu_repo_' + k, JSON.stringify(val[k])); } catch(e){}
+        }
+      }
+      if (typeof pendingLegacyFavIds !== 'undefined' && pendingLegacyFavIds.size > 0) {
+        migrateLegacyFavoritesToPerRepo(pendingLegacyFavIds, true);
+      }
+      updateNavBadges();
+      if (typeof refreshCurrentRepoFavChipAndStats === 'function') refreshCurrentRepoFavChipAndStats();
+      renderCurrentRepo();
+      if (typeof renderChannelRail === 'function') {
+        renderChannelRail();
+        scheduleChannelRailHydration(false);
+      }
+    }
+  }, err => {
+    console.warn('Firebase repos listener error:', err && err.message);
+    if (err && (err.code === 'PERMISSION_DENIED' || String(err.message).toLowerCase().includes('permission'))) {
+      cloudPermissionError = true;
+      updateCloudStatusBadge('Cần mở Rule ☁️', '#f59e0b');
+      if (currentRepo === 'home') renderHomePage();
+    }
   });
 
   // Sync manual video Story Title & Link overrides on dedicated path (avoids triggering full repo re-render!)
@@ -8982,13 +8982,14 @@ let storyHubRepoFilter = 'all';
 let storyHubSort = 'videos-desc'; // 'videos-desc' | 'time-desc' | 'recent' | 'name-asc'
 const expandedStoryHubKeys = new Set();
 
+const savedBatchLimitRaw = parseInt(localStorage.getItem('hyu_ai_batch_limit_v1') || '25', 10);
 const aiBatchState = {
   running: false,
   paused: false,
   stopRequested: false,
   targetRepo: 'all',
   mode: 'smart', // 'smart' | 'text' | 'video'
-  limit: 25,
+  limit: Number.isFinite(savedBatchLimitRaw) && savedBatchLimitRaw >= 0 ? savedBatchLimitRaw : 25,
   skipScanned: true,
   total: 0,
   done: 0,
@@ -9547,7 +9548,11 @@ function handleAiBatchSettingChange() {
   const autoModalChk = document.getElementById('aiAutoModalToggle');
 
   if (repoSel) aiBatchState.targetRepo = repoSel.value;
-  if (limitSel) aiBatchState.limit = parseInt(limitSel.value, 10) || 25;
+  if (limitSel) {
+    const parsedLimit = parseInt(limitSel.value, 10);
+    aiBatchState.limit = (Number.isFinite(parsedLimit) && parsedLimit >= 0) ? parsedLimit : 25;
+    try { localStorage.setItem('hyu_ai_batch_limit_v1', String(aiBatchState.limit)); } catch (e) {}
+  }
   if (skipChk) aiBatchState.skipScanned = Boolean(skipChk.checked);
   window.HyuAiScanner.setConfig({
     model: modelSel ? modelSel.value : undefined,
@@ -9971,6 +9976,8 @@ function renderAiScannerModal() {
             <option value="10" ${aiBatchState.limit === 10 ? 'selected' : ''}>10 video</option>
             <option value="25" ${aiBatchState.limit === 25 ? 'selected' : ''}>25 video (Gợi ý)</option>
             <option value="50" ${aiBatchState.limit === 50 ? 'selected' : ''}>50 video</option>
+            <option value="100" ${aiBatchState.limit === 100 ? 'selected' : ''}>100 video</option>
+            <option value="250" ${aiBatchState.limit === 250 ? 'selected' : ''}>250 video</option>
             <option value="0" ${aiBatchState.limit === 0 ? 'selected' : ''}>Tất cả video chưa quét</option>
           </select>
         </div>
