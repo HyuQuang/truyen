@@ -10,13 +10,24 @@
 (function () {
   const GEMINI_KEY_STORAGE = 'hyu_gemini_api_key_v1';
   const GEMINI_MODEL_STORAGE = 'hyu_gemini_model_v1';
+  const GEMINI_MODELS_LIST_STORAGE = 'hyu_gemini_models_list_v1';
   const AUTO_MODAL_STORAGE = 'hyu_ai_auto_modal_v1';
   const CLIP_SEC_STORAGE = 'hyu_ai_video_clip_sec_v1';
   const AI_CACHE_STORAGE = 'hyu_ai_story_cache_v1';
   const QUICK_CACHE_STORAGE = 'hyu_quick_story_index_v1';
 
+  const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+  const FALLBACK_GEMINI_MODELS = [
+    'gemini-3.5-flash-lite',
+    'gemini-3.5-flash',
+    'gemini-3-flash-preview',
+    'gemini-3-flash',
+    'gemini-2.5-flash-lite'
+  ];
+
   let geminiApiKey = '';
-  let geminiModel = 'gemini-2.5-flash';
+  let geminiModel = DEFAULT_GEMINI_MODEL;
+  let availableModels = [];
   let autoModalScan = true;
   let videoClipSec = 120;
   let aiStoryCache = {};     // vidId -> { title, altNames, verified, confidence, evidence, scannedVideo, directLinks, aniList, rejectionReason, model, updatedAt }
@@ -25,7 +36,13 @@
   try {
     geminiApiKey = (localStorage.getItem(GEMINI_KEY_STORAGE) || '').trim();
     const m = (localStorage.getItem(GEMINI_MODEL_STORAGE) || '').trim();
-    if (m) geminiModel = m;
+    if (m && m !== 'gemini-2.5-flash') geminiModel = m;
+    else if (m === 'gemini-2.5-flash') {
+      geminiModel = DEFAULT_GEMINI_MODEL;
+      localStorage.setItem(GEMINI_MODEL_STORAGE, DEFAULT_GEMINI_MODEL);
+    }
+    const ml = JSON.parse(localStorage.getItem(GEMINI_MODELS_LIST_STORAGE) || '[]');
+    if (Array.isArray(ml)) availableModels = ml.filter(x => typeof x === 'string' && x.trim());
     const am = localStorage.getItem(AUTO_MODAL_STORAGE);
     autoModalScan = am === null ? true : am === 'true';
     const cs = parseInt(localStorage.getItem(CLIP_SEC_STORAGE) || '120', 10);
@@ -41,6 +58,7 @@
       if (geminiApiKey) localStorage.setItem(GEMINI_KEY_STORAGE, geminiApiKey);
       else localStorage.removeItem(GEMINI_KEY_STORAGE);
       localStorage.setItem(GEMINI_MODEL_STORAGE, geminiModel);
+      localStorage.setItem(GEMINI_MODELS_LIST_STORAGE, JSON.stringify(availableModels));
       localStorage.setItem(AUTO_MODAL_STORAGE, String(autoModalScan));
       localStorage.setItem(CLIP_SEC_STORAGE, String(videoClipSec));
     } catch (e) {}
@@ -195,9 +213,101 @@ Trả về DUY NHẤT 1 JSON hợp lệ theo schema:
     }
   }
 
+  function isModelUnavailableError(status, msg) {
+    const m = String(msg || '');
+    return status === 404 || /no longer available|not found|deprecated|not supported for generateContent|is not available/i.test(m);
+  }
+
+  function extractSuggestedModelFromError(msg) {
+    const m = String(msg || '').match(/models\/([a-z0-9._-]+)\s+for the latest/i);
+    return m && m[1] ? m[1].trim() : '';
+  }
+
+  function getAvailableModels() {
+    const merged = [];
+    const seen = new Set();
+    const add = (id) => {
+      const clean = String(id || '').replace(/^models\//, '').trim();
+      if (!clean || seen.has(clean)) return;
+      seen.add(clean);
+      merged.push(clean);
+    };
+    add(geminiModel);
+    availableModels.forEach(add);
+    FALLBACK_GEMINI_MODELS.forEach(add);
+    return merged;
+  }
+
+  async function fetchAvailableModels(key) {
+    const cleanKey = (key || geminiApiKey || '').trim();
+    if (!cleanKey) return [];
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(cleanKey)}`);
+      if (!res.ok) return [];
+      const json = await res.json().catch(() => ({}));
+      const list = Array.isArray(json.models) ? json.models : [];
+      const usable = list
+        .filter(m => {
+          const id = String(m.name || '').replace(/^models\//, '');
+          const methods = Array.isArray(m.supportedGenerationMethods) ? m.supportedGenerationMethods : [];
+          if (!methods.includes('generateContent')) return false;
+          if (!/^gemini-/i.test(id)) return false;
+          if (/embedding|imagen|veo|tts|aqa|robotics|computer-use|live/i.test(id)) return false;
+          return true;
+        })
+        .map(m => String(m.name || '').replace(/^models\//, ''));
+
+      // Rank newest Flash models first (3.5-flash-lite -> 3.5-flash -> 3-flash -> 2.5-flash-lite -> rest)
+      const rankModel = (id) => {
+        const idx = FALLBACK_GEMINI_MODELS.indexOf(id);
+        if (idx >= 0) return idx;
+        if (/gemini-3\.5.*flash/i.test(id)) return 10;
+        if (/gemini-3.*flash/i.test(id)) return 20;
+        if (/flash-lite/i.test(id)) return 30;
+        if (/flash/i.test(id)) return 40;
+        return 100;
+      };
+      usable.sort((a, b) => rankModel(a) - rankModel(b));
+      if (usable.length > 0) {
+        availableModels = usable.slice(0, 12);
+        persistConfig();
+      }
+      return availableModels;
+    } catch (e) {
+      return [];
+    }
+  }
+
+  async function sendGeminiGenerateContent({ key, model, parts, maxOutputTokens = 0 }) {
+    const cleanModel = String(model || DEFAULT_GEMINI_MODEL).replace(/^models\//, '').trim();
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cleanModel)}:generateContent?key=${encodeURIComponent(key)}`;
+    const genCfg = { responseMimeType: 'application/json' };
+    if (maxOutputTokens > 0) genCfg.maxOutputTokens = maxOutputTokens;
+
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts }],
+        generationConfig: genCfg
+      })
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const msg = (json.error && json.error.message) || `HTTP ${res.status}`;
+      const err = new Error(msg);
+      err.httpStatus = res.status;
+      err.isRateLimit = (res.status === 429 || /quota|rate|resource_exhausted/i.test(msg));
+      err.isModelUnavailable = isModelUnavailableError(res.status, msg);
+      err.suggestedModel = extractSuggestedModelFromError(msg);
+      throw err;
+    }
+    return { json, modelUsed: cleanModel };
+  }
+
   async function callGeminiApi({ promptText, youtubeVidId = '', clipSec = 120, explicitKey = '', explicitModel = '' }) {
     const key = (explicitKey || geminiApiKey || '').trim();
-    const model = (explicitModel || geminiModel || 'gemini-2.5-flash').trim();
+    const initialModel = (explicitModel || geminiModel || DEFAULT_GEMINI_MODEL).trim();
     if (!key) throw new Error('Chưa nhập Gemini API Key.');
 
     const parts = [{ text: promptText }];
@@ -213,29 +323,38 @@ Trả về DUY NHẤT 1 JSON hợp lệ theo schema:
       });
     }
 
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts }],
-        generationConfig: {
-          temperature: 0.1,
-          responseMimeType: 'application/json'
-        }
-      })
-    });
+    let result;
+    try {
+      result = await sendGeminiGenerateContent({ key, model: initialModel, parts });
+    } catch (firstErr) {
+      if (!firstErr.isModelUnavailable) throw firstErr;
+      // Auto-recover if Google deprecated/removed this model for the user's account!
+      const liveModels = await fetchAvailableModels(key);
+      const candidates = [];
+      const addCand = (id) => {
+        const c = String(id || '').replace(/^models\//, '').trim();
+        if (c && c !== initialModel && !candidates.includes(c)) candidates.push(c);
+      };
+      if (firstErr.suggestedModel) addCand(firstErr.suggestedModel);
+      liveModels.forEach(addCand);
+      FALLBACK_GEMINI_MODELS.forEach(addCand);
 
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      const msg = (json.error && json.error.message) || `HTTP ${res.status}`;
-      const err = new Error(msg);
-      err.httpStatus = res.status;
-      err.isRateLimit = (res.status === 429 || /quota|rate|resource_exhausted/i.test(msg));
-      throw err;
+      let lastErr = firstErr;
+      for (const cand of candidates.slice(0, 4)) {
+        try {
+          result = await sendGeminiGenerateContent({ key, model: cand, parts });
+          geminiModel = result.modelUsed;
+          persistConfig();
+          break;
+        } catch (e2) {
+          lastErr = e2;
+          if (!e2.isModelUnavailable) throw e2;
+        }
+      }
+      if (!result) throw lastErr;
     }
 
-    const textOut = json?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('\n') || '';
+    const textOut = result.json?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('\n') || '';
     const parsed = parseJsonLoose(textOut);
     if (!parsed) {
       throw new Error('AI trả về định dạng không đọc được JSON.');
@@ -246,21 +365,50 @@ Trả về DUY NHẤT 1 JSON hợp lệ theo schema:
   async function testGeminiApiKey(key, model = geminiModel) {
     const cleanKey = (key || '').trim();
     if (!cleanKey) throw new Error('Vui lòng dán Gemini API Key trước.');
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model || 'gemini-2.5-flash')}:generateContent?key=${encodeURIComponent(cleanKey)}`;
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: 'Trả lời JSON: {"ok":true}' }] }],
-        generationConfig: { temperature: 0, maxOutputTokens: 32, responseMimeType: 'application/json' }
-      })
-    });
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      throw new Error((json.error && json.error.message) || `HTTP ${res.status}`);
+
+    // Discover the live models actually available on this API key first (best-effort)
+    const discovered = await fetchAvailableModels(cleanKey);
+    const requested = (model || geminiModel || DEFAULT_GEMINI_MODEL).replace(/^models\//, '').trim();
+
+    const tryQueue = [];
+    const addTry = (id) => {
+      const c = String(id || '').replace(/^models\//, '').trim();
+      if (c && !tryQueue.includes(c)) tryQueue.push(c);
+    };
+    addTry(requested);
+    discovered.forEach(addTry);
+    FALLBACK_GEMINI_MODELS.forEach(addTry);
+
+    const pingParts = [{ text: 'Trả lời JSON: {"ok":true}' }];
+    let lastErr = null;
+    for (let i = 0; i < Math.min(tryQueue.length, 5); i++) {
+      const cand = tryQueue[i];
+      try {
+        const { modelUsed } = await sendGeminiGenerateContent({
+          key: cleanKey,
+          model: cand,
+          parts: pingParts,
+          maxOutputTokens: 32
+        });
+        setConfig({ apiKey: cleanKey, model: modelUsed });
+        return {
+          ok: true,
+          model: modelUsed,
+          autoSwitched: modelUsed !== requested,
+          availableModels: getAvailableModels()
+        };
+      } catch (err) {
+        lastErr = err;
+        if (err && err.isModelUnavailable) {
+          if (err.suggestedModel && !tryQueue.includes(err.suggestedModel)) {
+            tryQueue.splice(i + 1, 0, err.suggestedModel);
+          }
+          continue;
+        }
+        throw err;
+      }
     }
-    setConfig({ apiKey: cleanKey, model: model || geminiModel });
-    return { ok: true, model: model || geminiModel };
+    throw lastErr || new Error('Không tìm được model Gemini khả dụng cho API Key này.');
   }
 
   // ---- 2-Layer Verification & Single-Video AI Scan (Text / Direct Video / Smart Escalation) ----
@@ -697,6 +845,8 @@ Trả về DUY NHẤT 1 JSON hợp lệ theo schema:
     isConfigured,
     getConfig,
     setConfig,
+    getAvailableModels,
+    fetchAvailableModels,
     testGeminiApiKey,
     scanVideoWithGemini,
     getCachedResult,

@@ -9209,18 +9209,18 @@ async function saveAndTestGeminiApiKey() {
   const statusEl = document.getElementById('aiGeminiKeyStatus');
   const modelSel = document.getElementById('aiGeminiModelSelect');
   const keyVal = (inp ? inp.value : '').trim();
-  const modelVal = modelSel ? modelSel.value : 'gemini-2.5-flash';
+  const modelVal = modelSel ? modelSel.value : 'gemini-3.5-flash-lite';
 
   if (!keyVal) {
     showToast('Vui lòng dán Gemini API Key trước nhé!', '⚠️');
     return;
   }
-  if (statusEl) statusEl.innerHTML = '<span style="color:#fcd34d;">⏳ Đang kiểm tra kết nối tới Google Gemini API...</span>';
+  if (statusEl) statusEl.innerHTML = '<span style="color:#fcd34d;">⏳ Đang kiểm tra kết nối &amp; tự chọn model Gemini mới nhất...</span>';
   try {
-    await window.HyuAiScanner.testGeminiApiKey(keyVal, modelVal);
+    const res = await window.HyuAiScanner.testGeminiApiKey(keyVal, modelVal);
     updateStoryHubBadge();
     renderAiScannerModal();
-    showToast('✅ Kết nối Google Gemini thành công! Key chỉ lưu riêng trên máy bạn.', '🤖');
+    showToast(`✅ Kết nối Gemini thành công! Model đang dùng: ${res.model}${res.autoSwitched ? ' (tự chọn bản mới nhất)' : ''}`, '🤖');
   } catch (err) {
     if (statusEl) statusEl.innerHTML = `<span style="color:#fca5a5;">❌ Lỗi Key: ${escapeHtml(err.message || String(err))}</span>`;
     showToast('❌ Không kết nối được Gemini API Key!', '❌');
@@ -9480,6 +9480,20 @@ function renderAiScannerModal() {
     .map(k => `<option value="${escapeAttr(k)}" ${aiBatchState.targetRepo === k ? 'selected' : ''}>📂 ${escapeHtml(repoMeta[k].name)} (${getRepoData(k).length})</option>`)
     .join('');
 
+  const modelLabelMap = {
+    'gemini-3.5-flash-lite': 'Gemini 3.5 Flash-Lite (Mới nhất • Siêu nhanh & Xem Video)',
+    'gemini-3.5-flash': 'Gemini 3.5 Flash (Mới nhất • Chính xác cao)',
+    'gemini-3-flash-preview': 'Gemini 3 Flash Preview',
+    'gemini-3-flash': 'Gemini 3 Flash',
+    'gemini-2.5-flash-lite': 'Gemini 2.5 Flash-Lite'
+  };
+  const modelChoices = window.HyuAiScanner.getAvailableModels
+    ? window.HyuAiScanner.getAvailableModels()
+    : ['gemini-3.5-flash-lite', 'gemini-3-flash-preview', 'gemini-2.5-flash-lite'];
+  const modelOptionsHtml = modelChoices.map(m =>
+    `<option value="${escapeAttr(m)}" ${cfg.model === m ? 'selected' : ''}>${escapeHtml(modelLabelMap[m] || m)}</option>`
+  ).join('');
+
   body.innerHTML = `
     <div style="padding-right:32px; margin-bottom:14px;">
       <div style="font-family:'Plus Jakarta Sans',sans-serif; font-size:1.35rem; font-weight:800; color:#fff; margin-bottom:4px;">
@@ -9554,10 +9568,9 @@ function renderAiScannerModal() {
           </select>
         </div>
         <div>
-          <label style="display:block; font-size:0.73rem; color:var(--dc-text-muted); margin-bottom:4px;">Model Gemini:</label>
+          <label style="display:block; font-size:0.73rem; color:var(--dc-text-muted); margin-bottom:4px;">Model Gemini (tự cập nhật theo Key):</label>
           <select id="aiGeminiModelSelect" class="select-styled" style="width:100%;" onchange="handleAiBatchSettingChange()" ${aiBatchState.running ? 'disabled' : ''}>
-            <option value="gemini-2.5-flash" ${cfg.model === 'gemini-2.5-flash' ? 'selected' : ''}>Gemini 2.5 Flash (Chuẩn &amp; Xem Video)</option>
-            <option value="gemini-2.5-flash-lite" ${cfg.model === 'gemini-2.5-flash-lite' ? 'selected' : ''}>Gemini 2.5 Flash-Lite (Siêu nhanh)</option>
+            ${modelOptionsHtml}
           </select>
         </div>
         <div>
