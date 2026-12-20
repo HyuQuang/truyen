@@ -8982,23 +8982,41 @@ let storyHubRepoFilter = 'all';
 let storyHubSort = 'videos-desc'; // 'videos-desc' | 'time-desc' | 'recent' | 'name-asc'
 const expandedStoryHubKeys = new Set();
 
+const AI_LOGS_STORAGE_KEY = 'hyu_ai_scanner_logs_v1';
 const savedBatchLimitRaw = parseInt(localStorage.getItem('hyu_ai_batch_limit_v1') || '25', 10);
+const savedPackSizeRaw = parseInt(localStorage.getItem('hyu_ai_pack_size_v1') || '8', 10);
+let savedAiLogsInit = [];
+try {
+  const parsedLogs = JSON.parse(localStorage.getItem(AI_LOGS_STORAGE_KEY) || '[]');
+  if (Array.isArray(parsedLogs)) savedAiLogsInit = parsedLogs.slice(0, 500);
+} catch (e) {}
+
 const aiBatchState = {
   running: false,
   paused: false,
   stopRequested: false,
+  stoppedByQuota: false,
+  quotaStopMessage: '',
   targetRepo: 'all',
   mode: 'smart', // 'smart' | 'text' | 'video'
   limit: Number.isFinite(savedBatchLimitRaw) && savedBatchLimitRaw >= 0 ? savedBatchLimitRaw : 25,
+  packSize: [1, 5, 8].includes(savedPackSizeRaw) ? savedPackSizeRaw : 8,
   skipScanned: true,
+  logFilter: 'all', // 'all' | 'ok' | 'err' | 'skip'
   total: 0,
   done: 0,
   verifiedCount: 0,
   rejectedCount: 0,
   errorCount: 0,
   currentLabel: '',
-  logs: []
+  logs: savedAiLogsInit
 };
+
+function persistAiScannerLogs() {
+  try {
+    localStorage.setItem(AI_LOGS_STORAGE_KEY, JSON.stringify(aiBatchState.logs.slice(0, 500)));
+  } catch (e) {}
+}
 
 function persistAiStoryResultToCloud(vidId, payload) {
   if (!vidId || !isCloudActive || !cloudDb) return;
@@ -9542,6 +9560,7 @@ function handleAiBatchSettingChange() {
   if (!window.HyuAiScanner) return;
   const repoSel = document.getElementById('aiScanRepoSelect');
   const limitSel = document.getElementById('aiScanLimitSelect');
+  const packSel = document.getElementById('aiScanPackSizeSelect');
   const skipChk = document.getElementById('aiScanSkipChecked');
   const modelSel = document.getElementById('aiGeminiModelSelect');
   const clipSel = document.getElementById('aiVideoClipSecSelect');
@@ -9552,6 +9571,11 @@ function handleAiBatchSettingChange() {
     const parsedLimit = parseInt(limitSel.value, 10);
     aiBatchState.limit = (Number.isFinite(parsedLimit) && parsedLimit >= 0) ? parsedLimit : 25;
     try { localStorage.setItem('hyu_ai_batch_limit_v1', String(aiBatchState.limit)); } catch (e) {}
+  }
+  if (packSel) {
+    const p = parseInt(packSel.value, 10);
+    aiBatchState.packSize = [1, 5, 8].includes(p) ? p : 8;
+    try { localStorage.setItem('hyu_ai_pack_size_v1', String(aiBatchState.packSize)); } catch (e) {}
   }
   if (skipChk) aiBatchState.skipScanned = Boolean(skipChk.checked);
   window.HyuAiScanner.setConfig({
@@ -9593,13 +9617,100 @@ function clearSavedGeminiApiKey() {
   showToast('🗑️ Đã xóa Gemini API Key khỏi máy này.', '🔑');
 }
 
-function appendAiBatchLog(text, kind = 'info') {
-  aiBatchState.logs.unshift({ text, kind, ts: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) });
-  if (aiBatchState.logs.length > 80) aiBatchState.logs.length = 80;
+function getFilteredAiScannerLogs(filterKind = aiBatchState.logFilter) {
+  if (!filterKind || filterKind === 'all') return aiBatchState.logs;
+  return aiBatchState.logs.filter(l => l.kind === filterKind);
+}
+
+function renderAiScannerLogsDom() {
   const logBox = document.getElementById('aiScannerLogBox');
-  if (logBox) {
-    logBox.innerHTML = aiBatchState.logs.map(l => `<div class="ai-log-row ${l.kind}">[${l.ts}] ${escapeHtml(l.text)}</div>`).join('');
+  if (!logBox) return;
+  const visible = getFilteredAiScannerLogs();
+  if (visible.length === 0) {
+    logBox.innerHTML = `<div class="ai-log-row info">${aiBatchState.logs.length === 0 ? 'Chưa có nhật ký quét nào được lưu.' : 'Không có dòng nhật ký nào khớp bộ lọc đang chọn.'}</div>`;
+    return;
   }
+  logBox.innerHTML = visible.map(l => `<div class="ai-log-row ${l.kind}">[${l.ts}] ${escapeHtml(l.text)}</div>`).join('');
+}
+
+function appendAiBatchLog(text, kind = 'info', meta = null) {
+  const now = new Date();
+  const entry = {
+    text: String(text || ''),
+    kind,
+    ts: now.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+    iso: now.toISOString(),
+    model: (meta && meta.model) || (window.HyuAiScanner ? window.HyuAiScanner.getConfig().model : ''),
+    vidId: (meta && meta.vidId) || '',
+    code: (meta && meta.code) || ''
+  };
+  aiBatchState.logs.unshift(entry);
+  if (aiBatchState.logs.length > 500) aiBatchState.logs.length = 500;
+  persistAiScannerLogs();
+  renderAiScannerLogsDom();
+  const cntAll = document.getElementById('aiLogCountAll');
+  const cntErr = document.getElementById('aiLogCountErr');
+  if (cntAll) cntAll.innerText = String(aiBatchState.logs.length);
+  if (cntErr) cntErr.innerText = String(aiBatchState.logs.filter(l => l.kind === 'err').length);
+}
+
+function setAiLogFilter(kind) {
+  aiBatchState.logFilter = kind || 'all';
+  document.querySelectorAll('.ai-log-filter-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.kind === aiBatchState.logFilter);
+  });
+  renderAiScannerLogsDom();
+}
+
+function buildAiDiagnosticLogText(onlyErrors = false) {
+  const q = window.HyuAiScanner ? window.HyuAiScanner.getQuotaStatus() : { dateKey: '', activeModel: '', totalReqToday: 0, requestsByModel: {}, exhausted: {} };
+  const list = onlyErrors ? aiBatchState.logs.filter(l => l.kind === 'err') : aiBatchState.logs;
+  const errTotal = aiBatchState.logs.filter(l => l.kind === 'err').length;
+  const okTotal = aiBatchState.logs.filter(l => l.kind === 'ok').length;
+  const header = [
+    '=== HYU MULTIVERSE — AI STORY SCANNER DIAGNOSTIC LOG ===',
+    `ExportedAt: ${new Date().toISOString()}`,
+    `ActiveModel: ${q.activeModel} | Mode: ${aiBatchState.mode} | PackSize: ${aiBatchState.packSize} video/req`,
+    `QuotaDate: ${q.dateKey} | RequestsToday: ${q.totalReqToday} | PerModel: ${JSON.stringify(q.requestsByModel)}`,
+    `ExhaustedModels: ${JSON.stringify(q.exhausted)}`,
+    `LogStats: total=${aiBatchState.logs.length}, ok=${okTotal}, err=${errTotal}`,
+    '--------------------------------------------------------'
+  ];
+  const lines = list.map(l => `[${l.iso || l.ts}] [${(l.kind || 'info').toUpperCase()}]${l.model ? ` [${l.model}]` : ''}${l.code ? ` [HTTP ${l.code}]` : ''} ${l.text}`);
+  return header.concat(lines.length > 0 ? lines : ['(Không có dòng log nào)']).join('\n');
+}
+
+function copyAiScannerLogs(onlyErrors = false) {
+  const txt = buildAiDiagnosticLogText(onlyErrors);
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).then(() => {
+      showToast(onlyErrors ? '📋 Đã copy toàn bộ Log Lỗi để gửi sửa lỗi!' : '📋 Đã copy toàn bộ Nhật Ký AI (kèm thông số Quota)!', '📋');
+    }).catch(() => {});
+  }
+}
+
+function downloadAiScannerLogs() {
+  const txt = buildAiDiagnosticLogText(false);
+  const blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 16);
+  a.href = url;
+  a.download = `hyu-ai-scanner-log-${stamp}.txt`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showToast('💾 Đã tải xuống file nhật ký chẩn đoán AI (.txt)!', '💾');
+}
+
+function clearAiScannerLogs() {
+  aiBatchState.logs = [];
+  aiBatchState.stoppedByQuota = false;
+  aiBatchState.quotaStopMessage = '';
+  persistAiScannerLogs();
+  renderAiScannerModal();
+  showToast('🗑️ Đã xóa sạch nhật ký quét AI.', '🗑️');
 }
 
 async function fetchVideoContextForAiScan(video) {
@@ -9760,94 +9871,254 @@ async function startBatchAiScan() {
     return;
   }
 
+  // Pre-flight daily quota check: auto-rotate if active model is already exhausted for today!
+  const qPre = window.HyuAiScanner.getQuotaStatus();
+  if (qPre.isActiveExhausted) {
+    const nextAlt = window.HyuAiScanner.pickNextNonExhaustedModel(new Set([qPre.activeModel]));
+    if (nextAlt) {
+      window.HyuAiScanner.setConfig({ model: nextAlt });
+      appendAiBatchLog(`🔄 Model ${qPre.activeModel} đã hết hạn mức ngày hôm nay → tự chuyển sang ${nextAlt} trước khi quét!`, 'info', { model: nextAlt });
+    } else {
+      const ex = qPre.exhausted[qPre.activeModel];
+      const waitMsg = ex?.retryAfterText ? ` (reset sau ${ex.retryAfterText})` : '';
+      aiBatchState.stoppedByQuota = true;
+      aiBatchState.quotaStopMessage = `Tất cả model trên API Key này đã hết hạn mức miễn phí hôm nay${waitMsg}.`;
+      appendAiBatchLog(`🛑 ${aiBatchState.quotaStopMessage}`, 'err', { code: 429 });
+      renderAiScannerModal();
+      showToast(`🛑 Đã hết hạn mức Gemini miễn phí hôm nay${waitMsg}!`, '⚠️');
+      return;
+    }
+  }
+
   aiBatchState.running = true;
   aiBatchState.paused = false;
   aiBatchState.stopRequested = false;
+  aiBatchState.stoppedByQuota = false;
+  aiBatchState.quotaStopMessage = '';
   aiBatchState.total = targets.length;
   aiBatchState.done = 0;
   aiBatchState.verifiedCount = 0;
   aiBatchState.rejectedCount = 0;
   aiBatchState.errorCount = 0;
   aiBatchState.currentLabel = 'Đang khởi động AI Gemini...';
-  aiBatchState.logs = [];
   renderAiScannerModal();
   updateStoryHubBadge();
-  appendAiBatchLog(`Bắt đầu quét ${targets.length} video mới (${skippedAlreadyCount > 0 ? `đã tự bỏ qua ${skippedAlreadyCount} video đã quét trước đó • ` : ''}chế độ: ${aiBatchState.mode.toUpperCase()})...`, 'info');
 
-  for (let i = 0; i < targets.length; i++) {
-    while (aiBatchState.paused && !aiBatchState.stopRequested) {
-      await sleepAiMs(250);
-    }
-    if (aiBatchState.stopRequested) {
-      appendAiBatchLog('⏹️ Đã dừng quét theo yêu cầu của bạn.', 'skip');
-      break;
-    }
+  const useMultiPack = (aiBatchState.mode === 'text' || aiBatchState.mode === 'smart') && aiBatchState.packSize > 1;
+  appendAiBatchLog(
+    `🚀 Bắt đầu quét ${targets.length} video mới (${skippedAlreadyCount > 0 ? `đã bỏ qua ${skippedAlreadyCount} video đã quét • ` : ''}chế độ: ${aiBatchState.mode.toUpperCase()}${useMultiPack ? ` • gom ${aiBatchState.packSize} video/lượt` : ''} • model: ${window.HyuAiScanner.getConfig().model})`,
+    'info'
+  );
 
-    const entry = targets[i];
-    const v = entry.video;
-    aiBatchState.currentLabel = `[${i + 1}/${targets.length}] ${v.title}`;
-    updateAiBatchProgressDom();
-
-    try {
-      const ctx = await fetchVideoContextForAiScan(v);
-      let res = null;
-      const scanArgs = {
-        vidId: v.vid_id,
-        title: v.title || '',
-        channel: v.channel || '',
-        description: ctx.description,
-        comments: ctx.comments,
-        ownerChannelId: ctx.ownerChannelId,
-        seconds: v.seconds || 0,
-        mode: aiBatchState.mode
-      };
-      // Smart retry for BOTH 429 rate-limit AND 503 "high demand" temporary spikes (up to 2 retries)
-      for (let attempt = 0; attempt <= 2; attempt++) {
+  // Helper: execute a Gemini operation with smart handling for Daily Quota (rotate model or stop immediately!) vs 429 RPM / 503 transient spikes
+  const runGeminiWithQuotaGuard = async (operationFn, labelForLog) => {
+    const triedDailyModels = new Set();
+    while (!aiBatchState.stopRequested) {
+      let attempt = 0;
+      while (attempt <= 2 && !aiBatchState.stopRequested) {
         try {
-          res = await window.HyuAiScanner.scanVideoWithGemini(scanArgs);
-          break;
+          return await operationFn();
         } catch (scanErr) {
+          // 1. DAILY QUOTA EXHAUSTED -> NEVER waste 5s/10s retrying the same model! Rotate to another available model OR stop immediately!
+          if (scanErr && scanErr.isDailyQuota) {
+            const curModel = scanErr.modelTried || window.HyuAiScanner.getConfig().model;
+            triedDailyModels.add(curModel);
+            const waitTxt = scanErr.retryAfterText ? ` (reset sau ${scanErr.retryAfterText})` : '';
+            const limTxt = scanErr.dailyLimit ? ` [${scanErr.dailyLimit} lượt/ngày]` : '';
+            appendAiBatchLog(`🛑 Model ${curModel} đã hết hạn mức miễn phí trong ngày${limTxt}${waitTxt}.`, 'err', { model: curModel, code: 429 });
+
+            const nextModel = window.HyuAiScanner.pickNextNonExhaustedModel(triedDailyModels);
+            if (nextModel) {
+              window.HyuAiScanner.setConfig({ model: nextModel });
+              appendAiBatchLog(`🔄 Tự động chuyển sang model dự phòng còn quota: ${nextModel} — tiếp tục quét!`, 'info', { model: nextModel });
+              break; // break inner retry loop -> outer while retries immediately on nextModel!
+            }
+            // No non-exhausted model left -> abort entire batch cleanly right now!
+            aiBatchState.stoppedByQuota = true;
+            aiBatchState.quotaStopMessage = `Đã hết toàn bộ hạn mức Gemini miễn phí hôm nay${waitTxt}. Tự động dừng để tránh lãng phí — hẹn bạn quét tiếp sau khi reset hoặc đổi API Key khác!`;
+            appendAiBatchLog(`🛑 ${aiBatchState.quotaStopMessage}`, 'err', { model: curModel, code: 429 });
+            const stopErr = new Error(aiBatchState.quotaStopMessage);
+            stopErr.abortBatchForQuota = true;
+            throw stopErr;
+          }
+
+          // 2. Per-minute 429 OR 503 high demand -> smart backoff retry up to 2 times
           const canRetry = (scanErr && (scanErr.isRateLimit || scanErr.isTransient)) && attempt < 2 && !aiBatchState.stopRequested;
           if (!canRetry) throw scanErr;
-          const waitSec = scanErr.isRateLimit ? (5 * (attempt + 1)) : (3.5 * (attempt + 1));
-          appendAiBatchLog(`⏳ Gemini đang bận (${scanErr.isRateLimit ? '429 giới hạn tốc độ' : '503 quá tải tạm thời'}) — nghỉ ${waitSec}s rồi tự thử lại lần ${attempt + 1}/2...`, 'skip');
+          attempt++;
+          const waitSec = scanErr.isRateLimit ? (5 * attempt) : (3.5 * attempt);
+          appendAiBatchLog(`⏳ ${labelForLog}: Gemini tạm bận (${scanErr.isRateLimit ? '429 tốc độ/phút' : '503 quá tải tạm thời'}) — nghỉ ${waitSec}s rồi thử lại lần ${attempt}/2...`, 'skip', { code: scanErr.httpStatus });
           await sleepAiMs(waitSec * 1000);
         }
       }
+      if (aiBatchState.stopRequested) return null;
+    }
+    return null;
+  };
 
-      persistAiStoryResultToCloud(v.vid_id, res);
-      if (res.verified && res.title) {
-        aiBatchState.verifiedCount++;
-        appendAiBatchLog(`✅ "${res.title}" ${res.scannedVideo ? '[Xem Video]' : '[Mô tả+Cmt]'}${res.aniList ? ' [✓ AniList]' : ''} ← ${v.title.slice(0, 46)}`, 'ok');
-      } else {
-        aiBatchState.rejectedCount++;
-        appendAiBatchLog(`⏭️ Đã đánh dấu loại (không phải tên truyện thật): ${v.title.slice(0, 50)}`, 'skip');
+  const recordOneVideoOutcome = (v, res, isBatchedPass = false) => {
+    persistAiStoryResultToCloud(v.vid_id, res);
+    if (res.verified && res.title) {
+      aiBatchState.verifiedCount++;
+      const tag = res.scannedVideo ? '[Xem Video]' : (isBatchedPass ? '[Gom Nhanh]' : '[Mô tả+Cmt]');
+      appendAiBatchLog(`✅ "${res.title}" ${tag}${res.aniList ? ' [✓ AniList]' : ''} ← ${v.title.slice(0, 46)}`, 'ok', { vidId: v.vid_id });
+    } else {
+      aiBatchState.rejectedCount++;
+      appendAiBatchLog(`⏭️ Đã đánh dấu loại (không phải tên truyện thật): ${v.title.slice(0, 50)}`, 'skip', { vidId: v.vid_id });
+    }
+  };
+
+  let idx = 0;
+  while (idx < targets.length) {
+    while (aiBatchState.paused && !aiBatchState.stopRequested) {
+      await sleepAiMs(250);
+    }
+    if (aiBatchState.stopRequested || aiBatchState.stoppedByQuota) {
+      if (aiBatchState.stopRequested) appendAiBatchLog('⏹️ Đã dừng quét theo yêu cầu của bạn.', 'skip');
+      break;
+    }
+
+    const stepCount = (useMultiPack && (targets.length - idx) > 1) ? Math.min(aiBatchState.packSize, targets.length - idx) : 1;
+    const chunkEntries = targets.slice(idx, idx + stepCount);
+
+    if (stepCount > 1) {
+      aiBatchState.currentLabel = `[${idx + 1}–${idx + stepCount}/${targets.length}] Đang gom ${stepCount} video vào 1 lượt AI (tiết kiệm ${stepCount}x quota)...`;
+      updateAiBatchProgressDom();
+
+      try {
+        const contexts = await Promise.all(chunkEntries.map(async (entry) => {
+          const v = entry.video;
+          const ctx = await fetchVideoContextForAiScan(v);
+          return {
+            vidId: v.vid_id,
+            title: v.title || '',
+            channel: v.channel || '',
+            description: ctx.description,
+            comments: ctx.comments,
+            ownerChannelId: ctx.ownerChannelId,
+            seconds: v.seconds || 0,
+            _videoRef: v
+          };
+        }));
+
+        let batchResults = null;
+        try {
+          batchResults = await runGeminiWithQuotaGuard(
+            () => window.HyuAiScanner.scanTextBatchWithGemini(contexts),
+            `Cụm ${idx + 1}–${idx + stepCount}`
+          );
+        } catch (bErr) {
+          if (bErr && bErr.abortBatchForQuota) break;
+          if (bErr && bErr.message === 'BATCH_PARSE_FALLBACK') {
+            appendAiBatchLog(`ℹ️ Cụm ${idx + 1}–${idx + stepCount} trả định dạng lạ → tự tách quét từng video...`, 'info');
+            batchResults = null;
+          } else {
+            throw bErr;
+          }
+        }
+
+        if (batchResults && Array.isArray(batchResults)) {
+          for (let j = 0; j < contexts.length; j++) {
+            const cItem = contexts[j];
+            const v = cItem._videoRef;
+            let res = batchResults[j];
+            // In SMART mode, escalate ONLY uncertain videos to Direct YouTube Video watch!
+            if (aiBatchState.mode === 'smart' && res && (!res.verified || res.confidence !== 'high') && !aiBatchState.stopRequested && !aiBatchState.stoppedByQuota) {
+              aiBatchState.currentLabel = `[${idx + j + 1}/${targets.length}] 🎬 Nâng cấp xem trực tiếp video: ${v.title}`;
+              updateAiBatchProgressDom();
+              try {
+                const vidRes = await runGeminiWithQuotaGuard(
+                  () => window.HyuAiScanner.scanVideoWithGemini({ ...cItem, mode: 'video' }),
+                  `Xem video ${v.vid_id}`
+                );
+                if (vidRes && (vidRes.verified || !res.verified)) {
+                  res = vidRes;
+                }
+              } catch (escErr) {
+                if (escErr && escErr.abortBatchForQuota) break;
+              }
+            }
+            if (res) recordOneVideoOutcome(v, res, true);
+            aiBatchState.done = idx + j + 1;
+            updateAiBatchProgressDom();
+          }
+          updateStoryHubBadge();
+          refreshCurrentRepoAiScanChips();
+          idx += stepCount;
+          if (idx < targets.length && !aiBatchState.stopRequested && !aiBatchState.stoppedByQuota) {
+            await sleepAiMs(900);
+          }
+          continue;
+        }
+      } catch (chunkErr) {
+        if (chunkErr && chunkErr.abortBatchForQuota) break;
+        aiBatchState.errorCount += chunkEntries.length;
+        appendAiBatchLog(`⚠️ Lỗi cụm ${idx + 1}–${idx + stepCount} (chưa đánh dấu, đợt sau sẽ tự quét lại): ${chunkErr.message || chunkErr}`, 'err', { code: chunkErr.httpStatus });
+        aiBatchState.done = idx + stepCount;
+        updateAiBatchProgressDom();
+        idx += stepCount;
+        continue;
       }
-    } catch (err) {
-      // Transient/network errors are NOT saved to aiStoryCache -> next scan automatically retries ONLY these failed videos!
-      aiBatchState.errorCount++;
-      appendAiBatchLog(`⚠️ Lỗi tạm video ${v.vid_id} (chưa đánh dấu, đợt sau sẽ tự quét lại): ${err.message || err}`, 'err');
     }
 
-    aiBatchState.done = i + 1;
-    updateAiBatchProgressDom();
-    updateStoryHubBadge();
-    refreshCurrentRepoAiScanChips();
+    // Single-video scan path (Direct Video mode, packSize === 1, or single remaining video / parse fallback)
+    for (let j = 0; j < chunkEntries.length; j++) {
+      if (aiBatchState.stopRequested || aiBatchState.stoppedByQuota) break;
+      const v = chunkEntries[j].video;
+      aiBatchState.currentLabel = `[${idx + j + 1}/${targets.length}] ${v.title}`;
+      updateAiBatchProgressDom();
 
-    if (i < targets.length - 1 && !aiBatchState.stopRequested) {
-      await sleepAiMs(aiBatchState.mode === 'video' ? 1600 : 800);
+      try {
+        const ctx = await fetchVideoContextForAiScan(v);
+        const scanArgs = {
+          vidId: v.vid_id,
+          title: v.title || '',
+          channel: v.channel || '',
+          description: ctx.description,
+          comments: ctx.comments,
+          ownerChannelId: ctx.ownerChannelId,
+          seconds: v.seconds || 0,
+          mode: aiBatchState.mode
+        };
+        const res = await runGeminiWithQuotaGuard(
+          () => window.HyuAiScanner.scanVideoWithGemini(scanArgs),
+          `Video ${v.vid_id}`
+        );
+        if (res) recordOneVideoOutcome(v, res, false);
+      } catch (err) {
+        if (err && err.abortBatchForQuota) break;
+        aiBatchState.errorCount++;
+        appendAiBatchLog(`⚠️ Lỗi tạm video ${v.vid_id} (chưa đánh dấu, đợt sau sẽ tự quét lại): ${err.message || err}`, 'err', { vidId: v.vid_id, code: err.httpStatus });
+      }
+
+      aiBatchState.done = idx + j + 1;
+      updateAiBatchProgressDom();
+      updateStoryHubBadge();
+      refreshCurrentRepoAiScanChips();
+
+      if (idx + j + 1 < targets.length && !aiBatchState.stopRequested && !aiBatchState.stoppedByQuota) {
+        await sleepAiMs(aiBatchState.mode === 'video' ? 1400 : 800);
+      }
     }
+    idx += stepCount;
   }
 
   aiBatchState.running = false;
   aiBatchState.paused = false;
-  aiBatchState.currentLabel = `Hoàn tất: ${aiBatchState.verifiedCount} tên truyện xác thực • ${aiBatchState.rejectedCount} đã loại & đánh dấu • ${aiBatchState.errorCount} lỗi tạm (sẽ quét lại đợt sau)`;
+  aiBatchState.currentLabel = aiBatchState.stoppedByQuota
+    ? `🛑 Tạm dừng do hết hạn mức ngày: đã lưu ${aiBatchState.verifiedCount} tên truyện & đánh dấu ${aiBatchState.verifiedCount + aiBatchState.rejectedCount} video`
+    : `Hoàn tất: ${aiBatchState.verifiedCount} tên truyện xác thực • ${aiBatchState.rejectedCount} đã loại & đánh dấu • ${aiBatchState.errorCount} lỗi tạm (sẽ quét lại đợt sau)`;
   renderAiScannerModal();
   updateStoryHubBadge();
   refreshCurrentRepoAiScanChips();
   if (currentRepo === 'story_hub') renderStoryHubPage();
   else if (currentRepo && repoMeta[currentRepo] && repoMeta[currentRepo].type === 'video') renderCurrentRepo();
-  showToast(`🤖 Quét AI xong: giữ lại ${aiBatchState.verifiedCount} tên truyện & tự đánh dấu ${aiBatchState.verifiedCount + aiBatchState.rejectedCount} video để không quét lặp!`, '📚');
+  showToast(
+    aiBatchState.stoppedByQuota
+      ? `🛑 Đã tự dừng vì hết quota ngày — giữ trọn ${aiBatchState.verifiedCount} tên truyện đã quét!`
+      : `🤖 Quét AI xong: giữ lại ${aiBatchState.verifiedCount} tên truyện & tự đánh dấu ${aiBatchState.verifiedCount + aiBatchState.rejectedCount} video để không quét lặp!`,
+    aiBatchState.stoppedByQuota ? '⚠️' : '📚'
+  );
 }
 
 function togglePauseBatchAiScan() {
@@ -9906,6 +10177,20 @@ function renderAiScannerModal() {
     `<option value="${escapeAttr(m)}" ${cfg.model === m ? 'selected' : ''}>${escapeHtml(modelLabelMap[m] || m)}</option>`
   ).join('');
 
+  const qStatus = window.HyuAiScanner.getQuotaStatus ? window.HyuAiScanner.getQuotaStatus() : { totalReqToday: 0, activeModel: cfg.model, exhausted: {}, isActiveExhausted: false };
+  const exhaustedList = Object.entries(qStatus.exhausted || {});
+  const quotaBannerHtml = (aiBatchState.stoppedByQuota || qStatus.isActiveExhausted)
+    ? `<div style="margin-top:8px; padding:8px 11px; border-radius:7px; background:rgba(239,68,68,0.14); border:1px solid rgba(239,68,68,0.42); color:#fca5a5; font-size:0.76rem; line-height:1.45;">
+        🛑 <strong>Hạn mức miễn phí trong ngày:</strong> ${escapeHtml(aiBatchState.quotaStopMessage || `Model ${qStatus.activeModel} đã hết hạn mức hôm nay (${qStatus.exhausted[qStatus.activeModel]?.retryAfterText ? 'reset sau ' + qStatus.exhausted[qStatus.activeModel].retryAfterText : 'hãy thử model khác hoặc đổi API Key'}).`)}
+      </div>`
+    : `<div style="margin-top:8px; font-size:0.75rem; color:var(--dc-text-sub); display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+        <span>📊 Hôm nay đã gọi: <strong style="color:#fff;">${qStatus.totalReqToday}</strong> lượt • Model: <strong style="color:#86efac;">${escapeHtml(cfg.model)}</strong>${exhaustedList.length ? ` • <span style="color:#fcd34d;">Hết quota ngày: ${exhaustedList.map(([m, info]) => `${escapeHtml(m)} (reset ${escapeHtml(info.retryAfterText || 'sau')})`).join(', ')}</span>` : ''}</span>
+      </div>`;
+
+  const errLogCount = aiBatchState.logs.filter(l => l.kind === 'err').length;
+  const okLogCount = aiBatchState.logs.filter(l => l.kind === 'ok').length;
+  const visibleLogs = getFilteredAiScannerLogs();
+
   body.innerHTML = `
     <div style="padding-right:32px; margin-bottom:14px;">
       <div style="font-family:'Plus Jakarta Sans',sans-serif; font-size:1.35rem; font-weight:800; color:#fff; margin-bottom:4px;">
@@ -9935,6 +10220,7 @@ function renderAiScannerModal() {
       <div id="aiGeminiKeyStatus" style="font-size:0.76rem; color:var(--dc-text-muted); margin-top:6px;">
         🔒 API Key chỉ lưu cục bộ trong <code>localStorage</code> trình duyệt của bạn — tuyệt đối không tải lên Firebase công khai. Đã lưu kết quả AI của <strong>${aiCount}</strong> video (<strong>${verifiedAiCount}</strong> tên truyện thật).
       </div>
+      ${quotaBannerHtml}
     </div>
 
     <!-- Step 2: Scan Mode & Scope -->
@@ -9988,11 +10274,19 @@ function renderAiScannerModal() {
           </select>
         </div>
         <div>
-          <label style="display:block; font-size:0.73rem; color:var(--dc-text-muted); margin-bottom:4px;">Đoạn video AI xem:</label>
+          <label style="display:block; font-size:0.73rem; color:var(--dc-text-muted); margin-bottom:4px;">Đoạn video AI xem (khi xem trực tiếp):</label>
           <select id="aiVideoClipSecSelect" class="select-styled" style="width:100%;" onchange="handleAiBatchSettingChange()" ${aiBatchState.running ? 'disabled' : ''}>
             <option value="60" ${cfg.videoClipSec === 60 ? 'selected' : ''}>60 giây đầu (Nhanh)</option>
             <option value="120" ${cfg.videoClipSec === 120 ? 'selected' : ''}>120 giây đầu (Chuẩn)</option>
             <option value="180" ${cfg.videoClipSec === 180 ? 'selected' : ''}>180 giây đầu (Kỹ)</option>
+          </select>
+        </div>
+        <div style="grid-column: 1 / -1;">
+          <label style="display:block; font-size:0.73rem; color:var(--dc-text-muted); margin-bottom:4px;">Gom video mỗi lượt gọi AI (Tiết kiệm Quota):</label>
+          <select id="aiScanPackSizeSelect" class="select-styled" style="width:100%;" onchange="handleAiBatchSettingChange()" ${aiBatchState.running ? 'disabled' : ''}>
+            <option value="8" ${aiBatchState.packSize === 8 ? 'selected' : ''}>⚡ Gom 8 video / 1 lượt (~4,000 video/ngày miễn phí!)</option>
+            <option value="5" ${aiBatchState.packSize === 5 ? 'selected' : ''}>⚡ Gom 5 video / 1 lượt (Ổn định cao)</option>
+            <option value="1" ${aiBatchState.packSize === 1 ? 'selected' : ''}>🎯 Quét riêng từng video (1 video / 1 lượt)</option>
           </select>
         </div>
       </div>
@@ -10030,10 +10324,23 @@ function renderAiScannerModal() {
       <div id="aiProgressCurrent" style="font-size:0.75rem; color:var(--dc-text-muted); margin-bottom:8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
         ${escapeHtml(aiBatchState.currentLabel || 'Bấm "🚀 Bắt Đầu Quét AI" để bắt đầu.')}
       </div>
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap; margin-bottom:7px;">
+        <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+          <button type="button" class="modal-story-mini-btn ai-log-filter-btn ${aiBatchState.logFilter === 'all' ? 'active' : ''}" data-kind="all" onclick="setAiLogFilter('all')">Tất cả (<span id="aiLogCountAll">${aiBatchState.logs.length}</span>)</button>
+          <button type="button" class="modal-story-mini-btn ai-log-filter-btn ${aiBatchState.logFilter === 'ok' ? 'active' : ''}" data-kind="ok" onclick="setAiLogFilter('ok')">✅ Xác thực (${okLogCount})</button>
+          <button type="button" class="modal-story-mini-btn ai-log-filter-btn ${aiBatchState.logFilter === 'err' ? 'active' : ''}" data-kind="err" onclick="setAiLogFilter('err')" style="${errLogCount > 0 ? 'border-color:rgba(239,68,68,0.45); color:#fca5a5;' : ''}">⚠️ Chỉ lỗi (<span id="aiLogCountErr">${errLogCount}</span>)</button>
+          <button type="button" class="modal-story-mini-btn ai-log-filter-btn ${aiBatchState.logFilter === 'skip' ? 'active' : ''}" data-kind="skip" onclick="setAiLogFilter('skip')">⏭️ Loại</button>
+        </div>
+        <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+          <button type="button" class="modal-story-mini-btn" id="btnCopyAiLogs" onclick="copyAiScannerLogs(false)" title="Copy toàn bộ nhật ký kèm trạng thái Quota">📋 Copy Log</button>
+          <button type="button" class="modal-story-mini-btn" id="btnDownloadAiLogs" onclick="downloadAiScannerLogs()" title="Tải file .txt lưu nhật ký chẩn đoán lỗi vĩnh viễn">💾 Tải Log (.txt)</button>
+          <button type="button" class="modal-story-mini-btn" id="btnClearAiLogs" onclick="clearAiScannerLogs()" title="Xóa sạch lịch sử log đã lưu">🗑️</button>
+        </div>
+      </div>
       <div class="ai-scanner-log" id="aiScannerLogBox">
-        ${aiBatchState.logs.length > 0
-          ? aiBatchState.logs.map(l => `<div class="ai-log-row ${l.kind}">[${l.ts}] ${escapeHtml(l.text)}</div>`).join('')
-          : '<div class="ai-log-row info">Chưa có nhật ký quét trong phiên này.</div>'}
+        ${visibleLogs.length > 0
+          ? visibleLogs.map(l => `<div class="ai-log-row ${l.kind}">[${l.ts}] ${escapeHtml(l.text)}</div>`).join('')
+          : '<div class="ai-log-row info">Chưa có nhật ký quét nào được lưu.</div>'}
       </div>
     </div>
   `;

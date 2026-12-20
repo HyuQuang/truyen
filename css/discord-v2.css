@@ -2092,6 +2092,11 @@ body.channel-rail-collapsed .fx-studio-popout {
 .ai-log-row.skip { color: #fcd34d; }
 .ai-log-row.err { color: #fca5a5; }
 .ai-log-row.info { color: #93c5fd; }
+.ai-log-filter-btn.active {
+  background: var(--dc-blurple) !important;
+  border-color: var(--dc-blurple) !important;
+  color: #ffffff !important;
+}
 
 @media (max-width: 720px) {
   .story-hub-stats { grid-template-columns: repeat(2, 1fr); }

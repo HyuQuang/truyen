@@ -15,6 +15,7 @@
   const CLIP_SEC_STORAGE = 'hyu_ai_video_clip_sec_v1';
   const AI_CACHE_STORAGE = 'hyu_ai_story_cache_v1';
   const QUICK_CACHE_STORAGE = 'hyu_quick_story_index_v1';
+  const QUOTA_TRACKER_STORAGE = 'hyu_ai_quota_tracker_v1';
 
   const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
   const FALLBACK_GEMINI_MODELS = [
@@ -32,6 +33,33 @@
   let videoClipSec = 120;
   let aiStoryCache = {};     // vidId -> { title, altNames, verified, confidence, evidence, scannedVideo, directLinks, aniList, rejectionReason, model, updatedAt }
   let quickStoryIndex = {};  // vidId -> { title, altNames, verified, source, directLinks, updatedAt } (0ms local quick aggregation!)
+  let quotaTracker = { dateKey: '', requestsByModel: {}, exhausted: {} };
+
+  function getTodayKey() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  function normalizeQuotaTracker() {
+    const today = getTodayKey();
+    const now = Date.now();
+    if (!quotaTracker || quotaTracker.dateKey !== today) {
+      quotaTracker = { dateKey: today, requestsByModel: {}, exhausted: {} };
+    }
+    if (!quotaTracker.requestsByModel) quotaTracker.requestsByModel = {};
+    if (!quotaTracker.exhausted) quotaTracker.exhausted = {};
+    // Auto-clear any exhausted flag whose retryUntil timer has already passed!
+    for (const m of Object.keys(quotaTracker.exhausted)) {
+      const info = quotaTracker.exhausted[m];
+      if (!info || (info.retryUntil && now >= info.retryUntil)) {
+        delete quotaTracker.exhausted[m];
+      }
+    }
+  }
+
+  function persistQuotaTracker() {
+    try { localStorage.setItem(QUOTA_TRACKER_STORAGE, JSON.stringify(quotaTracker)); } catch (e) {}
+  }
 
   try {
     geminiApiKey = (localStorage.getItem(GEMINI_KEY_STORAGE) || '').trim();
@@ -51,7 +79,10 @@
     if (c && typeof c === 'object') aiStoryCache = c;
     const q = JSON.parse(localStorage.getItem(QUICK_CACHE_STORAGE) || '{}');
     if (q && typeof q === 'object') quickStoryIndex = q;
+    const qt = JSON.parse(localStorage.getItem(QUOTA_TRACKER_STORAGE) || '{}');
+    if (qt && typeof qt === 'object') quotaTracker = qt;
   } catch (e) {}
+  normalizeQuotaTracker();
 
   function persistConfig() {
     try {
@@ -326,12 +357,78 @@ Trả về DUY NHẤT 1 JSON hợp lệ theo schema:
     }
   }
 
+  function parseRetryDurationFromMessage(msg) {
+    const m = String(msg || '').match(/retry in\s+(?:(\d+)h)?(?:(\d+)m)?(?:([\d.]+)s)?/i);
+    if (!m || (!m[1] && !m[2] && !m[3])) return { text: '', ms: 0 };
+    const h = parseInt(m[1] || '0', 10) || 0;
+    const min = parseInt(m[2] || '0', 10) || 0;
+    const sec = Math.ceil(parseFloat(m[3] || '0') || 0);
+    const ms = ((h * 3600) + (min * 60) + sec) * 1000;
+    const parts = [];
+    if (h > 0) parts.push(`${h} giờ`);
+    if (min > 0) parts.push(`${min} phút`);
+    if (h === 0 && sec > 0) parts.push(`${sec} giây`);
+    return { text: parts.join(' ') || `${sec}s`, ms };
+  }
+
+  function recordGeminiRequestUsage(model) {
+    normalizeQuotaTracker();
+    const m = String(model || geminiModel || DEFAULT_GEMINI_MODEL).replace(/^models\//, '').trim();
+    quotaTracker.requestsByModel[m] = (quotaTracker.requestsByModel[m] || 0) + 1;
+    persistQuotaTracker();
+  }
+
+  function markModelDailyQuotaExhausted(model, retryAfterText = '', retryAfterMs = 0, dailyLimit = 0) {
+    normalizeQuotaTracker();
+    const m = String(model || geminiModel || DEFAULT_GEMINI_MODEL).replace(/^models\//, '').trim();
+    const until = retryAfterMs > 0 ? (Date.now() + retryAfterMs) : (Date.now() + 4 * 3600 * 1000);
+    quotaTracker.exhausted[m] = {
+      retryAfterText: retryAfterText || 'vài giờ tới',
+      retryUntil: until,
+      dailyLimit: dailyLimit || 0,
+      markedAt: Date.now()
+    };
+    persistQuotaTracker();
+  }
+
+  function clearQuotaTracker() {
+    quotaTracker = { dateKey: getTodayKey(), requestsByModel: {}, exhausted: {} };
+    persistQuotaTracker();
+  }
+
+  function getQuotaStatus() {
+    normalizeQuotaTracker();
+    const totalReqToday = Object.values(quotaTracker.requestsByModel).reduce((a, b) => a + (Number(b) || 0), 0);
+    return {
+      dateKey: quotaTracker.dateKey,
+      activeModel: geminiModel,
+      totalReqToday,
+      requestsByModel: { ...quotaTracker.requestsByModel },
+      exhausted: { ...quotaTracker.exhausted },
+      isActiveExhausted: Boolean(quotaTracker.exhausted[geminiModel])
+    };
+  }
+
+  function pickNextNonExhaustedModel(excludeSet = new Set()) {
+    normalizeQuotaTracker();
+    const pool = getAvailableModels();
+    for (const m of pool) {
+      if (!m || excludeSet.has(m)) continue;
+      if (quotaTracker.exhausted[m]) continue;
+      // Avoid retrying deprecated gemini-2.5-flash unless user explicitly had it in live discovered list
+      if (m === 'gemini-2.5-flash' && !availableModels.includes(m)) continue;
+      return m;
+    }
+    return '';
+  }
+
   async function sendGeminiGenerateContent({ key, model, parts, maxOutputTokens = 0 }) {
     const cleanModel = String(model || DEFAULT_GEMINI_MODEL).replace(/^models\//, '').trim();
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cleanModel)}:generateContent?key=${encodeURIComponent(key)}`;
     const genCfg = { responseMimeType: 'application/json' };
     if (maxOutputTokens > 0) genCfg.maxOutputTokens = maxOutputTokens;
 
+    recordGeminiRequestUsage(cleanModel);
     const res = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -345,8 +442,23 @@ Trả về DUY NHẤT 1 JSON hợp lệ theo schema:
       const msg = (json.error && json.error.message) || `HTTP ${res.status}`;
       const err = new Error(msg);
       err.httpStatus = res.status;
+      err.modelTried = cleanModel;
+      const retryInfo = parseRetryDurationFromMessage(msg);
+      err.retryAfterText = retryInfo.text;
+      err.retryAfterMs = retryInfo.ms;
+      const limitMatch = msg.match(/limit:\s*(\d+)/i);
+      err.dailyLimit = limitMatch ? parseInt(limitMatch[1], 10) : 0;
       err.isRateLimit = (res.status === 429 || /quota|rate|resource_exhausted/i.test(msg));
-      err.isTransient = (res.status === 503 || res.status === 500 || res.status === 502 || res.status === 504 || /high demand|overloaded|temporarily unavailable|try again later|internal error/i.test(msg));
+      err.isDailyQuota = Boolean(
+        err.isRateLimit && (
+          /per day|per_day|GenerateRequestsPerDay|free_tier_requests.*limit:|daily/i.test(msg)
+          || retryInfo.ms >= 10 * 60 * 1000
+        )
+      );
+      if (err.isDailyQuota) {
+        markModelDailyQuotaExhausted(cleanModel, retryInfo.text, retryInfo.ms, err.dailyLimit);
+      }
+      err.isTransient = (!err.isDailyQuota && (res.status === 503 || res.status === 500 || res.status === 502 || res.status === 504 || /high demand|overloaded|temporarily unavailable|try again later|internal error/i.test(msg)));
       err.isModelUnavailable = isModelUnavailableError(res.status, msg);
       err.suggestedModel = extractSuggestedModelFromError(msg);
       throw err;
@@ -575,13 +687,95 @@ Trả về DUY NHẤT 1 JSON hợp lệ theo schema:
           }
         } catch (escErr) {
           // Keep text result gracefully if video escalation hits private video or temporary error
-          if (escErr.isRateLimit) throw escErr;
+          if (escErr.isRateLimit || escErr.isDailyQuota) throw escErr;
         }
       }
     }
 
     setCachedResult(vidId, finalRes);
     return finalRes;
+  }
+
+  // ---- Multi-Video Batch Text Scanner (Pack up to 8 videos in 1 Gemini request -> 8x Free Tier Quota!) ----
+  function buildGeminiMultiVideoPrompt(videoItems = []) {
+    const payloadBlocks = videoItems.map((it, idx) => {
+      const digest = buildRankedCommentsDigest(it.comments || [], it.ownerChannelId || '', 12);
+      return `=== VIDEO #${idx + 1} | vid_id: "${it.vidId}" ===
+- Kênh: ${it.channel || 'Không rõ'}
+- Tiêu đề: ${it.title || ''}
+- Mô tả: ${String(it.description || '(Trống)').slice(0, 700)}
+- Bình luận nổi bật:
+${digest.slice(0, 1200)}`;
+    }).join('\n\n');
+
+    return `Bạn là chuyên gia nhận diện và XÁC THỰC tên truyện tranh (Manga / Manhua / Manhwa / Tiểu thuyết / Anime) từ nhiều video review YouTube cùng lúc.
+
+QUY TẮC XÁC THỰC NGHIÊM NGẶT:
+1. CHỈ đặt "is_real_story_title": true nếu xác định được ĐÚNG TÊN TÁC PHẨM CÓ THẬT (ví dụ: "Võ Luyện Đỉnh Phong", "Toàn Trí Độc Giả", "Solo Leveling", "Bắc Kiếm Giang Hồ"...).
+2. TUYỆT ĐỐI KHÔNG lấy câu tiêu đề câu view/tóm tắt nội dung (ví dụ: "Thanh niên bị bạn gái phản bội...", "MC revenge mode on") -> PHẢI đặt "is_real_story_title": false và "story_name": "".
+3. Không lấy tên kênh YouTube, không kèm "Review", "Full Bộ", "Chap 1-50".
+4. Liệt kê tên khác (Anh/Nhật/Hàn/Việt) vào "alt_names". Chỉ nhặt link đọc truyện THẬT vào "direct_links" (bỏ Facebook/TikTok/YouTube/Shopee/Discord).
+5. Trả về đúng đủ ${videoItems.length} phần tử khớp chính xác từng "vid_id" đã cho!
+
+DANH SÁCH ${videoItems.length} VIDEO:
+${payloadBlocks}
+
+Trả về DUY NHẤT 1 JSON hợp lệ dạng:
+{
+  "results": [
+    {
+      "vid_id": "ID video khớp chính xác",
+      "is_real_story_title": true hoặc false,
+      "story_name": "Tên truyện chuẩn (hoặc \"\" nếu không chắc)",
+      "alt_names": ["Tên khác nếu biết"],
+      "confidence": "high" | "medium" | "low",
+      "evidence": "Giải thích ngắn gọn tối đa 1 câu nguồn tìm thấy tên",
+      "rejection_reason": "Lý do nếu false",
+      "direct_links": ["URL web đọc truyện thật nếu có"]
+    }
+  ]
+}`;
+  }
+
+  async function scanTextBatchWithGemini(videoItems = []) {
+    if (!isConfigured()) throw new Error('Chưa cài đặt Gemini API Key.');
+    if (!Array.isArray(videoItems) || videoItems.length === 0) return [];
+    if (videoItems.length === 1) {
+      const single = await scanVideoWithGemini({ ...videoItems[0], mode: 'text' });
+      return [single];
+    }
+
+    const promptText = buildGeminiMultiVideoPrompt(videoItems);
+    const parsed = await callGeminiApi({ promptText });
+    const rawList = Array.isArray(parsed)
+      ? parsed
+      : (Array.isArray(parsed?.results) ? parsed.results : (Array.isArray(parsed?.items) ? parsed.items : null));
+
+    if (!rawList || rawList.length === 0) {
+      throw new Error('BATCH_PARSE_FALLBACK');
+    }
+
+    const byVidId = new Map();
+    rawList.forEach((row, idx) => {
+      if (!row || typeof row !== 'object') return;
+      const id = String(row.vid_id || row.vidId || '').trim();
+      if (id) byVidId.set(id, row);
+      else if (videoItems[idx]) byVidId.set(videoItems[idx].vidId, row);
+    });
+
+    const out = [];
+    for (let i = 0; i < videoItems.length; i++) {
+      const item = videoItems[i];
+      const rawRow = byVidId.get(item.vidId) || rawList[i] || { is_real_story_title: false, story_name: '', confidence: 'low' };
+      const normalized = await verifyAndNormalizeAiOutput(rawRow, {
+        scannedVideo: false,
+        vidId: item.vidId,
+        model: geminiModel
+      });
+      setCachedResult(item.vidId, normalized);
+      out.push(normalized);
+    }
+    return out;
   }
 
   // ---- Instant Quick Aggregation (0ms, Zero AI Quota) ----
@@ -896,8 +1090,13 @@ Trả về DUY NHẤT 1 JSON hợp lệ theo schema:
     setConfig,
     getAvailableModels,
     fetchAvailableModels,
+    getQuotaStatus,
+    markModelDailyQuotaExhausted,
+    pickNextNonExhaustedModel,
+    clearQuotaTracker,
     testGeminiApiKey,
     scanVideoWithGemini,
+    scanTextBatchWithGemini,
     getCachedResult,
     setCachedResult,
     hydrateAiCacheFromCloud,
