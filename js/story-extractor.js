@@ -560,15 +560,54 @@
     return promise;
   }
 
-  // ---- Main Extraction Orchestrator ----
-  function extractStoryFromVideo({ vidId, title = '', description = '', comments = [], ownerChannelId = '', manualOverride = null }) {
-    const ov = manualOverride || (vidId ? manualOverrides[vidId] : null);
+  // ---- Canonical Matching Key & Clickbait-vs-Real-Title Verification ----
+  function normalizeStoryMatchKey(name) {
+    return stripViAccents(name || '')
+      .replace(/['"`“”‘’.,:;!?()\[\]{}【】《》\-–—_\/\\|+~*]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
 
-    // Always extract spam-filtered links from description + comments
+  const CLICKBAIT_RECAP_PHRASES_RE = /\b(?:khong\s*ngo|ai\s*ngo|cai\s*ket|khien\s*ca\s*thien\s*ha|ca\s*the\s*gioi\s*khiep\s*so|bi\s*cam\s*sung|bi\s*ban\s*gai|bi\s*duoi\s*khoi\s*gia\s*toc|thanh\s*nien\s*bi|chang\s*trai\s*bi|co\s*gai\s*.*?\s*bong\s*doi|nam\s*chinh|nu\s*chinh|main\s*(?:gia\s*heo|giau\s*nghe|phe\s*vat)|review\s*(?:manga|manhua|manhwa|truyen|phim|anime)|tom\s*tat\s*(?:truyen|manga|manhua)|xem\s*ma\s*cuon|sieu\s*pham\s*cuoi\s*nam)\b/i;
+
+  function isPlausibleRealStoryTitle(rawName, opts = {}) {
+    const { verifiedByAniList = false, isManual = false, fromExplicitLabel = false } = opts || {};
+    const name = cleanStoryCandidate(rawName);
+    if (!isValidStoryName(name)) return false;
+    if (isManual || verifiedByAniList) return true;
+
+    const norm = normalizeStoryMatchKey(name);
+    if (!norm || norm.length < 2) return false;
+    const wordCount = norm.split(' ').filter(Boolean).length;
+
+    // Explicit "Name Manga:" / "Tên Truyện:" labels from descriptions can be longer Japanese/VN light novel titles
+    if (fromExplicitLabel) {
+      if (name.length > 115) return false;
+      if (/[!?]{2,}/.test(name)) return false;
+      if (CLICKBAIT_RECAP_PHRASES_RE.test(norm) && wordCount >= 11) return false;
+      return true;
+    }
+
+    // Strict check for unverified title/AI/comment candidates -> reject YouTube clickbait plot sentences!
+    if (name.length > 82 || wordCount > 13) return false;
+    if (/[!?]/.test(name) && wordCount >= 8) return false;
+    if (name.includes(',') && wordCount >= 9) return false;
+    if (CLICKBAIT_RECAP_PHRASES_RE.test(norm)) return false;
+    return true;
+  }
+
+  // ---- Main Extraction Orchestrator ----
+  function extractStoryFromVideo({ vidId, title = '', description = '', comments = [], ownerChannelId = '', manualOverride = null, aiResult = null }) {
+    const ov = manualOverride || (vidId ? manualOverrides[vidId] : null);
+    const ai = aiResult || (vidId && window.HyuAiScanner && typeof window.HyuAiScanner.getCachedResult === 'function'
+      ? window.HyuAiScanner.getCachedResult(vidId)
+      : null);
+
+    // Always extract spam-filtered links from description + comments + AI/manual
     const descLinks = extractCleanLinks(description, '📄 Mô tả video');
     const cmtRes = extractFromComments(comments, ownerChannelId);
 
-    // Deduplicate links across description & comments
+    // Deduplicate links across manual, AI, description & comments
     const mergedLinks = [];
     const seen = new Set();
     const pushLink = (lk) => {
@@ -584,26 +623,71 @@
       try { dom = new URL(ov.link).hostname.replace(/^www\./, ''); } catch (e) {}
       pushLink({ url: ov.link, domain: dom, source: '📌 Link đã ghim', isPriorityStorySite: true, isManual: true });
     }
+    if (ai && Array.isArray(ai.directLinks)) {
+      ai.directLinks.forEach(u => {
+        const cleanU = cleanExtractedUrl(u);
+        if (cleanU && !isSpamOrNonStoryUrl(cleanU, 'truyen manga')) {
+          let dom = cleanU;
+          try { dom = new URL(cleanU).hostname.replace(/^www\./, ''); } catch (e) {}
+          pushLink({ url: cleanU, domain: dom, source: '🤖 AI tìm thấy', isPriorityStorySite: isPriorityStoryUrl(cleanU) });
+        }
+      });
+    }
     descLinks.forEach(pushLink);
     cmtRes.links.forEach(pushLink);
 
-    // 4-Tier Story Title selection
+    // 5-Tier Story Title selection: Manual -> Verified AI -> Explicit Description -> Comments -> Cleaned Title
     let picked = null;
     if (ov && ov.title) {
-      picked = { title: ov.title.trim(), altNames: [], source: 'manual', sourceLabel: '📌 Đã ghim thủ công', isManual: true };
+      picked = {
+        title: ov.title.trim(),
+        altNames: [],
+        source: 'manual',
+        sourceLabel: '📌 Đã ghim thủ công',
+        isManual: true,
+        verified: true,
+        confidence: 'high',
+        evidence: ''
+      };
+    } else if (ai && ai.verified && ai.title) {
+      const confVi = ai.confidence === 'high' ? 'Cao' : (ai.confidence === 'medium' ? 'Khá' : 'Gợi ý');
+      const modeTag = ai.scannedVideo ? 'AI Xem Video' : 'AI Quét';
+      picked = {
+        title: ai.title.trim(),
+        altNames: Array.isArray(ai.altNames) ? ai.altNames.slice() : [],
+        source: ai.scannedVideo ? 'ai_video' : 'ai_text',
+        sourceLabel: `🤖 ${modeTag} • Xác thực (${confVi})`,
+        isManual: false,
+        isAi: true,
+        verified: true,
+        confidence: ai.confidence || 'high',
+        evidence: ai.evidence || '',
+        scannedVideo: Boolean(ai.scannedVideo),
+        aniListVerified: Boolean(ai.aniList && ai.aniList.siteUrl)
+      };
     } else {
-      picked = extractNameFromDescription(description)
+      const descHit = extractNameFromDescription(description);
+      picked = descHit
         || cmtRes.nameHit
         || extractNameFromVideoTitle(title)
         || { title: '', altNames: [], source: 'none', sourceLabel: 'Chưa nhận diện được tên truyện' };
+      picked.verified = Boolean(descHit && isPlausibleRealStoryTitle(descHit.title, { fromExplicitLabel: true }));
     }
 
     return {
       title: picked.title || '',
       altNames: picked.altNames || [],
+      matchKey: normalizeStoryMatchKey(picked.title || ''),
       source: picked.source || 'none',
       sourceLabel: picked.sourceLabel || '',
       isManual: Boolean(picked.isManual),
+      isAi: Boolean(picked.isAi),
+      verified: Boolean(picked.verified),
+      confidence: picked.confidence || '',
+      evidence: picked.evidence || '',
+      scannedVideo: Boolean(picked.scannedVideo),
+      aniListVerified: Boolean(picked.aniListVerified),
+      aiMeta: ai || null,
       videoLinks: mergedLinks,
       searchLinks: buildSmartSearchLinks(picked.title || '')
     };
@@ -647,6 +731,8 @@
     isSpamOrNonStoryUrl,
     extractCleanLinks,
     extractStoryFromVideo,
+    normalizeStoryMatchKey,
+    isPlausibleRealStoryTitle,
     lookupAniList,
     buildSmartSearchLinks,
     getManualOverride,

@@ -187,13 +187,13 @@ function listenToCloudRepos() {
       if (favRepoScope !== 'all' && !repoMeta[favRepoScope]) {
         favRepoScope = (currentRepo !== 'home' && repoMeta[currentRepo]) ? currentRepo : 'all';
       }
-      if (currentRepo !== 'home' && !repoMeta[currentRepo]) {
+      if (currentRepo !== 'home' && currentRepo !== 'story_hub' && !repoMeta[currentRepo]) {
         switchRepo('home');
       } else {
         renderSidebarRepos();
         updateNavBadges();
-  if (typeof renderChannelRail === 'function') renderChannelRail();
-        if (currentRepo !== 'home' && typeof refreshCurrentRepoFavChipAndStats === 'function') {
+        if (typeof renderChannelRail === 'function') renderChannelRail();
+        if (currentRepo !== 'home' && currentRepo !== 'story_hub' && typeof refreshCurrentRepoFavChipAndStats === 'function') {
           refreshCurrentRepoFavChipAndStats();
         }
         renderCurrentRepo();
@@ -209,6 +209,19 @@ function listenToCloudRepos() {
     const val = snapshot.val();
     if (val && typeof val === 'object' && window.HyuStoryExtractor) {
       window.HyuStoryExtractor.hydrateOverridesFromCloud(val);
+      if (typeof updateStoryHubBadge === 'function') updateStoryHubBadge();
+      if (currentRepo === 'story_hub' && typeof renderStoryHubPage === 'function') renderStoryHubPage();
+    }
+  }, () => {});
+
+  // Sync verified AI Story scan cache on dedicated path (never triggers meta/repo churn; contains zero secrets!)
+  cloudDb.ref('aiStoryCache').off();
+  cloudDb.ref('aiStoryCache').on('value', snapshot => {
+    const val = snapshot.val();
+    if (val && typeof val === 'object' && window.HyuAiScanner) {
+      window.HyuAiScanner.hydrateAiCacheFromCloud(val);
+      if (typeof updateStoryHubBadge === 'function') updateStoryHubBadge();
+      if (currentRepo === 'story_hub' && typeof renderStoryHubPage === 'function') renderStoryHubPage();
     }
   }, () => {});
 }
@@ -1022,6 +1035,7 @@ function updateNavBadges() {
   if (totalText) totalText.innerText = `Dữ liệu (${totalAll.toLocaleString('vi-VN')} mục)`;
   const expBadge = document.getElementById('exportTotalBadge');
   if (expBadge) expBadge.innerText = totalAll >= 1000 ? (totalAll / 1000).toFixed(1) + 'K' : String(totalAll);
+  if (typeof updateStoryHubBadge === 'function') updateStoryHubBadge();
 }
 
 // ================== HOMEPAGE / DASHBOARD RENDERER ==================
@@ -1326,6 +1340,13 @@ function renderHomePage() {
 
 // ================== DISCORD v2 SHELL SYNC (GUILD RAIL & TOPBAR) ==================
 function handleTopbarSearch(val) {
+  if (currentRepo === 'story_hub' && !showOnlyFav) {
+    storyHubSearch = val || '';
+    const inp = document.getElementById('storyHubSearchInput');
+    if (inp && inp.value !== storyHubSearch) inp.value = storyHubSearch;
+    renderStoryHubPage(true);
+    return;
+  }
   handleSearch(false, val);
 }
 
@@ -1342,6 +1363,9 @@ function syncGuildRailActive() {
     if (el) el.classList.add('active');
   } else if (currentRepo === 'home') {
     const el = document.getElementById('guild-home');
+    if (el) el.classList.add('active');
+  } else if (currentRepo === 'story_hub') {
+    const el = document.getElementById('guild-stories');
     if (el) el.classList.add('active');
   } else {
     const meta = repoMeta[currentRepo];
@@ -1375,14 +1399,18 @@ function updateDiscordTopbar() {
   } else if (currentRepo === 'home') {
     titleEl.textContent = 'Đại Sảnh Trang Chủ';
     topicEl.textContent = 'Cổng điều hướng vũ trụ giải trí & quản lý kho nội dung';
+  } else if (currentRepo === 'story_hub') {
+    titleEl.textContent = 'Kho Tổng Hợp Truyện';
+    topicEl.textContent = 'Tự động gom nhóm các video cùng tên truyện đã xác thực bởi AI & AniList';
   } else {
     const meta = repoMeta[currentRepo] || {};
     titleEl.textContent = meta.name || currentRepo;
     topicEl.textContent = meta.desc || meta.sub || 'Kho lưu trữ cá nhân';
   }
 
-  if (searchInp && searchInp.value !== currentSearch) {
-    searchInp.value = currentSearch || '';
+  const activeSearchVal = currentRepo === 'story_hub' ? storyHubSearch : currentSearch;
+  if (searchInp && searchInp.value !== activeSearchVal) {
+    searchInp.value = activeSearchVal || '';
   }
   syncGuildRailActive();
 }
@@ -1422,7 +1450,7 @@ function switchGuildShortcut(mode) {
 
 // Switch repository
 function switchRepo(repoKey) {
-  if (!repoMeta[repoKey]) repoKey = 'home';
+  if (repoKey !== 'story_hub' && !repoMeta[repoKey]) repoKey = 'home';
   currentRepo = repoKey;
   localStorage.setItem('hyu_active_repo', repoKey);
 
@@ -1437,14 +1465,18 @@ function switchRepo(repoKey) {
   if (activeMTab) activeMTab.classList.add('active');
 
   // Update Hero Titles & Linked Playlist Pill
-  const meta = repoMeta[repoKey] || repoMeta['home'];
+  const meta = repoKey === 'story_hub'
+    ? { name: 'Kho Tổng Hợp Truyện', desc: 'Tự động gom nhóm toàn bộ video có cùng tên truyện đã xác thực', type: 'story_hub' }
+    : (repoMeta[repoKey] || repoMeta['home']);
   if (document.getElementById('repoTitleDisplay')) document.getElementById('repoTitleDisplay').innerText = meta.name;
   if (document.getElementById('repoDescDisplay')) document.getElementById('repoDescDisplay').innerText = meta.desc || '';
 
   const linkedBar = document.getElementById('repoLinkedPlaylistBar');
   const ytQuickBtn = document.getElementById('heroYtQuickSyncBtn');
+  const aiScanBtn = document.getElementById('heroAiScanBtn');
   if (meta.type === 'video') {
     if (ytQuickBtn) ytQuickBtn.style.display = 'inline-flex';
+    if (aiScanBtn) aiScanBtn.style.display = 'inline-flex';
     if (linkedBar) {
       if (meta.youtubePlaylistId) {
         const plUrl = meta.youtubePlaylistId === 'LL'
@@ -1464,6 +1496,7 @@ function switchRepo(repoKey) {
     }
   } else {
     if (ytQuickBtn) ytQuickBtn.style.display = 'none';
+    if (aiScanBtn) aiScanBtn.style.display = 'none';
     if (linkedBar) {
       linkedBar.style.display = 'none';
       linkedBar.innerHTML = '';
@@ -1480,7 +1513,7 @@ function switchRepo(repoKey) {
   currentSort = 'default';
   showOnlyFav = false;
   showOnlyUnsyncedYt = false;
-  favRepoScope = (repoKey && repoKey !== 'home') ? repoKey : 'all';
+  favRepoScope = (repoKey && repoKey !== 'home' && repoKey !== 'story_hub') ? repoKey : 'all';
   bulkDeleteMode = false;
   selectedDeleteIds.clear();
   const delModeBtn = document.getElementById('btnToggleDeleteMode');
@@ -1495,7 +1528,7 @@ function switchRepo(repoKey) {
   const statusLine = document.querySelector('.status-line');
   const favContainer = document.getElementById('favCategoriesBarContainer');
 
-  if (repoKey === 'home') {
+  if (repoKey === 'home' || repoKey === 'story_hub') {
     if (heroBanner) heroBanner.style.display = 'none';
     if (statsContainer) statsContainer.style.display = 'none';
     if (controlHub) controlHub.style.display = 'none';
@@ -1503,7 +1536,8 @@ function switchRepo(repoKey) {
     if (favContainer) favContainer.style.display = 'none';
     const unsyncedBar = document.getElementById('ytUnsyncedBarContainer');
     if (unsyncedBar) { unsyncedBar.style.display = 'none'; unsyncedBar.innerHTML = ''; }
-    renderHomePage();
+    if (repoKey === 'story_hub') renderStoryHubPage();
+    else renderHomePage();
   } else {
     if (heroBanner) heroBanner.style.display = 'flex';
     if (statsContainer) statsContainer.style.display = 'flex';
@@ -1539,7 +1573,9 @@ function setupRepoControls() {
   tagGroup.innerHTML = '';
   statsContainer.innerHTML = '';
 
+  const groupedBtn = document.getElementById('btnGroupedView');
   if (meta.type === 'video') {
+    if (groupedBtn) groupedBtn.style.display = 'inline-flex';
     // Stat chips
     statsContainer.innerHTML = `
       <div class="stat-chip highlight">Tổng video: <strong>${data.length}</strong></div>
@@ -1585,6 +1621,13 @@ function setupRepoControls() {
       ${unsyncedChipHtml}
     `;
   } else {
+    if (groupedBtn) groupedBtn.style.display = 'none';
+    if (currentView === 'grouped') {
+      currentView = 'grid';
+      document.getElementById('btnGridView')?.classList.add('active');
+      document.getElementById('btnListView')?.classList.remove('active');
+      groupedBtn?.classList.remove('active');
+    }
     // COMIC CATALOG REPO
     const repoFavCount = getRepoFavoritesCount(currentRepo);
     statsContainer.innerHTML = `
@@ -1628,7 +1671,7 @@ function setupRepoControls() {
 
 // Render active repository
 function renderCurrentRepo() {
-  if (currentRepo === 'home' && !showOnlyFav) {
+  if ((currentRepo === 'home' || currentRepo === 'story_hub') && !showOnlyFav) {
     const heroBanner = document.querySelector('.repo-hero-banner');
     const statsContainer = document.getElementById('statsBarContainer');
     const controlHub = document.querySelector('.control-hub');
@@ -1641,7 +1684,8 @@ function renderCurrentRepo() {
     if (favContainer) favContainer.style.display = 'none';
     const unsyncedBar = document.getElementById('ytUnsyncedBarContainer');
     if (unsyncedBar) { unsyncedBar.style.display = 'none'; unsyncedBar.innerHTML = ''; }
-    renderHomePage();
+    if (currentRepo === 'story_hub') renderStoryHubPage();
+    else renderHomePage();
     return;
   }
 
@@ -1940,7 +1984,15 @@ function renderCurrentRepo() {
   let containerClass = 'video-grid';
   let renderMode = 'video-grid';
   if (effectiveMeta.type === 'video' && (!showOnlyFav || activeFavScope !== 'all')) {
-    if (currentView === 'grid') {
+    if (currentView === 'grouped') {
+      if (window.__repoRenderObserver) {
+        window.__repoRenderObserver.disconnect();
+        window.__repoRenderObserver = null;
+      }
+      renderInRepoGroupedStories(filtered, displayArea, rankMap, activeFavScope);
+      if (typeof updateDiscordTopbar === 'function') updateDiscordTopbar();
+      return;
+    } else if (currentView === 'grid') {
       containerClass = 'video-grid';
       renderMode = 'video-grid';
     } else {
@@ -2074,6 +2126,8 @@ let currentExtractedStory = null;
 let currentStoryAniListData = null;
 let currentStoryAniListQuery = '';
 let modalStoryEditOpen = false;
+let modalAiScanningMode = ''; // '' | 'text' | 'video' | 'smart'
+let modalAutoAiScannedSessionId = -1;
 
 const ytVideoDetailCache = new Map(); // vidId -> { description, viewCount, likeCount, commentCount, publishedAt, channelId, channelTitle, tags }
 const ytVideoCommentsCache = new Map(); // `${vidId}|${order}` -> { threads, nextPageToken, commentsDisabled }
@@ -2106,6 +2160,7 @@ function getEffectiveRepoKeyForCurrentVideo() {
 
 function isStoryExtractorEnabledForCurrentVideo() {
   if (!window.HyuStoryExtractor || !currentVideoObj) return false;
+  if (currentRepo === 'story_hub') return true;
   const rk = getEffectiveRepoKeyForCurrentVideo();
   if (rk && repoMeta[rk]) {
     return window.HyuStoryExtractor.isRepoAutoExtractEnabled(repoMeta[rk], rk);
@@ -2210,6 +2265,52 @@ function renderModalStoryCardDom() {
     `
     : '';
 
+  // Verification badge & 1-line AI evidence
+  let verifyPillHtml = '';
+  if (st.isManual) {
+    verifyPillHtml = `<span class="ai-verified-pill is-manual">📌 Đã ghim tay</span>`;
+  } else if (al && al.siteUrl) {
+    verifyPillHtml = `<span class="ai-verified-pill">✓ Xác thực AniList</span>`;
+  } else if (st.isAi && st.scannedVideo) {
+    verifyPillHtml = `<span class="ai-verified-pill is-ai-video">🎬 AI Xem Video</span>`;
+  } else if (st.isAi && st.verified) {
+    verifyPillHtml = `<span class="ai-verified-pill">🤖 AI Đã Xác Thực</span>`;
+  }
+
+  const scanningBannerHtml = modalAiScanningMode
+    ? `<div class="ai-evidence-line" style="border-left-color:#f0b232; color:#fde68a;">⏳ AI Gemini đang phân tích ${modalAiScanningMode === 'video' ? 'hình ảnh &amp; giọng đọc trực tiếp từ video YouTube' : 'mô tả &amp; bình luận nổi bật'}...</div>`
+    : (st.evidence ? `<div class="ai-evidence-line">💡 ${escapeHtml(st.evidence)}</div>` : '');
+
+  // Related videos covering the SAME story across all saved repos!
+  let sameStoryHtml = '';
+  if (hasName && window.HyuAiScanner && currentVideoObj && currentVideoObj.vid_id) {
+    const relatedVideos = window.HyuAiScanner.findRelatedVideosForStory(
+      st.title,
+      altList,
+      currentVideoObj.vid_id,
+      getAllVideoEntriesForStoryHub(),
+      ytVideoDetailCache
+    );
+    if (relatedVideos.length > 0) {
+      sameStoryHtml = `
+        <div class="modal-same-story-box" id="modalSameStoryBox">
+          <div class="modal-story-links-label">📚 Video cùng bộ truyện này (${relatedVideos.length} video khác)</div>
+          <div class="modal-same-story-list">
+            ${relatedVideos.slice(0, 6).map(rv => `
+              <button type="button" class="modal-same-story-item" onclick="openStoryHubVideo('${escapeAttr(rv.vid_id)}', '${escapeAttr(rv._repoKey || '')}')">
+                <img class="modal-same-story-thumb" src="${escapeAttr(rv.thumb || '')}" alt="" loading="lazy">
+                <div class="modal-same-story-meta">
+                  <div class="modal-same-story-title">${escapeHtml(rv.title || '')}</div>
+                  <div class="modal-same-story-sub">⏱ ${escapeHtml(rv.duration || '00:00')} • ${escapeHtml(rv._repoName || rv.channel || '')}</div>
+                </div>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+  }
+
   const editBoxHtml = modalStoryEditOpen
     ? `
       <div class="modal-story-edit-box" id="modalStoryEditBox">
@@ -2231,8 +2332,11 @@ function renderModalStoryCardDom() {
         <div class="modal-story-head-left">
           <span class="modal-story-kicker">📚 Tên &amp; Link Truyện</span>
           <span class="modal-story-source-pill" id="modalStorySourceBadge">${escapeHtml(st.sourceLabel || 'Tự động trích xuất')}</span>
+          ${verifyPillHtml}
         </div>
         <div class="modal-story-actions">
+          <button type="button" class="modal-story-mini-btn" id="btnModalAiScanText" onclick="triggerModalAiScan('text', false)" ${modalAiScanningMode ? 'disabled' : ''} title="Dùng AI Gemini đọc kỹ mô tả & bình luận để tìm và xác thực tên truyện">✨ AI Quét Cmt</button>
+          <button type="button" class="modal-story-mini-btn" id="btnModalAiScanVideo" onclick="triggerModalAiScan('video', false)" ${modalAiScanningMode ? 'disabled' : ''} title="Cho AI Gemini xem trực tiếp hình ảnh & giọng đọc video YouTube để nhận diện tên truyện">🎬 AI Xem Video</button>
           ${hasName ? `<button type="button" class="modal-story-mini-btn" onclick="copyExtractedStoryTitle()" title="Copy tên truyện">📋 Copy</button>` : ''}
           <button type="button" class="modal-story-mini-btn" onclick="toggleModalStoryEditForm()" title="Chỉnh sửa hoặc ghim tên & link truyện riêng cho video này">✏️ Sửa</button>
           <button type="button" class="modal-story-mini-btn" onclick="disableStoryExtractForCurrentRepo()" title="Tắt tính năng tự lấy tên & link truyện cho kho này">✕ Ẩn kho này</button>
@@ -2242,14 +2346,16 @@ function renderModalStoryCardDom() {
       <div class="modal-story-main">
         ${al && al.coverUrl ? `<img class="modal-story-cover" src="${escapeAttr(al.coverUrl)}" alt="${escapeAttr(st.title)}" loading="lazy" onerror="this.style.display='none'">` : ''}
         <div class="modal-story-info">
-          <div class="modal-story-title" id="modalStoryTitleText">${hasName ? escapeHtml(st.title) : '<span style="color:var(--dc-text-muted); font-weight:600; font-size:0.88rem;">Chưa nhận diện được tên truyện — bấm ✏️ Sửa để tự ghim</span>'}</div>
+          <div class="modal-story-title" id="modalStoryTitleText">${hasName ? escapeHtml(st.title) : '<span style="color:var(--dc-text-muted); font-weight:600; font-size:0.88rem;">Chưa nhận diện được tên truyện — bấm ✨ AI Quét Cmt, 🎬 AI Xem Video hoặc ✏️ Sửa</span>'}</div>
           ${altList.length > 0 ? `<div class="modal-story-alts">Tên khác: ${escapeHtml(altList.slice(0, 3).join(' • '))}</div>` : ''}
           ${al && al.statusLabel ? `<span class="modal-story-status-tag">● ${escapeHtml(al.statusLabel)}${al.chapters ? ` • ${al.chapters} chap` : ''}</span>` : ''}
         </div>
       </div>
 
+      ${scanningBannerHtml}
       ${videoLinksHtml}
       ${lookupLinksHtml}
+      ${sameStoryHtml}
       ${editBoxHtml}
     </div>
   `;
@@ -2277,7 +2383,10 @@ async function refreshModalStoryCard(allowAniListLookup = true) {
 
   const prevTitle = currentExtractedStory ? currentExtractedStory.title : '';
   currentExtractedStory = extracted;
-  if (extracted.title !== prevTitle) {
+  if (extracted.aiMeta && extracted.aiMeta.aniList && !currentStoryAniListData) {
+    currentStoryAniListData = extracted.aiMeta.aniList;
+    currentStoryAniListQuery = extracted.title;
+  } else if (extracted.title !== prevTitle) {
     currentStoryAniListData = null;
     currentStoryAniListQuery = '';
   }
@@ -2329,6 +2438,8 @@ function saveModalStoryOverride() {
   currentStoryAniListData = null;
   currentStoryAniListQuery = '';
   refreshModalStoryCard(true);
+  if (typeof updateStoryHubBadge === 'function') updateStoryHubBadge();
+  if (currentRepo === 'story_hub' && typeof renderStoryHubPage === 'function') renderStoryHubPage();
   showToast('📌 Đã lưu ghim Tên & Link truyện cho video này!', '📚');
 }
 
@@ -2340,6 +2451,8 @@ function resetModalStoryOverride() {
   currentStoryAniListData = null;
   currentStoryAniListQuery = '';
   refreshModalStoryCard(true);
+  if (typeof updateStoryHubBadge === 'function') updateStoryHubBadge();
+  if (currentRepo === 'story_hub' && typeof renderStoryHubPage === 'function') renderStoryHubPage();
   showToast('♻️ Đã chuyển về chế độ tự động nhận diện!', '📚');
 }
 
@@ -2370,6 +2483,8 @@ function openVideoModal(video, rank) {
   currentStoryAniListData = null;
   currentStoryAniListQuery = '';
   modalStoryEditOpen = false;
+  modalAiScanningMode = '';
+  modalAutoAiScannedSessionId = -1;
   currentVideoFullDescText = video.desc || '';
   currentVideoDescExpanded = false;
   currentVideoChannelId = '';
@@ -2822,6 +2937,7 @@ async function loadVideoCommentsPage(vidId, sessionId, isFirstPage = false) {
 
     if (isFirstPage) {
       refreshModalStoryCard(true);
+      maybeAutoTriggerModalAiScan(sessionId);
     }
 
     // If user is searching comments and current hits are sparse, auto-deepen up to 3 pages seamlessly
@@ -6378,8 +6494,9 @@ function resetAllFilters() {
 
 function switchView(view) {
   currentView = view;
-  document.getElementById('btnGridView').classList.toggle('active', view === 'grid');
-  document.getElementById('btnListView').classList.toggle('active', view === 'list');
+  document.getElementById('btnGridView')?.classList.toggle('active', view === 'grid');
+  document.getElementById('btnListView')?.classList.toggle('active', view === 'list');
+  document.getElementById('btnGroupedView')?.classList.toggle('active', view === 'grouped');
   renderCurrentRepo();
 }
 
@@ -8505,6 +8622,990 @@ function initChannelRailLiveEngine() {
       scanVisibleChannelsLive(false, 12);
     }
   }, 5 * 60 * 1000);
+}
+
+// ================== AI STORY SCANNER, VERIFICATION & AGGREGATED STORY HUB ==================
+let storyHubSearch = '';
+let storyHubFilter = 'all'; // 'all' | 'verified' | 'multi' | 'ai' | 'links'
+let storyHubRepoFilter = 'all';
+let storyHubSort = 'videos-desc'; // 'videos-desc' | 'time-desc' | 'recent' | 'name-asc'
+const expandedStoryHubKeys = new Set();
+
+const aiBatchState = {
+  running: false,
+  paused: false,
+  stopRequested: false,
+  targetRepo: 'all',
+  mode: 'smart', // 'smart' | 'text' | 'video'
+  limit: 25,
+  skipScanned: true,
+  total: 0,
+  done: 0,
+  verifiedCount: 0,
+  rejectedCount: 0,
+  errorCount: 0,
+  currentLabel: '',
+  logs: []
+};
+
+function persistAiStoryResultToCloud(vidId, payload) {
+  if (!vidId || !isCloudActive || !cloudDb) return;
+  try {
+    const ref = cloudDb.ref('aiStoryCache/' + vidId);
+    if (!payload) {
+      ref.remove().catch(() => {});
+    } else {
+      ref.set(payload).catch(() => {});
+    }
+  } catch (e) {}
+}
+
+function getAllVideoEntriesForStoryHub() {
+  const entries = [];
+  for (const k of getContentRepoKeys()) {
+    const meta = repoMeta[k];
+    if (!meta || meta.type !== 'video') continue;
+    const list = getRepoData(k);
+    for (let i = 0; i < list.length; i++) {
+      entries.push({ video: list[i], repoKey: k, repoName: meta.name });
+    }
+  }
+  return entries;
+}
+
+function formatTotalDurationShort(sec) {
+  const s = Math.max(0, Number(sec) || 0);
+  if (s >= 3600) {
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    return m > 0 ? `${h}h${m}p` : `${h}h`;
+  }
+  const m = Math.max(1, Math.round(s / 60));
+  return `${m}p`;
+}
+
+function updateStoryHubBadge() {
+  if (!window.HyuAiScanner) return;
+  const catalog = window.HyuAiScanner.buildAggregatedStoryCatalog(getAllVideoEntriesForStoryHub(), ytVideoDetailCache);
+  const count = catalog.length;
+  const navBadge = document.getElementById('badge-story_hub');
+  if (navBadge) navBadge.innerText = String(count);
+  const guildBadge = document.getElementById('guildStoriesBadge');
+  if (guildBadge) {
+    guildBadge.innerText = count > 99 ? '99+' : String(count);
+    guildBadge.style.display = count > 0 ? 'flex' : 'none';
+  }
+  const aiSub = document.getElementById('aiSidebarSub');
+  const aiBadge = document.getElementById('aiSidebarBadge');
+  const configured = window.HyuAiScanner.isConfigured();
+  if (aiSub) {
+    aiSub.innerText = aiBatchState.running
+      ? `Đang quét ${aiBatchState.done}/${aiBatchState.total}...`
+      : (configured ? 'Gemini sẵn sàng' : 'Nhập Gemini Key miễn phí');
+  }
+  if (aiBadge) {
+    aiBadge.innerText = aiBatchState.running ? 'RUN' : (configured ? 'ON' : 'KEY');
+  }
+}
+
+function openStoryHubVideo(vidId, repoKey) {
+  if (!vidId) return;
+  let videoObj = null;
+  let rank = 1;
+  if (repoKey && repoMeta[repoKey]) {
+    const list = getRepoData(repoKey);
+    const idx = list.findIndex(v => v.vid_id === vidId);
+    if (idx >= 0) {
+      videoObj = { ...list[idx], _repoKey: repoKey };
+      rank = idx + 1;
+    }
+  }
+  if (!videoObj) {
+    for (const k of getContentRepoKeys()) {
+      const m = repoMeta[k];
+      if (!m || m.type !== 'video') continue;
+      const list = getRepoData(k);
+      const idx = list.findIndex(v => v.vid_id === vidId);
+      if (idx >= 0) {
+        videoObj = { ...list[idx], _repoKey: k };
+        rank = idx + 1;
+        break;
+      }
+    }
+  }
+  if (videoObj) {
+    openVideoModal(videoObj, rank);
+  }
+}
+
+function runQuickStoryHubAggregation() {
+  if (!window.HyuAiScanner) return;
+  const entries = getAllVideoEntriesForStoryHub();
+  const res = window.HyuAiScanner.runQuickStoryAggregation(entries, ytVideoDetailCache);
+  updateStoryHubBadge();
+  if (currentRepo === 'story_hub') {
+    renderStoryHubPage();
+  } else if (currentView === 'grouped') {
+    renderCurrentRepo();
+  }
+  showToast(`⚡ Tổng hợp nhanh hoàn tất: gom được ${res.totalStories} bộ truyện (${res.indexed} video mới gắn tên sạch)!`, '📚');
+}
+
+function setStoryHubFilter(mode) {
+  storyHubFilter = mode || 'all';
+  renderStoryHubPage(true);
+}
+
+function handleStoryHubSearch(val) {
+  storyHubSearch = val || '';
+  const topInp = document.getElementById('dcTopbarSearchInput');
+  if (topInp && topInp.value !== storyHubSearch) topInp.value = storyHubSearch;
+  renderStoryHubPage(true);
+}
+
+function handleStoryHubRepoFilter(val) {
+  storyHubRepoFilter = val || 'all';
+  renderStoryHubPage(true);
+}
+
+function handleStoryHubSort(val) {
+  storyHubSort = val || 'videos-desc';
+  renderStoryHubPage(true);
+}
+
+function toggleExpandStoryGroup(groupKey) {
+  if (expandedStoryHubKeys.has(groupKey)) expandedStoryHubKeys.delete(groupKey);
+  else expandedStoryHubKeys.add(groupKey);
+  renderStoryHubPage(true);
+}
+
+function buildStoryHubCardsHtml(filteredGroups) {
+  if (filteredGroups.length === 0) {
+    return `
+      <div style="text-align:center; padding:54px 20px; background:var(--dc-bg-card); border:1px solid var(--dc-border); border-radius:10px; color:var(--dc-text-muted);">
+        <h3 style="color:#fff; font-size:1.15rem; margin:0 0 8px;">📖 Chưa có bộ truyện nào khớp bộ lọc!</h3>
+        <p style="font-size:0.86rem; max-width:520px; margin:0 auto 16px; line-height:1.5;">
+          Bấm <strong>⚡ Tổng Hợp Nhanh</strong> để gom tức thì toàn bộ video có tên truyện rõ ràng, hoặc bấm <strong>🤖 AI Quét &amp; Xác Thực</strong> để Gemini đọc bình luận &amp; xem trực tiếp video và chỉ giữ lại tên truyện thật!
+        </p>
+        <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+          <button type="button" class="btn-action-hero" onclick="runQuickStoryHubAggregation()">⚡ Tổng Hợp Nhanh (0ms)</button>
+          <button type="button" class="btn-action-hero highlight" onclick="openAiScannerModal()">🤖 Mở AI Quét &amp; Xác Thực</button>
+        </div>
+      </div>
+    `;
+  }
+
+  return `
+    <div class="story-hub-grid">
+      ${filteredGroups.map(grp => {
+        const isExpanded = expandedStoryHubKeys.has(grp.key);
+        const visibleVideos = isExpanded ? grp.videos : grp.videos.slice(0, 3);
+        const remainCount = grp.videos.length - visibleVideos.length;
+
+        const badges = [];
+        badges.push(`<span class="ai-verified-pill ${grp.videos.length >= 2 ? 'is-ai-video' : 'is-quick'}">🎬 ${grp.videos.length} video • ${formatTotalDurationShort(grp.totalSeconds)}</span>`);
+        if (grp.aniListVerified) badges.push(`<span class="ai-verified-pill">✓ AniList</span>`);
+        else if (grp.hasManual) badges.push(`<span class="ai-verified-pill is-manual">📌 Ghim tay</span>`);
+        else if (grp.hasAiVideo) badges.push(`<span class="ai-verified-pill is-ai-video">🎬 AI Xem Video</span>`);
+        else if (grp.hasAi) badges.push(`<span class="ai-verified-pill">🤖 AI Xác Thực</span>`);
+        else if (grp.verified) badges.push(`<span class="ai-verified-pill">✓ Từ Mô Tả</span>`);
+        else badges.push(`<span class="ai-verified-pill is-quick">⚡ Tổng hợp nhanh</span>`);
+
+        const repoPills = grp.repoKeys.map(rk => `<span class="story-group-repo-pill">${escapeHtml((repoMeta[rk] && repoMeta[rk].name) || rk)}</span>`).join('');
+
+        const linkPills = [];
+        if (grp.aniListUrl) {
+          linkPills.push(`<a href="${escapeAttr(grp.aniListUrl)}" target="_blank" rel="noopener noreferrer" class="modal-story-link-pill is-anilist">📘 AniList ↗</a>`);
+        }
+        (grp.directLinks || []).slice(0, 2).forEach(dl => {
+          linkPills.push(`<a href="${escapeAttr(dl.url)}" target="_blank" rel="noopener noreferrer" class="modal-story-link-pill is-direct">🔗 ${escapeHtml(dl.domain)} ↗</a>`);
+        });
+        (grp.searchLinks || []).slice(0, 2).forEach(sl => {
+          linkPills.push(`<a href="${escapeAttr(sl.url)}" target="_blank" rel="noopener noreferrer" class="modal-story-link-pill">${sl.icon} ${escapeHtml(sl.label)} ↗</a>`);
+        });
+
+        return `
+          <article class="story-group-card ${grp.videos.length >= 2 ? 'is-multi' : ''}" data-story-key="${escapeAttr(grp.key)}">
+            <div class="story-group-top">
+              <img class="story-group-cover" src="${escapeAttr(grp.coverUrl || '')}" alt="${escapeAttr(grp.title)}" loading="lazy" onerror="this.style.visibility='hidden'">
+              <div class="story-group-info">
+                <div class="story-group-title">${escapeHtml(grp.title)}</div>
+                ${grp.altNames && grp.altNames.length > 0 ? `<div class="story-group-alt" title="${escapeAttr(grp.altNames.join(' • '))}">Tên khác: ${escapeHtml(grp.altNames.slice(0, 3).join(' • '))}</div>` : ''}
+                ${grp.statusLabel ? `<div style="font-size:0.72rem; color:#86efac; font-weight:600;">● ${escapeHtml(grp.statusLabel)}${grp.chapters ? ` • ${grp.chapters} chap` : ''}</div>` : ''}
+                <div class="story-group-badges">${badges.join('')}</div>
+                <div class="story-group-badges">${repoPills}</div>
+              </div>
+            </div>
+
+            ${grp.evidence ? `<div class="ai-evidence-line">💡 ${escapeHtml(grp.evidence)}</div>` : ''}
+
+            ${linkPills.length > 0 ? `<div class="modal-story-links-row">${linkPills.join('')}</div>` : ''}
+
+            <div class="story-group-videos-box">
+              ${visibleVideos.map(v => `
+                <button type="button" class="story-group-video-row" onclick="openStoryHubVideo('${escapeAttr(v.vid_id)}', '${escapeAttr(v._repoKey || '')}')">
+                  <img class="story-group-video-thumb" src="${escapeAttr(v.thumb || '')}" alt="" loading="lazy">
+                  <div class="story-group-video-meta">
+                    <div class="story-group-video-title">${escapeHtml(v.title || '')}</div>
+                    <div class="story-group-video-sub">
+                      <span>⏱ ${escapeHtml(v.duration || '00:00')}</span>
+                      <span>•</span>
+                      <span>📺 ${escapeHtml(v.channel || 'Kênh mới')}</span>
+                      <span>•</span>
+                      <span>${escapeHtml(v._repoName || v._repoKey || '')}</span>
+                    </div>
+                  </div>
+                </button>
+              `).join('')}
+              ${remainCount > 0 ? `
+                <button type="button" class="modal-story-mini-btn" style="width:100%; justify-content:center;" onclick="toggleExpandStoryGroup('${escapeAttr(grp.key)}')">
+                  ▼ Xem thêm ${remainCount} video cùng bộ truyện này
+                </button>
+              ` : (isExpanded && grp.videos.length > 3 ? `
+                <button type="button" class="modal-story-mini-btn" style="width:100%; justify-content:center;" onclick="toggleExpandStoryGroup('${escapeAttr(grp.key)}')">
+                  ▲ Thu gọn danh sách video
+                </button>
+              ` : '')}
+            </div>
+          </article>
+        `;
+      }).join('')}
+    </div>
+  `;
+}
+
+function renderStoryHubPage(partialUpdate = false) {
+  const displayArea = document.getElementById('contentDisplayArea');
+  if (!displayArea || !window.HyuAiScanner) return;
+
+  const allEntries = getAllVideoEntriesForStoryHub();
+  const fullCatalog = window.HyuAiScanner.buildAggregatedStoryCatalog(allEntries, ytVideoDetailCache);
+
+  // Filter catalog
+  const q = storyHubSearch.trim().toLowerCase();
+  const qNorm = q ? stripViAccents(q) : '';
+  const filtered = fullCatalog.filter(grp => {
+    if (storyHubRepoFilter !== 'all' && !grp.repoKeys.includes(storyHubRepoFilter)) return false;
+    if (storyHubFilter === 'verified' && !grp.verified) return false;
+    if (storyHubFilter === 'multi' && grp.videos.length < 2) return false;
+    if (storyHubFilter === 'ai' && !grp.hasAi) return false;
+    if (storyHubFilter === 'links' && !(grp.directLinks.length > 0 || grp.aniListUrl)) return false;
+    if (q) {
+      const hay = [
+        grp.title,
+        ...(grp.altNames || []),
+        ...grp.videos.map(v => `${v.title} ${v.channel || ''}`)
+      ].join(' ').toLowerCase();
+      if (!hay.includes(q) && !stripViAccents(hay).includes(qNorm)) return false;
+    }
+    return true;
+  });
+
+  // Sort
+  if (storyHubSort === 'time-desc') {
+    filtered.sort((a, b) => b.totalSeconds - a.totalSeconds);
+  } else if (storyHubSort === 'recent') {
+    filtered.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  } else if (storyHubSort === 'name-asc') {
+    filtered.sort((a, b) => a.title.localeCompare(b.title, 'vi'));
+  } else {
+    filtered.sort((a, b) => {
+      if (b.videos.length !== a.videos.length) return b.videos.length - a.videos.length;
+      if (b.verified !== a.verified) return b.verified ? 1 : -1;
+      return b.totalSeconds - a.totalSeconds;
+    });
+  }
+
+  const verifiedTotal = fullCatalog.filter(g => g.verified).length;
+  const multiTotal = fullCatalog.filter(g => g.videos.length >= 2).length;
+  const aiTotal = fullCatalog.filter(g => g.hasAi).length;
+  const linkedVideosTotal = fullCatalog.reduce((acc, g) => acc + g.videos.length, 0);
+
+  const statsHtml = `
+    <div class="story-hub-stat-chip"><span>Tổng Bộ Truyện Đã Gom</span><strong>${fullCatalog.length}</strong></div>
+    <div class="story-hub-stat-chip"><span>✓ Tên Truyện Đã Xác Thực</span><strong style="color:#86efac;">${verifiedTotal}</strong></div>
+    <div class="story-hub-stat-chip"><span>🔥 Bộ Có Nhiều Video (≥2)</span><strong style="color:#c7cbff;">${multiTotal}</strong></div>
+    <div class="story-hub-stat-chip"><span>🎬 Video Đã Gắn Tên</span><strong>${linkedVideosTotal} / ${allEntries.length}</strong></div>
+  `;
+
+  const chipsHtml = `
+    <button type="button" class="filter-chip ${storyHubFilter === 'all' ? 'active' : ''}" onclick="setStoryHubFilter('all')">🌟 Tất cả (${fullCatalog.length})</button>
+    <button type="button" class="filter-chip ${storyHubFilter === 'verified' ? 'active' : ''}" onclick="setStoryHubFilter('verified')">✓ Đã xác thực (${verifiedTotal})</button>
+    <button type="button" class="filter-chip ${storyHubFilter === 'multi' ? 'active' : ''}" onclick="setStoryHubFilter('multi')">🔥 Nhiều video ≥2 (${multiTotal})</button>
+    <button type="button" class="filter-chip ${storyHubFilter === 'ai' ? 'active' : ''}" onclick="setStoryHubFilter('ai')">🤖 Quét bởi AI (${aiTotal})</button>
+    <button type="button" class="filter-chip ${storyHubFilter === 'links' ? 'active' : ''}" onclick="setStoryHubFilter('links')">🔗 Có link đọc (${fullCatalog.filter(g => g.directLinks.length > 0 || g.aniListUrl).length})</button>
+  `;
+
+  if (partialUpdate && document.getElementById('storyHubResultsArea')) {
+    const statsRow = document.getElementById('storyHubStatsRow');
+    if (statsRow) statsRow.innerHTML = statsHtml;
+    const chipsRow = document.getElementById('storyHubChipsRow');
+    if (chipsRow) chipsRow.innerHTML = chipsHtml;
+    const countEl = document.getElementById('storyHubResultCount');
+    if (countEl) countEl.innerHTML = `Đang hiển thị <strong>${filtered.length}</strong> / ${fullCatalog.length} bộ truyện đã gom`;
+    document.getElementById('storyHubResultsArea').innerHTML = buildStoryHubCardsHtml(filtered);
+    return;
+  }
+
+  const videoRepoOptions = getContentRepoKeys()
+    .filter(k => repoMeta[k] && repoMeta[k].type === 'video')
+    .map(k => `<option value="${escapeAttr(k)}" ${storyHubRepoFilter === k ? 'selected' : ''}>📂 ${escapeHtml(repoMeta[k].name)}</option>`)
+    .join('');
+
+  displayArea.innerHTML = `
+    <div class="story-hub-hero">
+      <div>
+        <h1>📖 Kho Tổng Hợp Truyện</h1>
+        <p>Tự động xác thực tên truyện thật (lọc sạch tiêu đề câu view) và gom toàn bộ video có cùng tên truyện từ tất cả các kho về một nơi duy nhất.</p>
+      </div>
+      <div class="story-hub-actions">
+        <button type="button" class="btn-action-hero" id="btnQuickAggStories" onclick="runQuickStoryHubAggregation()">
+          <span>⚡</span> Tổng Hợp Nhanh (0ms)
+        </button>
+        <button type="button" class="btn-action-hero highlight" id="btnOpenAiFromHub" onclick="openAiScannerModal()">
+          <span>🤖</span> AI Quét &amp; Xác Thực
+        </button>
+      </div>
+    </div>
+
+    <div class="story-hub-stats" id="storyHubStatsRow">${statsHtml}</div>
+
+    <div class="story-hub-toolbar">
+      <div class="story-hub-toolbar-top">
+        <div class="search-box" style="flex:1; min-width:220px;">
+          <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          <input type="text" id="storyHubSearchInput" class="search-input" placeholder="Tìm tên truyện, tên tiếng Anh, tên video hoặc kênh..." value="${escapeAttr(storyHubSearch)}" oninput="handleStoryHubSearch(this.value)">
+        </div>
+        <select class="select-styled" onchange="handleStoryHubRepoFilter(this.value)">
+          <option value="all" ${storyHubRepoFilter === 'all' ? 'selected' : ''}>🌐 Tất cả kho video</option>
+          ${videoRepoOptions}
+        </select>
+        <select class="select-styled" onchange="handleStoryHubSort(this.value)">
+          <option value="videos-desc" ${storyHubSort === 'videos-desc' ? 'selected' : ''}>🔥 Nhiều video cùng bộ nhất</option>
+          <option value="time-desc" ${storyHubSort === 'time-desc' ? 'selected' : ''}>⏳ Tổng thời lượng dài nhất</option>
+          <option value="recent" ${storyHubSort === 'recent' ? 'selected' : ''}>🆕 Mới quét gần đây</option>
+          <option value="name-asc" ${storyHubSort === 'name-asc' ? 'selected' : ''}>🔤 Tên truyện A ➔ Z</option>
+        </select>
+      </div>
+      <div class="story-hub-chips" id="storyHubChipsRow">${chipsHtml}</div>
+    </div>
+
+    <div style="font-size:0.82rem; color:var(--dc-text-muted); margin-bottom:10px;" id="storyHubResultCount">
+      Đang hiển thị <strong>${filtered.length}</strong> / ${fullCatalog.length} bộ truyện đã gom
+    </div>
+
+    <div id="storyHubResultsArea">
+      ${buildStoryHubCardsHtml(filtered)}
+    </div>
+  `;
+}
+
+// ---- In-Repo "📚 Gom Truyện" View (Classifies & Groups Same-Story Videos inside Any Video Repo) ----
+function renderInRepoGroupedStories(filtered, displayArea, rankMap, activeFavScope) {
+  if (!window.HyuAiScanner || !displayArea) return;
+  const scopeKey = activeFavScope !== 'all' ? activeFavScope : currentRepo;
+  const entries = filtered.map(v => ({
+    video: v,
+    repoKey: v._repoKey || scopeKey,
+    repoName: (repoMeta[v._repoKey || scopeKey] && repoMeta[v._repoKey || scopeKey].name) || scopeKey
+  }));
+  const groups = window.HyuAiScanner.buildAggregatedStoryCatalog(entries, ytVideoDetailCache);
+  const groupedVidIds = new Set();
+  groups.forEach(g => g.videos.forEach(v => groupedVidIds.add(v.vid_id)));
+  const unmatched = filtered.filter(v => !groupedVidIds.has(v.vid_id));
+
+  const htmlParts = [];
+  htmlParts.push(`
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:11px 14px; background:var(--dc-bg-card); border:1px solid var(--dc-border); border-radius:10px; margin-bottom:14px;">
+      <div style="font-size:0.84rem; color:var(--dc-text-sub);">
+        📚 Đã phân loại thành <strong style="color:#fff;">${groups.length}</strong> bộ truyện (<strong style="color:#86efac;">${groupedVidIds.size}</strong> video) • Còn <strong style="color:#fde68a;">${unmatched.length}</strong> video chưa có tên truyện chuẩn
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="btn-action-hero" style="padding:6px 12px; font-size:0.78rem;" onclick="runQuickStoryHubAggregation()">⚡ Tổng Hợp Nhanh</button>
+        <button type="button" class="btn-action-hero highlight" style="padding:6px 12px; font-size:0.78rem;" onclick="openAiScannerModal('${escapeAttr(currentRepo)}')">🤖 AI Quét Kho Này</button>
+      </div>
+    </div>
+  `);
+
+  htmlParts.push('<div class="grouped-story-stack">');
+  groups.forEach(grp => {
+    htmlParts.push(`
+      <section class="grouped-story-block">
+        <div class="grouped-story-head">
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; min-width:0;">
+            <strong style="font-family:'Plus Jakarta Sans',sans-serif; font-size:1rem; color:#fff;">📖 ${escapeHtml(grp.title)}</strong>
+            <span class="ai-verified-pill ${grp.videos.length >= 2 ? 'is-ai-video' : 'is-quick'}">🎬 ${grp.videos.length} video • ${formatTotalDurationShort(grp.totalSeconds)}</span>
+            ${grp.aniListVerified ? `<span class="ai-verified-pill">✓ AniList</span>` : (grp.hasAi ? `<span class="ai-verified-pill">🤖 AI Xác Thực</span>` : '')}
+          </div>
+          <div class="modal-story-links-row">
+            ${grp.aniListUrl ? `<a href="${escapeAttr(grp.aniListUrl)}" target="_blank" rel="noopener noreferrer" class="modal-story-link-pill is-anilist">📘 AniList ↗</a>` : ''}
+            ${(grp.directLinks || []).slice(0, 1).map(dl => `<a href="${escapeAttr(dl.url)}" target="_blank" rel="noopener noreferrer" class="modal-story-link-pill is-direct">🔗 ${escapeHtml(dl.domain)} ↗</a>`).join('')}
+          </div>
+        </div>
+        <div class="story-group-videos-box" style="background:transparent; border:none; padding:0;">
+          ${grp.videos.map(v => `
+            <button type="button" class="story-group-video-row" onclick="openStoryHubVideo('${escapeAttr(v.vid_id)}', '${escapeAttr(v._repoKey || scopeKey)}')">
+              <img class="story-group-video-thumb" src="${escapeAttr(v.thumb || '')}" alt="" loading="lazy">
+              <div class="story-group-video-meta">
+                <div class="story-group-video-title">${escapeHtml(v.title || '')}</div>
+                <div class="story-group-video-sub"><span>⏱ ${escapeHtml(v.duration || '00:00')}</span><span>•</span><span>📺 ${escapeHtml(v.channel || 'Kênh mới')}</span></div>
+              </div>
+            </button>
+          `).join('')}
+        </div>
+      </section>
+    `);
+  });
+
+  if (unmatched.length > 0) {
+    htmlParts.push(`
+      <section class="grouped-story-block" style="border-style:dashed;">
+        <div class="grouped-story-head">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <strong style="color:#fde68a; font-size:0.95rem;">📂 Chưa nhận diện tên truyện (${unmatched.length} video)</strong>
+            <span style="font-size:0.76rem; color:var(--dc-text-muted);">Bấm "🤖 AI Quét Kho Này" để AI đọc bình luận &amp; xem trực tiếp video</span>
+          </div>
+        </div>
+        <div class="story-group-videos-box" style="background:transparent; border:none; padding:0;">
+          ${unmatched.slice(0, 40).map(v => `
+            <button type="button" class="story-group-video-row" onclick="openStoryHubVideo('${escapeAttr(v.vid_id)}', '${escapeAttr(v._repoKey || scopeKey)}')">
+              <img class="story-group-video-thumb" src="${escapeAttr(v.thumb || '')}" alt="" loading="lazy">
+              <div class="story-group-video-meta">
+                <div class="story-group-video-title">${escapeHtml(v.title || '')}</div>
+                <div class="story-group-video-sub"><span>⏱ ${escapeHtml(v.duration || '00:00')}</span><span>•</span><span>📺 ${escapeHtml(v.channel || 'Kênh mới')}</span></div>
+              </div>
+            </button>
+          `).join('')}
+          ${unmatched.length > 40 ? `<div style="font-size:0.76rem; color:var(--dc-text-muted); padding:6px 4px;">... và ${unmatched.length - 40} video khác chưa quét tên truyện.</div>` : ''}
+        </div>
+      </section>
+    `);
+  }
+
+  htmlParts.push('</div>');
+  displayArea.innerHTML = htmlParts.join('');
+}
+
+// ---- Video Modal AI Scan (Auto + Manual 1-click "✨ AI Quét Cmt" / "🎬 AI Xem Video") ----
+function maybeAutoTriggerModalAiScan(sessionId) {
+  if (!window.HyuAiScanner || !currentVideoObj || !currentVideoObj.vid_id) return;
+  if (!isStoryExtractorEnabledForCurrentVideo()) return;
+  if (!window.HyuAiScanner.isConfigured()) return;
+  const cfg = window.HyuAiScanner.getConfig();
+  if (!cfg.autoModalScan) return;
+  if (modalAutoAiScannedSessionId === sessionId) return;
+  if (currentExtractedStory && (currentExtractedStory.isManual || currentExtractedStory.isAi || currentExtractedStory.source === 'description')) {
+    return;
+  }
+  // If AI already scanned this video previously (even if rejected), don't re-scan automatically every click
+  if (window.HyuAiScanner.getCachedResult(currentVideoObj.vid_id)) return;
+
+  modalAutoAiScannedSessionId = sessionId;
+  triggerModalAiScan('text', true);
+}
+
+async function triggerModalAiScan(mode = 'text', isAuto = false) {
+  if (!window.HyuAiScanner || !currentVideoObj || !currentVideoObj.vid_id) return;
+  if (!window.HyuAiScanner.isConfigured()) {
+    if (!isAuto) {
+      openAiScannerModal(getEffectiveRepoKeyForCurrentVideo() || 'all');
+      showToast('🔑 Nhập Gemini API Key miễn phí để kích hoạt AI Quét Truyện!', '🤖');
+    }
+    return;
+  }
+
+  const sessionId = currentVideoModalSessionId;
+  const vid = currentVideoObj;
+  modalAiScanningMode = mode;
+  renderModalStoryCardDom();
+
+  try {
+    const res = await window.HyuAiScanner.scanVideoWithGemini({
+      vidId: vid.vid_id,
+      title: vid.title || '',
+      channel: vid.channel || '',
+      description: currentVideoFullDescText || vid.desc || '',
+      comments: currentCommentThreads || [],
+      ownerChannelId: currentVideoChannelId || '',
+      seconds: vid.seconds || 0,
+      mode
+    });
+    persistAiStoryResultToCloud(vid.vid_id, res);
+    updateStoryHubBadge();
+
+    if (sessionId !== currentVideoModalSessionId) return;
+    modalAiScanningMode = '';
+    if (res.aniList) {
+      currentStoryAniListData = res.aniList;
+      currentStoryAniListQuery = res.title || '';
+    }
+    await refreshModalStoryCard(true);
+    if (currentRepo === 'story_hub') renderStoryHubPage(true);
+
+    if (!isAuto) {
+      if (res.verified && res.title) {
+        showToast(`✅ AI xác thực: "${res.title}"${res.scannedVideo ? ' (đã xem video)' : ''}`, '🤖');
+      } else {
+        showToast(`⏭️ AI không tìm thấy tên truyện thật (${res.rejectionReason || 'thử bấm 🎬 AI Xem Video'})`, 'ℹ️');
+      }
+    }
+  } catch (err) {
+    if (sessionId === currentVideoModalSessionId) {
+      modalAiScanningMode = '';
+      renderModalStoryCardDom();
+    }
+    if (!isAuto) {
+      showToast(`⚠️ Lỗi AI Gemini: ${err.message || err}`, '❌');
+    }
+  }
+}
+
+// ---- Batch AI Scanner Modal (Settings + Mode Picker + Progress + Live Log) ----
+function openAiScannerModal(presetRepoKey) {
+  if (presetRepoKey && repoMeta[presetRepoKey] && repoMeta[presetRepoKey].type === 'video') {
+    aiBatchState.targetRepo = presetRepoKey;
+  } else if (!aiBatchState.targetRepo || (aiBatchState.targetRepo !== 'all' && !repoMeta[aiBatchState.targetRepo])) {
+    aiBatchState.targetRepo = (currentRepo && repoMeta[currentRepo] && repoMeta[currentRepo].type === 'video') ? currentRepo : 'all';
+  }
+  const ov = document.getElementById('aiScannerModalOverlay');
+  if (ov) ov.classList.add('active');
+  renderAiScannerModal();
+}
+
+function closeAiScannerModal(event) {
+  if (event && event.target !== event.currentTarget) return;
+  const ov = document.getElementById('aiScannerModalOverlay');
+  if (ov) ov.classList.remove('active');
+}
+
+function selectAiScanMode(mode) {
+  if (aiBatchState.running) return;
+  aiBatchState.mode = mode;
+  renderAiScannerModal();
+}
+
+function handleAiBatchSettingChange() {
+  if (!window.HyuAiScanner) return;
+  const repoSel = document.getElementById('aiScanRepoSelect');
+  const limitSel = document.getElementById('aiScanLimitSelect');
+  const skipChk = document.getElementById('aiScanSkipChecked');
+  const modelSel = document.getElementById('aiGeminiModelSelect');
+  const clipSel = document.getElementById('aiVideoClipSecSelect');
+  const autoModalChk = document.getElementById('aiAutoModalToggle');
+
+  if (repoSel) aiBatchState.targetRepo = repoSel.value;
+  if (limitSel) aiBatchState.limit = parseInt(limitSel.value, 10) || 25;
+  if (skipChk) aiBatchState.skipScanned = Boolean(skipChk.checked);
+  window.HyuAiScanner.setConfig({
+    model: modelSel ? modelSel.value : undefined,
+    videoClipSec: clipSel ? parseInt(clipSel.value, 10) : undefined,
+    autoModalScan: autoModalChk ? Boolean(autoModalChk.checked) : undefined
+  });
+}
+
+async function saveAndTestGeminiApiKey() {
+  if (!window.HyuAiScanner) return;
+  const inp = document.getElementById('aiGeminiKeyInput');
+  const statusEl = document.getElementById('aiGeminiKeyStatus');
+  const modelSel = document.getElementById('aiGeminiModelSelect');
+  const keyVal = (inp ? inp.value : '').trim();
+  const modelVal = modelSel ? modelSel.value : 'gemini-2.5-flash';
+
+  if (!keyVal) {
+    showToast('Vui lòng dán Gemini API Key trước nhé!', '⚠️');
+    return;
+  }
+  if (statusEl) statusEl.innerHTML = '<span style="color:#fcd34d;">⏳ Đang kiểm tra kết nối tới Google Gemini API...</span>';
+  try {
+    await window.HyuAiScanner.testGeminiApiKey(keyVal, modelVal);
+    updateStoryHubBadge();
+    renderAiScannerModal();
+    showToast('✅ Kết nối Google Gemini thành công! Key chỉ lưu riêng trên máy bạn.', '🤖');
+  } catch (err) {
+    if (statusEl) statusEl.innerHTML = `<span style="color:#fca5a5;">❌ Lỗi Key: ${escapeHtml(err.message || String(err))}</span>`;
+    showToast('❌ Không kết nối được Gemini API Key!', '❌');
+  }
+}
+
+function clearSavedGeminiApiKey() {
+  if (!window.HyuAiScanner) return;
+  window.HyuAiScanner.setConfig({ apiKey: '' });
+  updateStoryHubBadge();
+  renderAiScannerModal();
+  showToast('🗑️ Đã xóa Gemini API Key khỏi máy này.', '🔑');
+}
+
+function appendAiBatchLog(text, kind = 'info') {
+  aiBatchState.logs.unshift({ text, kind, ts: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) });
+  if (aiBatchState.logs.length > 80) aiBatchState.logs.length = 80;
+  const logBox = document.getElementById('aiScannerLogBox');
+  if (logBox) {
+    logBox.innerHTML = aiBatchState.logs.map(l => `<div class="ai-log-row ${l.kind}">[${l.ts}] ${escapeHtml(l.text)}</div>`).join('');
+  }
+}
+
+async function fetchVideoContextForAiScan(video) {
+  const vidId = video.vid_id;
+  let description = video.desc || '';
+  let ownerChannelId = video.channelId || '';
+  let comments = [];
+
+  const cachedDet = ytVideoDetailCache.get(vidId);
+  if (cachedDet) {
+    description = cachedDet.description || description;
+    ownerChannelId = cachedDet.channelId || ownerChannelId;
+  } else if (ytPublicApiKey || hasValidYouTubeToken()) {
+    try {
+      const res = await ytApiFetchPublic('videos', { part: 'snippet', id: vidId });
+      const sn = res?.items?.[0]?.snippet;
+      if (sn) {
+        description = sn.description || description;
+        ownerChannelId = sn.channelId || ownerChannelId;
+        ytVideoDetailCache.set(vidId, {
+          description,
+          channelId: ownerChannelId,
+          channelTitle: sn.channelTitle || video.channel || ''
+        });
+      }
+    } catch (e) {}
+  }
+
+  const cachedCmt = ytVideoCommentsCache.get(`${vidId}|relevance`);
+  if (cachedCmt && Array.isArray(cachedCmt.threads)) {
+    comments = cachedCmt.threads;
+  } else if (ytPublicApiKey || hasValidYouTubeToken()) {
+    try {
+      const res = await ytApiFetchPublic('commentThreads', {
+        part: 'snippet,replies',
+        videoId: vidId,
+        maxResults: 40,
+        order: 'relevance',
+        textFormat: 'plainText'
+      });
+      const threads = (res?.items || []).map(item => {
+        const top = item.snippet?.topLevelComment?.snippet || {};
+        const replies = (item.replies?.comments || []).map(r => {
+          const rs = r.snippet || {};
+          return {
+            author: rs.authorDisplayName || 'User',
+            authorChannelId: rs.authorChannelId?.value || '',
+            text: rs.textOriginal || rs.textDisplay || '',
+            likeCount: Number(rs.likeCount) || 0
+          };
+        });
+        return {
+          author: top.authorDisplayName || 'User',
+          authorChannelId: top.authorChannelId?.value || '',
+          text: top.textOriginal || top.textDisplay || '',
+          likeCount: Number(top.likeCount) || 0,
+          replies
+        };
+      });
+      comments = threads;
+      ytVideoCommentsCache.set(`${vidId}|relevance`, { threads, nextPageToken: res?.nextPageToken || '', commentsDisabled: false });
+    } catch (e) {}
+  }
+
+  return { description, ownerChannelId, comments };
+}
+
+function sleepAiMs(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+async function startBatchAiScan() {
+  if (!window.HyuAiScanner || aiBatchState.running) return;
+  handleAiBatchSettingChange();
+
+  if (!window.HyuAiScanner.isConfigured()) {
+    showToast('🔑 Vui lòng lưu & kiểm tra Gemini API Key trước khi quét!', '⚠️');
+    return;
+  }
+
+  const allEntries = getAllVideoEntriesForStoryHub();
+  let targets = aiBatchState.targetRepo === 'all'
+    ? allEntries
+    : allEntries.filter(e => e.repoKey === aiBatchState.targetRepo);
+
+  // Dedupe by vid_id
+  const seen = new Set();
+  targets = targets.filter(e => {
+    const id = e.video && e.video.vid_id;
+    if (!id || seen.has(id)) return false;
+    seen.add(id);
+    if (aiBatchState.skipScanned) {
+      if (window.HyuStoryExtractor?.getManualOverride(id)?.title) return false;
+      if (window.HyuAiScanner.getCachedResult(id)) return false;
+    }
+    return true;
+  });
+
+  if (aiBatchState.limit > 0 && targets.length > aiBatchState.limit) {
+    targets = targets.slice(0, aiBatchState.limit);
+  }
+
+  if (targets.length === 0) {
+    showToast('✅ Tất cả video trong phạm vi này đều đã được quét hoặc ghim tên rồi!', '🤖');
+    return;
+  }
+
+  aiBatchState.running = true;
+  aiBatchState.paused = false;
+  aiBatchState.stopRequested = false;
+  aiBatchState.total = targets.length;
+  aiBatchState.done = 0;
+  aiBatchState.verifiedCount = 0;
+  aiBatchState.rejectedCount = 0;
+  aiBatchState.errorCount = 0;
+  aiBatchState.currentLabel = 'Đang khởi động AI Gemini...';
+  aiBatchState.logs = [];
+  renderAiScannerModal();
+  updateStoryHubBadge();
+  appendAiBatchLog(`Bắt đầu quét ${targets.length} video (chế độ: ${aiBatchState.mode.toUpperCase()})...`, 'info');
+
+  for (let i = 0; i < targets.length; i++) {
+    while (aiBatchState.paused && !aiBatchState.stopRequested) {
+      await sleepAiMs(250);
+    }
+    if (aiBatchState.stopRequested) {
+      appendAiBatchLog('⏹️ Đã dừng quét theo yêu cầu của bạn.', 'skip');
+      break;
+    }
+
+    const entry = targets[i];
+    const v = entry.video;
+    aiBatchState.currentLabel = `[${i + 1}/${targets.length}] ${v.title}`;
+    updateAiBatchProgressDom();
+
+    try {
+      const ctx = await fetchVideoContextForAiScan(v);
+      let res;
+      try {
+        res = await window.HyuAiScanner.scanVideoWithGemini({
+          vidId: v.vid_id,
+          title: v.title || '',
+          channel: v.channel || '',
+          description: ctx.description,
+          comments: ctx.comments,
+          ownerChannelId: ctx.ownerChannelId,
+          seconds: v.seconds || 0,
+          mode: aiBatchState.mode
+        });
+      } catch (firstErr) {
+        if (firstErr && firstErr.isRateLimit && !aiBatchState.stopRequested) {
+          appendAiBatchLog(`⏳ Gemini giới hạn tốc độ (429) — nghỉ 5 giây rồi tự thử lại...`, 'skip');
+          await sleepAiMs(5000);
+          res = await window.HyuAiScanner.scanVideoWithGemini({
+            vidId: v.vid_id,
+            title: v.title || '',
+            channel: v.channel || '',
+            description: ctx.description,
+            comments: ctx.comments,
+            ownerChannelId: ctx.ownerChannelId,
+            seconds: v.seconds || 0,
+            mode: aiBatchState.mode
+          });
+        } else {
+          throw firstErr;
+        }
+      }
+
+      persistAiStoryResultToCloud(v.vid_id, res);
+      if (res.verified && res.title) {
+        aiBatchState.verifiedCount++;
+        appendAiBatchLog(`✅ "${res.title}" ${res.scannedVideo ? '[Xem Video]' : '[Mô tả+Cmt]'}${res.aniList ? ' [✓ AniList]' : ''} ← ${v.title.slice(0, 46)}`, 'ok');
+      } else {
+        aiBatchState.rejectedCount++;
+        appendAiBatchLog(`⏭️ Loại bỏ (không phải tên truyện thật): ${v.title.slice(0, 52)}`, 'skip');
+      }
+    } catch (err) {
+      aiBatchState.errorCount++;
+      appendAiBatchLog(`⚠️ Lỗi video ${v.vid_id}: ${err.message || err}`, 'err');
+    }
+
+    aiBatchState.done = i + 1;
+    updateAiBatchProgressDom();
+    updateStoryHubBadge();
+
+    if (i < targets.length - 1 && !aiBatchState.stopRequested) {
+      await sleepAiMs(aiBatchState.mode === 'video' ? 1600 : 800);
+    }
+  }
+
+  aiBatchState.running = false;
+  aiBatchState.paused = false;
+  aiBatchState.currentLabel = `Hoàn tất: ${aiBatchState.verifiedCount} tên truyện xác thực • ${aiBatchState.rejectedCount} loại clickbait • ${aiBatchState.errorCount} lỗi`;
+  renderAiScannerModal();
+  updateStoryHubBadge();
+  if (currentRepo === 'story_hub') renderStoryHubPage();
+  else if (currentView === 'grouped') renderCurrentRepo();
+  showToast(`🤖 Quét AI xong: giữ lại ${aiBatchState.verifiedCount} tên truyện đã xác thực!`, '📚');
+}
+
+function togglePauseBatchAiScan() {
+  if (!aiBatchState.running) return;
+  aiBatchState.paused = !aiBatchState.paused;
+  appendAiBatchLog(aiBatchState.paused ? '⏸️ Đã tạm dừng quét.' : '▶️ Tiếp tục quét...', 'info');
+  renderAiScannerModal();
+}
+
+function stopBatchAiScan() {
+  if (!aiBatchState.running) return;
+  aiBatchState.stopRequested = true;
+  aiBatchState.paused = false;
+  updateAiBatchProgressDom();
+}
+
+function updateAiBatchProgressDom() {
+  const pct = aiBatchState.total > 0 ? Math.round((aiBatchState.done / aiBatchState.total) * 100) : 0;
+  const fill = document.getElementById('aiProgressFill');
+  if (fill) fill.style.width = `${pct}%`;
+  const lbl = document.getElementById('aiProgressLabel');
+  if (lbl) lbl.innerText = `${aiBatchState.done} / ${aiBatchState.total} (${pct}%) — ✅ ${aiBatchState.verifiedCount} xác thực • ⏭️ ${aiBatchState.rejectedCount} loại • ⚠️ ${aiBatchState.errorCount} lỗi`;
+  const cur = document.getElementById('aiProgressCurrent');
+  if (cur) cur.innerText = aiBatchState.currentLabel || '';
+}
+
+function renderAiScannerModal() {
+  const body = document.getElementById('aiScannerModalBody');
+  if (!body || !window.HyuAiScanner) return;
+  const cfg = window.HyuAiScanner.getConfig();
+  const configured = window.HyuAiScanner.isConfigured();
+  const aiCount = Object.keys(window.HyuAiScanner.getAllAiResults()).length;
+  const verifiedAiCount = Object.values(window.HyuAiScanner.getAllAiResults()).filter(x => x && x.verified).length;
+  const pct = aiBatchState.total > 0 ? Math.round((aiBatchState.done / aiBatchState.total) * 100) : 0;
+
+  const videoRepoOptions = getContentRepoKeys()
+    .filter(k => repoMeta[k] && repoMeta[k].type === 'video')
+    .map(k => `<option value="${escapeAttr(k)}" ${aiBatchState.targetRepo === k ? 'selected' : ''}>📂 ${escapeHtml(repoMeta[k].name)} (${getRepoData(k).length})</option>`)
+    .join('');
+
+  body.innerHTML = `
+    <div style="padding-right:32px; margin-bottom:14px;">
+      <div style="font-family:'Plus Jakarta Sans',sans-serif; font-size:1.35rem; font-weight:800; color:#fff; margin-bottom:4px;">
+        🤖 AI Quét &amp; Xác Thực Tên Truyện (Google Gemini)
+      </div>
+      <div style="font-size:0.84rem; color:var(--dc-text-sub); line-height:1.45;">
+        Tự động đọc <strong>Mô tả + Bình luận YouTube</strong> và <strong>Xem trực tiếp Video</strong>, sau đó kiểm chứng 2 lớp (chỉ giữ lại tên truyện thật, loại bỏ tiêu đề câu view) và tự gom vào <strong style="color:#fff;">📖 Kho Tổng Hợp Truyện</strong>.
+      </div>
+    </div>
+
+    <!-- Step 1: Private Gemini API Key (localStorage ONLY!) -->
+    <div class="ai-scanner-card ${configured ? 'is-ready' : ''}">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <strong style="color:#fff; font-size:0.9rem;">🔑 Gemini API Key (Miễn phí)</strong>
+          <span class="yt-bridge-status-pill ${configured ? 'connected' : ''}">${configured ? '● Đã kết nối' : '○ Chưa nhập'}</span>
+        </div>
+        <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" style="font-size:0.78rem; color:#818cf8; text-decoration:underline; font-weight:600;">
+          Lấy Key miễn phí tại Google AI Studio ↗
+        </a>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <input type="password" id="aiGeminiKeyInput" class="repo-form-input" style="flex:1; min-width:220px; padding:8px 11px; font-size:0.84rem;" placeholder="Dán Gemini API Key (AIza...) — chỉ lưu bảo mật trên máy này" value="${escapeAttr(cfg.apiKey)}">
+        <button type="button" class="btn-action-hero highlight" id="btnSaveTestGeminiKey" style="padding:8px 14px; font-size:0.8rem;" onclick="saveAndTestGeminiApiKey()">✅ Lưu &amp; Kiểm Tra</button>
+        ${configured ? `<button type="button" class="btn-action-hero" style="padding:8px 11px; font-size:0.78rem;" onclick="clearSavedGeminiApiKey()" title="Xóa Key khỏi máy này">🗑️</button>` : ''}
+      </div>
+      <div id="aiGeminiKeyStatus" style="font-size:0.76rem; color:var(--dc-text-muted); margin-top:6px;">
+        🔒 API Key chỉ lưu cục bộ trong <code>localStorage</code> trình duyệt của bạn — tuyệt đối không tải lên Firebase công khai. Đã lưu kết quả AI của <strong>${aiCount}</strong> video (<strong>${verifiedAiCount}</strong> tên truyện thật).
+      </div>
+    </div>
+
+    <!-- Step 2: Scan Mode & Scope -->
+    <div class="ai-scanner-card">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+        <strong style="color:#fff; font-size:0.88rem;">🎯 Chọn Chế Độ Quét AI</strong>
+        <label style="display:flex; align-items:center; gap:6px; font-size:0.78rem; color:var(--dc-text-sub); cursor:pointer;">
+          <input type="checkbox" id="aiAutoModalToggle" ${cfg.autoModalScan ? 'checked' : ''} onchange="handleAiBatchSettingChange()" style="accent-color:var(--dc-blurple);">
+          <span>Tự quét bằng AI khi mở từng video chưa có tên</span>
+        </label>
+      </div>
+
+      <div class="ai-mode-grid">
+        <button type="button" class="ai-mode-card ${aiBatchState.mode === 'smart' ? 'active' : ''}" onclick="selectAiScanMode('smart')">
+          <strong>⚡ Thông minh (Khuyên dùng)</strong>
+          <span>Quét Mô tả + Bình luận trước. Nếu chưa chắc chắn, AI tự động xem trực tiếp video YouTube!</span>
+        </button>
+        <button type="button" class="ai-mode-card ${aiBatchState.mode === 'text' ? 'active' : ''}" onclick="selectAiScanMode('text')">
+          <strong>📝 Chỉ Mô tả &amp; Bình luận</strong>
+          <span>Siêu nhanh, siêu tiết kiệm quota — đọc kỹ comment chủ kênh &amp; trả lời "xin tên".</span>
+        </button>
+        <button type="button" class="ai-mode-card ${aiBatchState.mode === 'video' ? 'active' : ''}" onclick="selectAiScanMode('video')">
+          <strong>🎬 Xem Trực Tiếp Video</strong>
+          <span>Gemini xem thẳng hình ảnh + nghe giọng đọc ${cfg.videoClipSec}s đầu của video YouTube + Bình luận!</span>
+        </button>
+      </div>
+
+      <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; margin-top:12px;">
+        <div>
+          <label style="display:block; font-size:0.73rem; color:var(--dc-text-muted); margin-bottom:4px;">Kho cần quét:</label>
+          <select id="aiScanRepoSelect" class="select-styled" style="width:100%;" onchange="handleAiBatchSettingChange()" ${aiBatchState.running ? 'disabled' : ''}>
+            <option value="all" ${aiBatchState.targetRepo === 'all' ? 'selected' : ''}>🌐 Tất cả kho video</option>
+            ${videoRepoOptions}
+          </select>
+        </div>
+        <div>
+          <label style="display:block; font-size:0.73rem; color:var(--dc-text-muted); margin-bottom:4px;">Số video mỗi đợt:</label>
+          <select id="aiScanLimitSelect" class="select-styled" style="width:100%;" onchange="handleAiBatchSettingChange()" ${aiBatchState.running ? 'disabled' : ''}>
+            <option value="10" ${aiBatchState.limit === 10 ? 'selected' : ''}>10 video</option>
+            <option value="25" ${aiBatchState.limit === 25 ? 'selected' : ''}>25 video (Gợi ý)</option>
+            <option value="50" ${aiBatchState.limit === 50 ? 'selected' : ''}>50 video</option>
+            <option value="0" ${aiBatchState.limit === 0 ? 'selected' : ''}>Tất cả video chưa quét</option>
+          </select>
+        </div>
+        <div>
+          <label style="display:block; font-size:0.73rem; color:var(--dc-text-muted); margin-bottom:4px;">Model Gemini:</label>
+          <select id="aiGeminiModelSelect" class="select-styled" style="width:100%;" onchange="handleAiBatchSettingChange()" ${aiBatchState.running ? 'disabled' : ''}>
+            <option value="gemini-2.5-flash" ${cfg.model === 'gemini-2.5-flash' ? 'selected' : ''}>Gemini 2.5 Flash (Chuẩn &amp; Xem Video)</option>
+            <option value="gemini-2.5-flash-lite" ${cfg.model === 'gemini-2.5-flash-lite' ? 'selected' : ''}>Gemini 2.5 Flash-Lite (Siêu nhanh)</option>
+          </select>
+        </div>
+        <div>
+          <label style="display:block; font-size:0.73rem; color:var(--dc-text-muted); margin-bottom:4px;">Đoạn video AI xem:</label>
+          <select id="aiVideoClipSecSelect" class="select-styled" style="width:100%;" onchange="handleAiBatchSettingChange()" ${aiBatchState.running ? 'disabled' : ''}>
+            <option value="60" ${cfg.videoClipSec === 60 ? 'selected' : ''}>60 giây đầu (Nhanh)</option>
+            <option value="120" ${cfg.videoClipSec === 120 ? 'selected' : ''}>120 giây đầu (Chuẩn)</option>
+            <option value="180" ${cfg.videoClipSec === 180 ? 'selected' : ''}>180 giây đầu (Kỹ)</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-top:12px;">
+        <label style="display:flex; align-items:center; gap:7px; font-size:0.8rem; color:var(--dc-text-sub); cursor:pointer;">
+          <input type="checkbox" id="aiScanSkipChecked" ${aiBatchState.skipScanned ? 'checked' : ''} onchange="handleAiBatchSettingChange()" ${aiBatchState.running ? 'disabled' : ''} style="accent-color:var(--dc-blurple);">
+          <span>Bỏ qua video đã quét / đã ghim tên trước đó</span>
+        </label>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          ${!aiBatchState.running ? `
+            <button type="button" class="btn-action-hero" onclick="runQuickStoryHubAggregation()">⚡ Tổng Hợp Nhanh</button>
+            <button type="button" class="btn-action-hero highlight" id="btnStartBatchAiScan" onclick="startBatchAiScan()">🚀 Bắt Đầu Quét AI</button>
+          ` : `
+            <button type="button" class="btn-action-hero" onclick="togglePauseBatchAiScan()">${aiBatchState.paused ? '▶️ Tiếp Tục' : '⏸️ Tạm Dừng'}</button>
+            <button type="button" class="btn-action-hero btn-danger-hero" onclick="stopBatchAiScan()">⏹️ Dừng</button>
+          `}
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 3: Live Progress & Log -->
+    <div class="ai-scanner-card" style="margin-bottom:0;">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+        <strong style="color:#fff; font-size:0.84rem;" id="aiProgressLabel">
+          ${aiBatchState.total > 0 ? `${aiBatchState.done} / ${aiBatchState.total} (${pct}%) — ✅ ${aiBatchState.verifiedCount} xác thực • ⏭️ ${aiBatchState.rejectedCount} loại • ⚠️ ${aiBatchState.errorCount} lỗi` : 'Sẵn sàng quét & gom tên truyện'}
+        </strong>
+        <button type="button" class="modal-story-mini-btn" onclick="closeAiScannerModal(); switchRepo('story_hub');">📖 Mở Kho Tổng Hợp Truyện ↗</button>
+      </div>
+      <div class="ai-progress-track"><div class="ai-progress-fill" id="aiProgressFill" style="width:${pct}%;"></div></div>
+      <div id="aiProgressCurrent" style="font-size:0.75rem; color:var(--dc-text-muted); margin-bottom:8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+        ${escapeHtml(aiBatchState.currentLabel || 'Bấm "🚀 Bắt Đầu Quét AI" để bắt đầu.')}
+      </div>
+      <div class="ai-scanner-log" id="aiScannerLogBox">
+        ${aiBatchState.logs.length > 0
+          ? aiBatchState.logs.map(l => `<div class="ai-log-row ${l.kind}">[${l.ts}] ${escapeHtml(l.text)}</div>`).join('')
+          : '<div class="ai-log-row info">Chưa có nhật ký quét trong phiên này.</div>'}
+      </div>
+    </div>
+  `;
 }
 
 // Initialization

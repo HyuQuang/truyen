@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./css/base.css?v=2">
-<link rel="stylesheet" href="./css/discord-v2.css?v=5">
+<link rel="stylesheet" href="./css/discord-v2.css?v=6">
 <link rel="stylesheet" href="./css/motion-fx.css?v=2">
 <!-- Firebase Realtime Database & Auth SDK (v9 compat) -->
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
@@ -58,6 +58,14 @@
     <button type="button" class="dc-guild-btn" onclick="switchGuildShortcut('comics')" title="Kho Truyện Tranh">
       <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path stroke-linecap="round" stroke-linejoin="round" d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/></svg>
     </button>
+  </div>
+
+  <div class="dc-guild-item" id="guild-stories">
+    <span class="dc-guild-pill"></span>
+    <button type="button" class="dc-guild-btn" onclick="switchRepo('story_hub')" title="Kho Tổng Hợp Truyện (Gom Video Cùng Truyện & AI)">
+      <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+    </button>
+    <span class="dc-guild-badge" id="guildStoriesBadge" style="display:none;">0</span>
   </div>
 
   <div class="dc-guild-item" id="guild-favs">
@@ -143,6 +151,34 @@
       <button class="btn-del-repo-sidebar" onclick="openDeleteReposModal()" title="Quản lý & xóa kho nội dung">
         <span>×</span> Xóa Kho
       </button>
+    </div>
+
+    <div class="nav-group-label" style="margin-top:14px; padding-left:6px;">KHO TỔNG HỢP &amp; AI</div>
+
+    <div class="nav-item" id="nav-story_hub" onclick="switchRepo('story_hub')">
+      <div class="nav-item-left">
+        <span class="nav-icon">
+          <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+        </span>
+        <div class="nav-text-col">
+          <span class="nav-name">Kho Tổng Hợp Truyện</span>
+          <span class="nav-sub">Gom video cùng tên truyện</span>
+        </div>
+      </div>
+      <span class="nav-badge" id="badge-story_hub">0</span>
+    </div>
+
+    <div class="nav-item" id="nav-ai-scanner" onclick="openAiScannerModal()">
+      <div class="nav-item-left">
+        <span class="nav-icon">
+          <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path stroke-linecap="round" stroke-linejoin="round" d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15z"/></svg>
+        </span>
+        <div class="nav-text-col">
+          <span class="nav-name">AI Quét Tên Truyện</span>
+          <span class="nav-sub" id="aiSidebarSub">Quét Cmt &amp; Xem Video</span>
+        </div>
+      </div>
+      <span class="nav-badge" id="aiSidebarBadge">AI</span>
     </div>
 
     <div class="nav-group-label" style="margin-top:14px; padding-left:6px;">CÔNG CỤ HỆ THỐNG</div>
@@ -276,6 +312,9 @@
         <button class="btn-action-hero yt-sync-btn" id="heroYtQuickSyncBtn" style="display:none;" onclick="quickSyncCurrentRepoFromYouTube()">
           <span>🔄</span> Đồng Bộ YouTube
         </button>
+        <button class="btn-action-hero" id="heroAiScanBtn" style="display:none;" onclick="openAiScannerModal(currentRepo)" title="Quét mô tả, bình luận & xem trực tiếp video bằng AI Gemini để tìm tên truyện chuẩn">
+          <span>🤖</span> AI Quét Tên
+        </button>
         <button class="btn-action-hero highlight" onclick="openCurrentRepoSync()">
           <span>📥</span> Cập Nhật Dữ Liệu
         </button>
@@ -343,6 +382,10 @@
           <button id="btnListView" class="view-btn" onclick="switchView('list')">
             <svg width="14" height="14" fill="currentColor" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M2.5 12a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5zm0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5zm0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5z"/></svg>
             Danh sách
+          </button>
+          <button id="btnGroupedView" class="view-btn" onclick="switchView('grouped')" title="Phân loại & gom nhóm các video có cùng tên truyện">
+            <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+            Gom Truyện
           </button>
         </div>
       </div>
@@ -998,6 +1041,14 @@ Ta Thu Nhận Đồ Đệ Đều Là Khí Vận Chi Tử..."></textarea>
   </div>
 </div>
 
+<!-- ================== MODAL AI STORY SCANNER ================== -->
+<div class="modal-overlay" id="aiScannerModalOverlay" onclick="closeAiScannerModal(event)">
+  <div class="sync-modal-container" style="max-width:780px;" onclick="event.stopPropagation()">
+    <button class="modal-close" onclick="closeAiScannerModal()">✕</button>
+    <div id="aiScannerModalBody"></div>
+  </div>
+</div>
+
 <!-- FX STUDIO POPOUT PANEL -->
 <div class="fx-studio-popout" id="fxStudioPopout" role="dialog" aria-label="Studio Giao Diện và Hiệu Ứng"></div>
 
@@ -1012,9 +1063,10 @@ Ta Thu Nhận Đồ Đệ Đều Là Khí Vận Chi Tử..."></textarea>
   <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 15l7-7 7 7"/></svg>
 </button>
 
-<script src="./js/story-extractor.js?v=1"></script>
+<script src="./js/story-extractor.js?v=2"></script>
+<script src="./js/ai-story-scanner.js?v=1"></script>
 <script src="./js/yt-bridge.js?v=2"></script>
-<script src="./js/app.js?v=5"></script>
+<script src="./js/app.js?v=6"></script>
 <script src="./js/fx-engine.js?v=2"></script>
 </body>
 </html>
