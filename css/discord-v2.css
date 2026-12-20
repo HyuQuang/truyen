@@ -1589,6 +1589,84 @@ body.channel-rail-collapsed .fx-studio-popout {
 }
 
 /* ================== AI STORY SCANNER & AGGREGATED STORY HUB ================== */
+.ai-scanned-pill {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  pointer-events: none;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  background: rgba(35, 165, 90, 0.92);
+  border: 1px solid rgba(134, 239, 172, 0.45);
+  color: #ffffff;
+}
+.ai-scanned-pill.is-rejected {
+  background: rgba(55, 65, 81, 0.92);
+  border-color: rgba(156, 163, 175, 0.4);
+  color: #e5e7eb;
+}
+.ai-scanned-pill.is-manual {
+  background: rgba(88, 101, 242, 0.92);
+  border-color: rgba(199, 203, 255, 0.45);
+  color: #ffffff;
+}
+.ai-scanned-pill.has-unsynced-below {
+  bottom: 32px;
+}
+.ai-scanned-inline-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  background: rgba(35, 165, 90, 0.18);
+  border: 1px solid rgba(35, 165, 90, 0.42);
+  color: #86efac;
+  vertical-align: middle;
+}
+.ai-scanned-inline-tag.is-rejected {
+  background: rgba(148, 163, 184, 0.14);
+  border-color: rgba(148, 163, 184, 0.32);
+  color: #cbd5e1;
+}
+.ai-scanned-inline-tag.is-manual {
+  background: rgba(88, 101, 242, 0.2);
+  border-color: rgba(88, 101, 242, 0.45);
+  color: #c7cbff;
+}
+.ai-filter-chip {
+  border-color: rgba(88, 101, 242, 0.35) !important;
+}
+.ai-filter-chip.active {
+  background: var(--dc-blurple) !important;
+  border-color: var(--dc-blurple) !important;
+  color: #ffffff !important;
+}
+.ai-scan-summary-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: #1a1b1e;
+  border: 1px solid var(--dc-border);
+  font-size: 0.78rem;
+  color: var(--dc-text-sub);
+}
 .ai-verified-pill {
   display: inline-flex;
   align-items: center;

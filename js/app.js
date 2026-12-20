@@ -221,6 +221,7 @@ function listenToCloudRepos() {
     if (val && typeof val === 'object' && window.HyuAiScanner) {
       window.HyuAiScanner.hydrateAiCacheFromCloud(val);
       if (typeof updateStoryHubBadge === 'function') updateStoryHubBadge();
+      if (typeof refreshCurrentRepoAiScanChips === 'function') refreshCurrentRepoAiScanChips();
       if (currentRepo === 'story_hub' && typeof renderStoryHubPage === 'function') renderStoryHubPage();
     }
   }, () => {});
@@ -439,6 +440,7 @@ let currentSort = 'default';
 let currentView = 'grid';
 let showOnlyFav = false;
 let showOnlyUnsyncedYt = false;
+let aiScanFilterMode = 'all'; // 'all' | 'unscanned' | 'scanned'
 let isVerifyingYtRepoSync = false;
 let isPushingBatchToYt = false;
 
@@ -1513,6 +1515,7 @@ function switchRepo(repoKey) {
   currentSort = 'default';
   showOnlyFav = false;
   showOnlyUnsyncedYt = false;
+  aiScanFilterMode = 'all';
   favRepoScope = (repoKey && repoKey !== 'home' && repoKey !== 'story_hub') ? repoKey : 'all';
   bulkDeleteMode = false;
   selectedDeleteIds.clear();
@@ -1608,6 +1611,11 @@ function setupRepoControls() {
     const unsyncedChipHtml = (linkedPid && linkedPid !== 'WL')
       ? `<button class="filter-chip unsynced-yt-chip ${unsyncedCount > 0 ? 'has-items' : ''} ${showOnlyUnsyncedYt ? 'active' : ''}" id="ytUnsyncedFilterBtn" onclick="toggleUnsyncedYtFilter(this)" title="Lọc các video đã lưu trong kho web nhưng chưa có trên Playlist YouTube">⚠️ Chưa lên YT (${unsyncedCount})</button>`
       : '';
+    const aiSum = window.HyuAiScanner ? window.HyuAiScanner.getRepoScanSummary(data) : { scanned: 0, unscanned: data.length };
+    const aiChipsHtml = `
+      <button class="filter-chip ai-filter-chip ${aiScanFilterMode === 'unscanned' ? 'active' : ''}" id="aiUnscannedFilterBtn" onclick="toggleAiScanFilter('unscanned')" title="Ẩn toàn bộ video đã quét bằng AI — chỉ hiện video chưa quét">🤖 Chưa quét AI (${aiSum.unscanned})</button>
+      <button class="filter-chip ai-filter-chip ${aiScanFilterMode === 'scanned' ? 'active' : ''}" id="aiScannedFilterBtn" onclick="toggleAiScanFilter('scanned')" title="Chỉ hiện các video đã được AI quét & đánh dấu">✅ Đã quét AI (${aiSum.scanned})</button>
+    `;
     // Category chips
     tagGroup.innerHTML = `
       <button class="filter-chip active" onclick="setCategory('all', this)">Tất cả thể loại</button>
@@ -1619,6 +1627,7 @@ function setupRepoControls() {
       <button class="filter-chip" onclick="setCategory('satthu', this)">🎯 Sát Thủ</button>
       <button class="filter-chip fav-chip ${showOnlyFav ? 'active' : ''}" id="favFilterBtn" onclick="toggleFavFilter(this)">❤️ Yêu thích (${repoFavCount})</button>
       ${unsyncedChipHtml}
+      ${aiChipsHtml}
     `;
   } else {
     if (groupedBtn) groupedBtn.style.display = 'none';
@@ -1727,6 +1736,8 @@ function renderCurrentRepo() {
       const itemType = item._repoType || meta.type;
       if (itemType === 'video') {
         if (showOnlyUnsyncedYt && !isVideoUnsyncedInRepo(itemId, itemRepoKey)) return false;
+        if (aiScanFilterMode === 'unscanned' && window.HyuAiScanner && window.HyuAiScanner.isVideoAlreadyScanned(itemId)) return false;
+        if (aiScanFilterMode === 'scanned' && (!window.HyuAiScanner || !window.HyuAiScanner.isVideoAlreadyScanned(itemId))) return false;
         if (currentPrimaryFilter !== 'all' && (item.channel || 'Kênh mới') !== currentPrimaryFilter) return false;
 
         if (currentCategory === 'nguthu') {
@@ -1808,6 +1819,10 @@ function renderCurrentRepo() {
     resultInfo.innerHTML = `Đang hiển thị <strong>${filtered.length}</strong> mục yêu thích ${currentFavCategory !== 'all' ? `thuộc mục <strong>${catName}</strong> ` : ''}(<strong>${escapeHtml(scopeName)}</strong>)`;
   } else if (showOnlyUnsyncedYt) {
     resultInfo.innerHTML = `⚠️ Đang hiển thị <strong>${filtered.length}</strong> video <strong>chưa có trên YouTube Playlist</strong> (trong tổng ${data.length} video của kho)`;
+  } else if (aiScanFilterMode === 'unscanned') {
+    resultInfo.innerHTML = `🤖 Đang hiển thị <strong>${filtered.length}</strong> video <strong>chưa quét AI</strong> (đã tự ẩn ${data.length - filtered.length} video đã quét)`;
+  } else if (aiScanFilterMode === 'scanned') {
+    resultInfo.innerHTML = `✅ Đang hiển thị <strong>${filtered.length}</strong> video <strong>đã được AI quét &amp; đánh dấu</strong> (trong tổng ${data.length} video)`;
   } else {
     resultInfo.innerHTML = `Đang hiển thị <strong>${filtered.length}</strong> / ${data.length} ${meta.type === 'video' ? 'video' : 'truyện'}`;
   }
@@ -1849,11 +1864,38 @@ function renderCurrentRepo() {
     `;
   }
 
+  // Helper to build subtle AI-scanned corner / inline badge (keeps outer grid clean without story title clutter!)
+  function buildAiScannedBadgeHtml(vidId, isListMode, hasUnsyncedBelow) {
+    if (!window.HyuAiScanner || !vidId) return '';
+    const st = window.HyuAiScanner.getVideoScanStatus(vidId);
+    if (st === 'unscanned') return '';
+    const cached = window.HyuAiScanner.getCachedResult(vidId);
+    let label = '🤖 AI ✓';
+    let cls = '';
+    let tip = cached && cached.title
+      ? `AI đã quét & xác thực: ${cached.title} (tự bỏ qua khi quét lặp)`
+      : 'AI đã quét & xác thực tên truyện (tự bỏ qua khi quét lặp)';
+    if (st === 'rejected') {
+      label = '🤖 Đã quét';
+      cls = 'is-rejected';
+      tip = 'AI đã quét (không phải tên truyện thật — tự động bỏ qua khi quét tiếp)';
+    } else if (st === 'manual') {
+      label = '📌 Đã ghim';
+      cls = 'is-manual';
+      tip = 'Đã ghim tên truyện thủ công (tự động bỏ qua khi quét tiếp)';
+    }
+    if (isListMode) {
+      return `<span class="ai-scanned-inline-tag ${cls}" title="${escapeAttr(tip)}">${label}</span>`;
+    }
+    return `<span class="ai-scanned-pill ${cls} ${hasUnsyncedBelow ? 'has-unsynced-below' : ''}" title="${escapeAttr(tip)}">${label}</span>`;
+  }
+
   // Create Video Card helper
   function createVideoCard(v, origRank) {
     const targetRepoKey = v._repoKey || (activeFavScope !== 'all' ? activeFavScope : currentRepo);
     const isFav = isItemFavorited(v.vid_id, targetRepoKey);
     const isUnsyncedYt = isVideoUnsyncedInRepo(v.vid_id, targetRepoKey);
+    const aiBadgeHtml = buildAiScannedBadgeHtml(v.vid_id, false, isUnsyncedYt);
     const isSelectedDel = bulkDeleteMode && selectedDeleteIds.has(v.vid_id);
     let rankClass = 'normal';
     if (origRank === 1) rankClass = 'top-1';
@@ -1879,6 +1921,7 @@ function renderCurrentRepo() {
         <button class="fav-btn ${isFav ? 'is-fav' : ''}" title="Lưu yêu thích vào kho này" onclick="toggleFavVideo(event, '${escapeAttr(v.vid_id)}', '${escapeAttr(targetRepoKey)}')">
           ${isFav ? '❤️' : '🤍'}
         </button>
+        ${aiBadgeHtml}
         ${isUnsyncedYt ? `<span class="yt-unsynced-pill" title="Video đã lưu trong kho web nhưng chưa có trong Playlist YouTube">⚠️ Chưa lên YT</span>` : ''}
         <span class="duration-pill ${isEpic}">⏱ ${v.duration}</span>
       </div>
@@ -1967,6 +2010,7 @@ function renderCurrentRepo() {
       <div class="list-thumb"><img src="${v.thumb}" alt="Thumbnail" loading="lazy"></div>
       <div class="list-title">
         ${escapeHtml(v.title)}
+        ${buildAiScannedBadgeHtml(v.vid_id, true, false)}
         ${isUnsyncedYt ? `<span class="yt-unsynced-inline-tag">⚠️ Chưa lên YT</span>` : ''}
         ${isFav ? buildFavCatBadgeHtml(v.vid_id, v) : ''}
       </div>
@@ -6448,12 +6492,44 @@ function handleSortChange(val) {
 function setCategory(cat, btn) {
   currentCategory = cat;
   document.querySelectorAll('#genreTagGroup .filter-chip').forEach(b => {
-    if (b !== document.getElementById('favFilterBtn') && b !== document.getElementById('ytUnsyncedFilterBtn')) {
+    if (
+      b !== document.getElementById('favFilterBtn') &&
+      b !== document.getElementById('ytUnsyncedFilterBtn') &&
+      b !== document.getElementById('aiUnscannedFilterBtn') &&
+      b !== document.getElementById('aiScannedFilterBtn')
+    ) {
       b.classList.remove('active');
     }
   });
   btn.classList.add('active');
   renderCurrentRepo();
+}
+
+function toggleAiScanFilter(mode) {
+  aiScanFilterMode = (aiScanFilterMode === mode) ? 'all' : mode;
+  if (aiScanFilterMode !== 'all') {
+    showOnlyFav = false;
+    document.getElementById('favFilterBtn')?.classList.remove('active');
+  }
+  document.getElementById('aiUnscannedFilterBtn')?.classList.toggle('active', aiScanFilterMode === 'unscanned');
+  document.getElementById('aiScannedFilterBtn')?.classList.toggle('active', aiScanFilterMode === 'scanned');
+  renderCurrentRepo();
+}
+
+function refreshCurrentRepoAiScanChips() {
+  if (!window.HyuAiScanner || !currentRepo || !repoMeta[currentRepo] || repoMeta[currentRepo].type !== 'video') return;
+  const data = getRepoData(currentRepo);
+  const sum = window.HyuAiScanner.getRepoScanSummary(data);
+  const uBtn = document.getElementById('aiUnscannedFilterBtn');
+  if (uBtn) {
+    uBtn.innerText = `🤖 Chưa quét AI (${sum.unscanned})`;
+    uBtn.classList.toggle('active', aiScanFilterMode === 'unscanned');
+  }
+  const sBtn = document.getElementById('aiScannedFilterBtn');
+  if (sBtn) {
+    sBtn.innerText = `✅ Đã quét AI (${sum.scanned})`;
+    sBtn.classList.toggle('active', aiScanFilterMode === 'scanned');
+  }
 }
 
 function resetAllFilters() {
@@ -6469,6 +6545,9 @@ function resetAllFilters() {
   document.getElementById('sortSelect').value = 'default';
   showOnlyFav = false;
   showOnlyUnsyncedYt = false;
+  aiScanFilterMode = 'all';
+  document.getElementById('aiUnscannedFilterBtn')?.classList.remove('active');
+  document.getElementById('aiScannedFilterBtn')?.classList.remove('active');
   resetChannelLiveViewState();
 
   document.querySelectorAll('.sidebar .nav-item').forEach(el => el.classList.remove('active'));
@@ -9132,6 +9211,7 @@ async function triggerModalAiScan(mode = 'text', isAuto = false) {
     });
     persistAiStoryResultToCloud(vid.vid_id, res);
     updateStoryHubBadge();
+    refreshCurrentRepoAiScanChips();
 
     if (sessionId !== currentVideoModalSessionId) return;
     modalAiScanningMode = '';
@@ -9141,6 +9221,7 @@ async function triggerModalAiScan(mode = 'text', isAuto = false) {
     }
     await refreshModalStoryCard(true);
     if (currentRepo === 'story_hub') renderStoryHubPage(true);
+    else if (currentRepo && repoMeta[currentRepo] && repoMeta[currentRepo].type === 'video') renderCurrentRepo();
 
     if (!isAuto) {
       if (res.verified && res.title) {
@@ -9313,6 +9394,58 @@ function sleepAiMs(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
+function getTargetVideosForAiScope(scopeKey) {
+  const allEntries = getAllVideoEntriesForStoryHub();
+  const raw = scopeKey === 'all' ? allEntries : allEntries.filter(e => e.repoKey === scopeKey);
+  const seen = new Set();
+  const out = [];
+  for (const e of raw) {
+    const id = e.video && e.video.vid_id;
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    out.push(e.video);
+  }
+  return out;
+}
+
+function buildAiScanSummaryStripHtml(scopeKey) {
+  if (!window.HyuAiScanner) return '';
+  const vids = getTargetVideosForAiScope(scopeKey);
+  const sum = window.HyuAiScanner.getRepoScanSummary(vids);
+  const pctDone = sum.total > 0 ? Math.round((sum.scanned / sum.total) * 100) : 0;
+  return `
+    <div>
+      📊 Đã quét &amp; đánh dấu: <strong style="color:#86efac;">${sum.scanned} / ${sum.total}</strong> (${pctDone}% — ✅ ${sum.verified} tên thật • ⏭️ ${sum.rejected} loại • 📌 ${sum.manual} ghim)
+      &nbsp;|&nbsp; ⏳ Còn chưa quét: <strong style="color:#fde68a;">${sum.unscanned}</strong> video
+    </div>
+    ${sum.scanned > 0 && !aiBatchState.running ? `<button type="button" class="modal-story-mini-btn" onclick="resetAiScanMarksForScope('${escapeAttr(scopeKey)}')" title="Xóa đánh dấu đã quét AI của phạm vi đang chọn để quét lại từ đầu">♻️ Reset đánh dấu (${sum.scanned})</button>` : ''}
+  `;
+}
+
+function handleAiTargetRepoChange(val) {
+  aiBatchState.targetRepo = val || 'all';
+  const strip = document.getElementById('aiScanSummaryStrip');
+  if (strip) strip.innerHTML = buildAiScanSummaryStripHtml(aiBatchState.targetRepo);
+}
+
+function resetAiScanMarksForScope(scopeKey) {
+  if (!window.HyuAiScanner || aiBatchState.running) return;
+  const vids = getTargetVideosForAiScope(scopeKey);
+  const ids = vids.map(v => v.vid_id).filter(Boolean);
+  const removed = window.HyuAiScanner.clearAiCacheForVideos(ids);
+  ids.forEach(id => {
+    if (isCloudActive && cloudDb) {
+      try { cloudDb.ref('aiStoryCache/' + id).remove().catch(() => {}); } catch (e) {}
+    }
+  });
+  updateStoryHubBadge();
+  refreshCurrentRepoAiScanChips();
+  renderAiScannerModal();
+  if (currentRepo === 'story_hub') renderStoryHubPage();
+  else if (currentRepo && repoMeta[currentRepo] && repoMeta[currentRepo].type === 'video') renderCurrentRepo();
+  showToast(`♻️ Đã xóa đánh dấu AI của ${removed} video để bạn có thể quét lại.`, '🤖');
+}
+
 async function startBatchAiScan() {
   if (!window.HyuAiScanner || aiBatchState.running) return;
   handleAiBatchSettingChange();
@@ -9327,15 +9460,16 @@ async function startBatchAiScan() {
     ? allEntries
     : allEntries.filter(e => e.repoKey === aiBatchState.targetRepo);
 
-  // Dedupe by vid_id
+  // Dedupe by vid_id & strictly skip already-scanned/pinned videos when skipScanned is ON!
   const seen = new Set();
+  let skippedAlreadyCount = 0;
   targets = targets.filter(e => {
     const id = e.video && e.video.vid_id;
     if (!id || seen.has(id)) return false;
     seen.add(id);
-    if (aiBatchState.skipScanned) {
-      if (window.HyuStoryExtractor?.getManualOverride(id)?.title) return false;
-      if (window.HyuAiScanner.getCachedResult(id)) return false;
+    if (aiBatchState.skipScanned && window.HyuAiScanner.isVideoAlreadyScanned(id)) {
+      skippedAlreadyCount++;
+      return false;
     }
     return true;
   });
@@ -9345,7 +9479,7 @@ async function startBatchAiScan() {
   }
 
   if (targets.length === 0) {
-    showToast('✅ Tất cả video trong phạm vi này đều đã được quét hoặc ghim tên rồi!', '🤖');
+    showToast('✅ Tất cả video trong phạm vi này đều đã được quét & đánh dấu rồi (không quét lặp)!', '🤖');
     return;
   }
 
@@ -9361,7 +9495,7 @@ async function startBatchAiScan() {
   aiBatchState.logs = [];
   renderAiScannerModal();
   updateStoryHubBadge();
-  appendAiBatchLog(`Bắt đầu quét ${targets.length} video (chế độ: ${aiBatchState.mode.toUpperCase()})...`, 'info');
+  appendAiBatchLog(`Bắt đầu quét ${targets.length} video mới (${skippedAlreadyCount > 0 ? `đã tự bỏ qua ${skippedAlreadyCount} video đã quét trước đó • ` : ''}chế độ: ${aiBatchState.mode.toUpperCase()})...`, 'info');
 
   for (let i = 0; i < targets.length; i++) {
     while (aiBatchState.paused && !aiBatchState.stopRequested) {
@@ -9379,34 +9513,28 @@ async function startBatchAiScan() {
 
     try {
       const ctx = await fetchVideoContextForAiScan(v);
-      let res;
-      try {
-        res = await window.HyuAiScanner.scanVideoWithGemini({
-          vidId: v.vid_id,
-          title: v.title || '',
-          channel: v.channel || '',
-          description: ctx.description,
-          comments: ctx.comments,
-          ownerChannelId: ctx.ownerChannelId,
-          seconds: v.seconds || 0,
-          mode: aiBatchState.mode
-        });
-      } catch (firstErr) {
-        if (firstErr && firstErr.isRateLimit && !aiBatchState.stopRequested) {
-          appendAiBatchLog(`⏳ Gemini giới hạn tốc độ (429) — nghỉ 5 giây rồi tự thử lại...`, 'skip');
-          await sleepAiMs(5000);
-          res = await window.HyuAiScanner.scanVideoWithGemini({
-            vidId: v.vid_id,
-            title: v.title || '',
-            channel: v.channel || '',
-            description: ctx.description,
-            comments: ctx.comments,
-            ownerChannelId: ctx.ownerChannelId,
-            seconds: v.seconds || 0,
-            mode: aiBatchState.mode
-          });
-        } else {
-          throw firstErr;
+      let res = null;
+      const scanArgs = {
+        vidId: v.vid_id,
+        title: v.title || '',
+        channel: v.channel || '',
+        description: ctx.description,
+        comments: ctx.comments,
+        ownerChannelId: ctx.ownerChannelId,
+        seconds: v.seconds || 0,
+        mode: aiBatchState.mode
+      };
+      // Smart retry for BOTH 429 rate-limit AND 503 "high demand" temporary spikes (up to 2 retries)
+      for (let attempt = 0; attempt <= 2; attempt++) {
+        try {
+          res = await window.HyuAiScanner.scanVideoWithGemini(scanArgs);
+          break;
+        } catch (scanErr) {
+          const canRetry = (scanErr && (scanErr.isRateLimit || scanErr.isTransient)) && attempt < 2 && !aiBatchState.stopRequested;
+          if (!canRetry) throw scanErr;
+          const waitSec = scanErr.isRateLimit ? (5 * (attempt + 1)) : (3.5 * (attempt + 1));
+          appendAiBatchLog(`⏳ Gemini đang bận (${scanErr.isRateLimit ? '429 giới hạn tốc độ' : '503 quá tải tạm thời'}) — nghỉ ${waitSec}s rồi tự thử lại lần ${attempt + 1}/2...`, 'skip');
+          await sleepAiMs(waitSec * 1000);
         }
       }
 
@@ -9416,16 +9544,18 @@ async function startBatchAiScan() {
         appendAiBatchLog(`✅ "${res.title}" ${res.scannedVideo ? '[Xem Video]' : '[Mô tả+Cmt]'}${res.aniList ? ' [✓ AniList]' : ''} ← ${v.title.slice(0, 46)}`, 'ok');
       } else {
         aiBatchState.rejectedCount++;
-        appendAiBatchLog(`⏭️ Loại bỏ (không phải tên truyện thật): ${v.title.slice(0, 52)}`, 'skip');
+        appendAiBatchLog(`⏭️ Đã đánh dấu loại (không phải tên truyện thật): ${v.title.slice(0, 50)}`, 'skip');
       }
     } catch (err) {
+      // Transient/network errors are NOT saved to aiStoryCache -> next scan automatically retries ONLY these failed videos!
       aiBatchState.errorCount++;
-      appendAiBatchLog(`⚠️ Lỗi video ${v.vid_id}: ${err.message || err}`, 'err');
+      appendAiBatchLog(`⚠️ Lỗi tạm video ${v.vid_id} (chưa đánh dấu, đợt sau sẽ tự quét lại): ${err.message || err}`, 'err');
     }
 
     aiBatchState.done = i + 1;
     updateAiBatchProgressDom();
     updateStoryHubBadge();
+    refreshCurrentRepoAiScanChips();
 
     if (i < targets.length - 1 && !aiBatchState.stopRequested) {
       await sleepAiMs(aiBatchState.mode === 'video' ? 1600 : 800);
@@ -9434,12 +9564,13 @@ async function startBatchAiScan() {
 
   aiBatchState.running = false;
   aiBatchState.paused = false;
-  aiBatchState.currentLabel = `Hoàn tất: ${aiBatchState.verifiedCount} tên truyện xác thực • ${aiBatchState.rejectedCount} loại clickbait • ${aiBatchState.errorCount} lỗi`;
+  aiBatchState.currentLabel = `Hoàn tất: ${aiBatchState.verifiedCount} tên truyện xác thực • ${aiBatchState.rejectedCount} đã loại & đánh dấu • ${aiBatchState.errorCount} lỗi tạm (sẽ quét lại đợt sau)`;
   renderAiScannerModal();
   updateStoryHubBadge();
+  refreshCurrentRepoAiScanChips();
   if (currentRepo === 'story_hub') renderStoryHubPage();
-  else if (currentView === 'grouped') renderCurrentRepo();
-  showToast(`🤖 Quét AI xong: giữ lại ${aiBatchState.verifiedCount} tên truyện đã xác thực!`, '📚');
+  else if (currentRepo && repoMeta[currentRepo] && repoMeta[currentRepo].type === 'video') renderCurrentRepo();
+  showToast(`🤖 Quét AI xong: giữ lại ${aiBatchState.verifiedCount} tên truyện & tự đánh dấu ${aiBatchState.verifiedCount + aiBatchState.rejectedCount} video để không quét lặp!`, '📚');
 }
 
 function togglePauseBatchAiScan() {
@@ -9475,9 +9606,13 @@ function renderAiScannerModal() {
   const verifiedAiCount = Object.values(window.HyuAiScanner.getAllAiResults()).filter(x => x && x.verified).length;
   const pct = aiBatchState.total > 0 ? Math.round((aiBatchState.done / aiBatchState.total) * 100) : 0;
 
+  const allScopeSum = window.HyuAiScanner.getRepoScanSummary(getTargetVideosForAiScope('all'));
   const videoRepoOptions = getContentRepoKeys()
     .filter(k => repoMeta[k] && repoMeta[k].type === 'video')
-    .map(k => `<option value="${escapeAttr(k)}" ${aiBatchState.targetRepo === k ? 'selected' : ''}>📂 ${escapeHtml(repoMeta[k].name)} (${getRepoData(k).length})</option>`)
+    .map(k => {
+      const s = window.HyuAiScanner.getRepoScanSummary(getRepoData(k));
+      return `<option value="${escapeAttr(k)}" ${aiBatchState.targetRepo === k ? 'selected' : ''}>📂 ${escapeHtml(repoMeta[k].name)} (còn ${s.unscanned} chưa quét / ${s.total})</option>`;
+    })
     .join('');
 
   const modelLabelMap = {
@@ -9553,8 +9688,8 @@ function renderAiScannerModal() {
       <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; margin-top:12px;">
         <div>
           <label style="display:block; font-size:0.73rem; color:var(--dc-text-muted); margin-bottom:4px;">Kho cần quét:</label>
-          <select id="aiScanRepoSelect" class="select-styled" style="width:100%;" onchange="handleAiBatchSettingChange()" ${aiBatchState.running ? 'disabled' : ''}>
-            <option value="all" ${aiBatchState.targetRepo === 'all' ? 'selected' : ''}>🌐 Tất cả kho video</option>
+          <select id="aiScanRepoSelect" class="select-styled" style="width:100%;" onchange="handleAiTargetRepoChange(this.value)" ${aiBatchState.running ? 'disabled' : ''}>
+            <option value="all" ${aiBatchState.targetRepo === 'all' ? 'selected' : ''}>🌐 Tất cả kho video (còn ${allScopeSum.unscanned} chưa quét / ${allScopeSum.total})</option>
             ${videoRepoOptions}
           </select>
         </div>
@@ -9583,10 +9718,14 @@ function renderAiScannerModal() {
         </div>
       </div>
 
+      <div class="ai-scan-summary-strip" id="aiScanSummaryStrip">
+        ${buildAiScanSummaryStripHtml(aiBatchState.targetRepo)}
+      </div>
+
       <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-top:12px;">
         <label style="display:flex; align-items:center; gap:7px; font-size:0.8rem; color:var(--dc-text-sub); cursor:pointer;">
           <input type="checkbox" id="aiScanSkipChecked" ${aiBatchState.skipScanned ? 'checked' : ''} onchange="handleAiBatchSettingChange()" ${aiBatchState.running ? 'disabled' : ''} style="accent-color:var(--dc-blurple);">
-          <span>Bỏ qua video đã quét / đã ghim tên trước đó</span>
+          <span>Tự động bỏ qua video đã quét / đã ghim (không quét lặp)</span>
         </label>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           ${!aiBatchState.running ? `

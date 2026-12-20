@@ -126,6 +126,54 @@
     persistAiCache();
   }
 
+  function clearAiCacheForVideos(vidIds = []) {
+    let removed = 0;
+    for (const id of vidIds) {
+      if (id && aiStoryCache[id]) {
+        delete aiStoryCache[id];
+        removed++;
+      }
+    }
+    if (removed > 0) persistAiCache();
+    return removed;
+  }
+
+  function getVideoScanStatus(vidId) {
+    if (!vidId) return 'unscanned';
+    if (window.HyuStoryExtractor?.getManualOverride(vidId)?.title) return 'manual';
+    const c = aiStoryCache[vidId];
+    if (!c) return 'unscanned';
+    return c.verified && c.title ? 'verified' : 'rejected';
+  }
+
+  function isVideoAlreadyScanned(vidId) {
+    return getVideoScanStatus(vidId) !== 'unscanned';
+  }
+
+  function getRepoScanSummary(videoList = []) {
+    const seen = new Set();
+    let total = 0, verified = 0, rejected = 0, manual = 0, unscanned = 0;
+    for (const v of videoList) {
+      const id = v && v.vid_id;
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      total++;
+      const st = getVideoScanStatus(id);
+      if (st === 'manual') manual++;
+      else if (st === 'verified') verified++;
+      else if (st === 'rejected') rejected++;
+      else unscanned++;
+    }
+    return {
+      total,
+      scanned: verified + rejected + manual,
+      verified,
+      rejected,
+      manual,
+      unscanned
+    };
+  }
+
   // ---- Rank Comments for Highest Signal (Owner -> Q&A "xin tên" -> Most Liked) ----
   const ASK_NAME_SIGNAL_RE = /xin\s*t[eê]n|t[eê]n\s*(?:truy[eệ]n|b[oộ]|manga|manhua|manhwa|g[iì])|b[oộ]\s*n[aà]y|sauce|name\?|what\s*manga|t[eê]n\s*g[oố]c/i;
 
@@ -298,6 +346,7 @@ Trả về DUY NHẤT 1 JSON hợp lệ theo schema:
       const err = new Error(msg);
       err.httpStatus = res.status;
       err.isRateLimit = (res.status === 429 || /quota|rate|resource_exhausted/i.test(msg));
+      err.isTransient = (res.status === 503 || res.status === 500 || res.status === 502 || res.status === 504 || /high demand|overloaded|temporarily unavailable|try again later|internal error/i.test(msg));
       err.isModelUnavailable = isModelUnavailableError(res.status, msg);
       err.suggestedModel = extractSuggestedModelFromError(msg);
       throw err;
@@ -854,6 +903,10 @@ Trả về DUY NHẤT 1 JSON hợp lệ theo schema:
     hydrateAiCacheFromCloud,
     getAllAiResults,
     clearAiCache,
+    clearAiCacheForVideos,
+    getVideoScanStatus,
+    isVideoAlreadyScanned,
+    getRepoScanSummary,
     runQuickStoryAggregation,
     buildAggregatedStoryCatalog,
     findRelatedVideosForStory,
