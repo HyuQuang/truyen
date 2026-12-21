@@ -9713,6 +9713,18 @@ function clearAiScannerLogs() {
   showToast('🗑️ Đã xóa sạch nhật ký quét AI.', '🗑️');
 }
 
+function withSoftTimeout(promise, ms = 8000, fallbackVal = null) {
+  return new Promise(resolve => {
+    let settled = false;
+    const t = setTimeout(() => { if (!settled) { settled = true; resolve(fallbackVal); } }, ms);
+    Promise.resolve(promise).then(v => {
+      if (!settled) { settled = true; clearTimeout(t); resolve(v); }
+    }).catch(() => {
+      if (!settled) { settled = true; clearTimeout(t); resolve(fallbackVal); }
+    });
+  });
+}
+
 async function fetchVideoContextForAiScan(video) {
   const vidId = video.vid_id;
   let description = video.desc || '';
@@ -9724,34 +9736,32 @@ async function fetchVideoContextForAiScan(video) {
     description = cachedDet.description || description;
     ownerChannelId = cachedDet.channelId || ownerChannelId;
   } else if (ytPublicApiKey || hasValidYouTubeToken()) {
-    try {
-      const res = await ytApiFetchPublic('videos', { part: 'snippet', id: vidId });
-      const sn = res?.items?.[0]?.snippet;
-      if (sn) {
-        description = sn.description || description;
-        ownerChannelId = sn.channelId || ownerChannelId;
-        ytVideoDetailCache.set(vidId, {
-          description,
-          channelId: ownerChannelId,
-          channelTitle: sn.channelTitle || video.channel || ''
-        });
-      }
-    } catch (e) {}
+    const res = await withSoftTimeout(ytApiFetchPublic('videos', { part: 'snippet', id: vidId }), 7500, null);
+    const sn = res?.items?.[0]?.snippet;
+    if (sn) {
+      description = sn.description || description;
+      ownerChannelId = sn.channelId || ownerChannelId;
+      ytVideoDetailCache.set(vidId, {
+        description,
+        channelId: ownerChannelId,
+        channelTitle: sn.channelTitle || video.channel || ''
+      });
+    }
   }
 
   const cachedCmt = ytVideoCommentsCache.get(`${vidId}|relevance`);
   if (cachedCmt && Array.isArray(cachedCmt.threads)) {
     comments = cachedCmt.threads;
   } else if (ytPublicApiKey || hasValidYouTubeToken()) {
-    try {
-      const res = await ytApiFetchPublic('commentThreads', {
-        part: 'snippet,replies',
-        videoId: vidId,
-        maxResults: 40,
-        order: 'relevance',
-        textFormat: 'plainText'
-      });
-      const threads = (res?.items || []).map(item => {
+    const res = await withSoftTimeout(ytApiFetchPublic('commentThreads', {
+      part: 'snippet,replies',
+      videoId: vidId,
+      maxResults: 30,
+      order: 'relevance',
+      textFormat: 'plainText'
+    }), 7500, null);
+    if (res && Array.isArray(res.items)) {
+      const threads = res.items.map(item => {
         const top = item.snippet?.topLevelComment?.snippet || {};
         const replies = (item.replies?.comments || []).map(r => {
           const rs = r.snippet || {};
@@ -9772,7 +9782,7 @@ async function fetchVideoContextForAiScan(video) {
       });
       comments = threads;
       ytVideoCommentsCache.set(`${vidId}|relevance`, { threads, nextPageToken: res?.nextPageToken || '', commentsDisabled: false });
-    } catch (e) {}
+    }
   }
 
   return { description, ownerChannelId, comments };
@@ -9982,10 +9992,11 @@ async function startBatchAiScan() {
     const chunkEntries = targets.slice(idx, idx + stepCount);
 
     if (stepCount > 1) {
-      aiBatchState.currentLabel = `[${idx + 1}–${idx + stepCount}/${targets.length}] Đang gom ${stepCount} video vào 1 lượt AI (tiết kiệm ${stepCount}x quota)...`;
+      aiBatchState.currentLabel = `[${idx + 1}–${idx + stepCount}/${targets.length}] 📡 Đang lấy mô tả & bình luận ${stepCount} video...`;
       updateAiBatchProgressDom();
 
       try {
+        const tFetch0 = performance.now();
         const contexts = await Promise.all(chunkEntries.map(async (entry) => {
           const v = entry.video;
           const ctx = await fetchVideoContextForAiScan(v);
@@ -10000,7 +10011,14 @@ async function startBatchAiScan() {
             _videoRef: v
           };
         }));
+        if (aiBatchState.stopRequested) break;
 
+        const curMod = window.HyuAiScanner.getConfig().model;
+        aiBatchState.currentLabel = `[${idx + 1}–${idx + stepCount}/${targets.length}] 🧠 Đang gửi cụm ${stepCount} video lên Gemini (${curMod})...`;
+        updateAiBatchProgressDom();
+        appendAiBatchLog(`🧠 Đang quét cụm ${idx + 1}–${idx + stepCount} (${stepCount} video • tải YT ${((performance.now() - tFetch0) / 1000).toFixed(1)}s • model: ${curMod})...`, 'info', { model: curMod });
+
+        const tAi0 = performance.now();
         let batchResults = null;
         try {
           batchResults = await runGeminiWithQuotaGuard(
@@ -10008,9 +10026,10 @@ async function startBatchAiScan() {
             `Cụm ${idx + 1}–${idx + stepCount}`
           );
         } catch (bErr) {
-          if (bErr && bErr.abortBatchForQuota) break;
-          if (bErr && bErr.message === 'BATCH_PARSE_FALLBACK') {
-            appendAiBatchLog(`ℹ️ Cụm ${idx + 1}–${idx + stepCount} trả định dạng lạ → tự tách quét từng video...`, 'info');
+          if (bErr && (bErr.abortBatchForQuota || bErr.isAborted)) break;
+          if (bErr && (bErr.message === 'BATCH_PARSE_FALLBACK' || bErr.isTimeout)) {
+            const reasonTxt = bErr.isTimeout ? `phản hồi quá lâu (${bErr.message})` : 'trả định dạng lạ';
+            appendAiBatchLog(`ℹ️ Cụm ${idx + 1}–${idx + stepCount} ${reasonTxt} → tự tách quét từng video cho nhanh!`, 'skip', { code: bErr.httpStatus });
             batchResults = null;
           } else {
             throw bErr;
@@ -10018,6 +10037,7 @@ async function startBatchAiScan() {
         }
 
         if (batchResults && Array.isArray(batchResults)) {
+          appendAiBatchLog(`⚡ Xong cụm ${idx + 1}–${idx + stepCount} trong ${((performance.now() - tAi0) / 1000).toFixed(1)}s`, 'info');
           for (let j = 0; j < contexts.length; j++) {
             const cItem = contexts[j];
             const v = cItem._videoRef;
@@ -10035,7 +10055,7 @@ async function startBatchAiScan() {
                   res = vidRes;
                 }
               } catch (escErr) {
-                if (escErr && escErr.abortBatchForQuota) break;
+                if (escErr && (escErr.abortBatchForQuota || escErr.isAborted)) break;
               }
             }
             if (res) recordOneVideoOutcome(v, res, true);
@@ -10051,7 +10071,7 @@ async function startBatchAiScan() {
           continue;
         }
       } catch (chunkErr) {
-        if (chunkErr && chunkErr.abortBatchForQuota) break;
+        if (chunkErr && (chunkErr.abortBatchForQuota || chunkErr.isAborted)) break;
         aiBatchState.errorCount += chunkEntries.length;
         appendAiBatchLog(`⚠️ Lỗi cụm ${idx + 1}–${idx + stepCount} (chưa đánh dấu, đợt sau sẽ tự quét lại): ${chunkErr.message || chunkErr}`, 'err', { code: chunkErr.httpStatus });
         aiBatchState.done = idx + stepCount;
@@ -10086,7 +10106,7 @@ async function startBatchAiScan() {
         );
         if (res) recordOneVideoOutcome(v, res, false);
       } catch (err) {
-        if (err && err.abortBatchForQuota) break;
+        if (err && (err.abortBatchForQuota || err.isAborted)) break;
         aiBatchState.errorCount++;
         appendAiBatchLog(`⚠️ Lỗi tạm video ${v.vid_id} (chưa đánh dấu, đợt sau sẽ tự quét lại): ${err.message || err}`, 'err', { vidId: v.vid_id, code: err.httpStatus });
       }
@@ -10132,6 +10152,9 @@ function stopBatchAiScan() {
   if (!aiBatchState.running) return;
   aiBatchState.stopRequested = true;
   aiBatchState.paused = false;
+  if (window.HyuAiScanner && typeof window.HyuAiScanner.abortActiveRequests === 'function') {
+    window.HyuAiScanner.abortActiveRequests();
+  }
   updateAiBatchProgressDom();
 }
 

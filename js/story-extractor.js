@@ -485,6 +485,8 @@
     CANCELLED: 'Đã hủy'
   };
 
+  let aniListBackoffUntil = 0;
+
   async function lookupAniList(query) {
     const cleanQ = (query || '').trim();
     if (!cleanQ || cleanQ.length < 3) return null;
@@ -494,15 +496,21 @@
     if (cached && (Date.now() - cached.ts) < ANILIST_TTL_MS) {
       return cached.data || null;
     }
+    if (Date.now() < aniListBackoffUntil) {
+      return null;
+    }
     if (aniListInflight.has(cacheKey)) {
       return aniListInflight.get(cacheKey);
     }
 
     const promise = (async () => {
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 5500) : null;
       try {
         const res = await fetch('https://graphql.anilist.co', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          signal: ctrl ? ctrl.signal : undefined,
           body: JSON.stringify({
             query: `query ($s: String) {
               Media(search: $s, type: MANGA) {
@@ -519,6 +527,10 @@
             variables: { s: cleanQ }
           })
         });
+        if (res.status === 429) {
+          aniListBackoffUntil = Date.now() + 45 * 1000;
+          return null;
+        }
         if (!res.ok) return null;
         const json = await res.json();
         const media = json && json.data && json.data.Media;
@@ -552,6 +564,7 @@
       } catch (e) {
         return null;
       } finally {
+        if (timer) clearTimeout(timer);
         aniListInflight.delete(cacheKey);
       }
     })();
