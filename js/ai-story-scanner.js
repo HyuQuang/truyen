@@ -26,6 +26,10 @@
     'gemini-2.5-flash-lite'
   ];
 
+  const AI_IDB_KEY = 'aiStoryCache';
+  const QUICK_IDB_KEY = 'quickStoryIndex';
+  const LS_AI_CACHE_SOFT_LIMIT = 150000; // Mirror to localStorage only when compact (<= 150KB); IndexedDB holds unlimited!
+
   let geminiApiKey = '';
   let geminiModel = DEFAULT_GEMINI_MODEL;
   let availableModels = [];
@@ -37,6 +41,149 @@
   const activeControllers = new Set();
   const modelsWithoutThinkingConfig = new Set();
   const unavailableModelsSession = new Set();
+  const recentlyClearedAiIds = new Set();
+  const hydratedCallbacks = [];
+  let clearedAllAt = 0;
+
+  const storageState = {
+    idbHydrated: false,
+    idbWriteOk: false,
+    localStorageQuotaHit: false
+  };
+
+  // Coalescing async IndexedDB writer (writes immediately without overlapping transactions!)
+  const idbWriteTrackers = {
+    [AI_IDB_KEY]: { inflight: null, dirty: false },
+    [QUICK_IDB_KEY]: { inflight: null, dirty: false }
+  };
+
+  function sanitizeAniListEntry(al) {
+    if (!al || typeof al !== 'object') return null;
+    const extLinks = Array.isArray(al.externalLinks)
+      ? al.externalLinks
+          .filter(el => el && el.url)
+          .slice(0, 2)
+          .map(el => ({ site: String(el.site || 'Trang gốc').slice(0, 40), url: String(el.url).slice(0, 300) }))
+      : [];
+    return {
+      id: Number.isFinite(Number(al.id)) ? Number(al.id) : null,
+      siteUrl: String(al.siteUrl || '').slice(0, 300),
+      title: String(al.title || '').slice(0, 140),
+      romaji: String(al.romaji || '').slice(0, 140),
+      english: String(al.english || '').slice(0, 140),
+      native: String(al.native || '').slice(0, 140),
+      coverUrl: String(al.coverUrl || '').slice(0, 300),
+      statusLabel: String(al.statusLabel || '').slice(0, 40),
+      chapters: (al.chapters !== null && al.chapters !== undefined && Number.isFinite(Number(al.chapters))) ? Number(al.chapters) : null,
+      externalLinks: extLinks
+    };
+  }
+
+  function sanitizeCacheEntry(payload, fallbackVidId = '') {
+    if (!payload || typeof payload !== 'object') return null;
+    const vidId = String(payload.vidId || fallbackVidId || '').trim();
+    const verified = Boolean(payload.verified);
+    const title = verified ? String(payload.title || '').trim().slice(0, 180) : '';
+    const rawCandidateRaw = String(payload.rawCandidate || '').trim().slice(0, 180);
+    const altNames = Array.isArray(payload.altNames)
+      ? Array.from(new Set(payload.altNames.map(x => String(x || '').trim()).filter(Boolean))).slice(0, 4)
+      : [];
+    const directLinks = Array.isArray(payload.directLinks)
+      ? Array.from(new Set(payload.directLinks.map(x => String(x || '').trim()).filter(Boolean))).slice(0, 4)
+      : [];
+    const conf = ['high', 'medium', 'low'].includes(payload.confidence) ? payload.confidence : (verified ? 'medium' : 'low');
+    const clean = {
+      vidId,
+      title,
+      verified,
+      confidence: conf,
+      evidence: String(payload.evidence || '').trim().slice(0, 160),
+      rejectionReason: verified ? '' : String(payload.rejectionReason || '').trim().slice(0, 140),
+      scannedVideo: Boolean(payload.scannedVideo),
+      model: String(payload.model || geminiModel || DEFAULT_GEMINI_MODEL).slice(0, 64),
+      updatedAt: Number(payload.updatedAt) || Date.now()
+    };
+    if (rawCandidateRaw && rawCandidateRaw !== title) clean.rawCandidate = rawCandidateRaw;
+    if (altNames.length > 0) clean.altNames = altNames;
+    if (directLinks.length > 0) clean.directLinks = directLinks;
+    const cleanAl = sanitizeAniListEntry(payload.aniList);
+    if (cleanAl) clean.aniList = cleanAl;
+    return clean;
+  }
+
+  function triggerIdbWrite(idbKey, getSnapshotFn, legacyLsKey) {
+    const idb = window.HyuIdbStore;
+    if (!idb || !idb.isAvailable()) {
+      // Fallback when IndexedDB is unavailable (e.g. restricted private browser)
+      try {
+        const str = JSON.stringify(getSnapshotFn());
+        const r = idb ? idb.safeLocalStorageSet(legacyLsKey, str) : (() => { localStorage.setItem(legacyLsKey, str); return { ok: true, quotaExceeded: false }; })();
+        if (!r.ok && r.quotaExceeded) storageState.localStorageQuotaHit = true;
+      } catch (e) {
+        storageState.localStorageQuotaHit = true;
+      }
+      return Promise.resolve(false);
+    }
+
+    const tracker = idbWriteTrackers[idbKey];
+    if (tracker.inflight) {
+      tracker.dirty = true;
+      return tracker.inflight;
+    }
+
+    const runLoop = async () => {
+      let lastOk = false;
+      do {
+        tracker.dirty = false;
+        const snap = getSnapshotFn();
+        lastOk = await idb.set(idbKey, snap);
+        if (lastOk) {
+          storageState.idbWriteOk = true;
+          // Reclaim localStorage once IndexedDB safely persists larger payloads!
+          try {
+            const str = JSON.stringify(snap);
+            if (str.length <= LS_AI_CACHE_SOFT_LIMIT) {
+              const r = idb.safeLocalStorageSet(legacyLsKey, str);
+              if (!r.ok && r.quotaExceeded) {
+                storageState.localStorageQuotaHit = true;
+                try { localStorage.removeItem(legacyLsKey); } catch (e2) {}
+              }
+            } else {
+              // Data > 150KB lives durably in IndexedDB (never bloat 5MB localStorage!)
+              try { localStorage.removeItem(legacyLsKey); } catch (e2) {}
+            }
+          } catch (e) {}
+        }
+      } while (tracker.dirty);
+      tracker.inflight = null;
+      return lastOk;
+    };
+
+    tracker.inflight = runLoop();
+    return tracker.inflight;
+  }
+
+  function flushStorage() {
+    const pending = [];
+    for (const k of Object.keys(idbWriteTrackers)) {
+      if (idbWriteTrackers[k].inflight) pending.push(idbWriteTrackers[k].inflight);
+    }
+    return Promise.all(pending);
+  }
+
+  function notifyHydratedListeners(info) {
+    hydratedCallbacks.forEach(cb => {
+      try { cb(info); } catch (e) {}
+    });
+  }
+
+  function onHydrated(cb) {
+    if (typeof cb !== 'function') return;
+    hydratedCallbacks.push(cb);
+    if (storageState.idbHydrated) {
+      try { cb({ source: 'idb', total: Object.keys(aiStoryCache).length }); } catch (e) {}
+    }
+  }
 
   function abortActiveRequests() {
     activeControllers.forEach(c => { try { c.abort(); } catch (e) {} });
@@ -109,11 +256,123 @@
   }
 
   function persistAiCache() {
-    try { localStorage.setItem(AI_CACHE_STORAGE, JSON.stringify(aiStoryCache)); } catch (e) {}
+    return triggerIdbWrite(AI_IDB_KEY, () => ({ ...aiStoryCache }), AI_CACHE_STORAGE);
   }
 
   function persistQuickIndex() {
-    try { localStorage.setItem(QUICK_CACHE_STORAGE, JSON.stringify(quickStoryIndex)); } catch (e) {}
+    return triggerIdbWrite(QUICK_IDB_KEY, () => ({ ...quickStoryIndex }), QUICK_CACHE_STORAGE);
+  }
+
+  // Timestamp-safe merge: newer updatedAt wins; tie-breaker favors verified entries; never resurrects cleared IDs!
+  function mergeAiCacheObject(incomingObj, opts = {}) {
+    const { respectCleared = true } = opts || {};
+    let added = 0;
+    let updated = 0;
+    if (!incomingObj || typeof incomingObj !== 'object') {
+      return { added: 0, updated: 0, total: Object.keys(aiStoryCache).length };
+    }
+    for (const vidId of Object.keys(incomingObj)) {
+      if (!vidId) continue;
+      if (respectCleared && recentlyClearedAiIds.has(vidId)) continue;
+      const rawIn = incomingObj[vidId];
+      if (!rawIn || typeof rawIn !== 'object') continue;
+      const incoming = sanitizeCacheEntry(rawIn, vidId);
+      if (!incoming) continue;
+      const existing = aiStoryCache[vidId];
+      if (!existing) {
+        aiStoryCache[vidId] = incoming;
+        added++;
+      } else {
+        const inTs = Number(incoming.updatedAt) || 0;
+        const exTs = Number(existing.updatedAt) || 0;
+        if (inTs > exTs || (inTs === exTs && incoming.verified && !existing.verified)) {
+          aiStoryCache[vidId] = incoming;
+          updated++;
+        }
+      }
+    }
+    return { added, updated, total: Object.keys(aiStoryCache).length };
+  }
+
+  // Immediately hydrate unlimited IndexedDB cache on startup (~10ms local load even offline!)
+  async function hydrateFromIdb() {
+    const idb = window.HyuIdbStore;
+    if (!idb || !idb.isAvailable()) {
+      storageState.idbHydrated = true;
+      notifyHydratedListeners({ source: 'localStorage', added: 0, updated: 0, total: Object.keys(aiStoryCache).length });
+      return { added: 0, updated: 0, total: Object.keys(aiStoryCache).length };
+    }
+    const readStartedAt = Date.now();
+    const hadLegacyLocalAi = Object.keys(aiStoryCache).length > 0;
+    const hadLegacyLocalQuick = Object.keys(quickStoryIndex).length > 0;
+    const [idbAi, idbQuick] = await Promise.all([
+      idb.get(AI_IDB_KEY),
+      idb.get(QUICK_IDB_KEY)
+    ]);
+
+    let res = { added: 0, updated: 0, total: Object.keys(aiStoryCache).length };
+    if (clearedAllAt < readStartedAt && idbAi && typeof idbAi === 'object') {
+      res = mergeAiCacheObject(idbAi, { respectCleared: true });
+    }
+    if (clearedAllAt < readStartedAt && idbQuick && typeof idbQuick === 'object') {
+      for (const k of Object.keys(idbQuick)) {
+        if (!quickStoryIndex[k] || ((idbQuick[k]?.updatedAt || 0) > (quickStoryIndex[k]?.updatedAt || 0))) {
+          quickStoryIndex[k] = idbQuick[k];
+        }
+      }
+    }
+
+    // If legacy localStorage held items not yet in IndexedDB (first migration!), persist them to IndexedDB & free localStorage!
+    const idbAiCount = (idbAi && typeof idbAi === 'object') ? Object.keys(idbAi).length : 0;
+    if (hadLegacyLocalAi && Object.keys(aiStoryCache).length > idbAiCount) {
+      await persistAiCache();
+    } else if (idbAiCount > 0) {
+      storageState.idbWriteOk = true;
+      // If IndexedDB already holds large cache, clear redundant bloated localStorage copy!
+      try {
+        const lsRaw = localStorage.getItem(AI_CACHE_STORAGE);
+        if (lsRaw && lsRaw.length > LS_AI_CACHE_SOFT_LIMIT) {
+          localStorage.removeItem(AI_CACHE_STORAGE);
+        }
+      } catch (e) {}
+    }
+    const idbQuickCount = (idbQuick && typeof idbQuick === 'object') ? Object.keys(idbQuick).length : 0;
+    if (hadLegacyLocalQuick && Object.keys(quickStoryIndex).length > idbQuickCount) {
+      await persistQuickIndex();
+    }
+
+    storageState.idbHydrated = true;
+    notifyHydratedListeners({ source: 'idb', ...res });
+    return res;
+  }
+
+  hydrateFromIdb();
+
+  // Flush any queued IndexedDB writes when user switches tab or closes page
+  if (typeof window !== 'undefined') {
+    window.addEventListener('pagehide', () => { flushStorage(); });
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') flushStorage();
+      });
+    }
+  }
+
+  function getStorageHealth() {
+    const idbAvail = Boolean(window.HyuIdbStore && window.HyuIdbStore.isAvailable());
+    const allEntries = Object.values(aiStoryCache);
+    const verifiedEntries = allEntries.filter(x => x && x.verified && x.title).length;
+    const lsBytes = window.HyuIdbStore ? window.HyuIdbStore.getLocalStorageApproxBytes() : 0;
+    return {
+      engine: idbAvail ? 'indexeddb' : 'localStorage',
+      idbAvailable: idbAvail,
+      idbHydrated: storageState.idbHydrated,
+      idbWriteOk: storageState.idbWriteOk,
+      localStorageQuotaHit: storageState.localStorageQuotaHit,
+      totalEntries: allEntries.length,
+      verifiedEntries,
+      localStorageApproxKB: Math.round(lsBytes / 1024)
+    };
   }
 
   function isConfigured() {
@@ -148,16 +407,33 @@
     if (!vidId) return;
     if (!payload) {
       delete aiStoryCache[vidId];
+      recentlyClearedAiIds.add(vidId);
     } else {
-      aiStoryCache[vidId] = { ...payload, updatedAt: payload.updatedAt || Date.now() };
+      recentlyClearedAiIds.delete(vidId);
+      const clean = sanitizeCacheEntry({ ...payload, updatedAt: payload.updatedAt || Date.now() }, vidId);
+      if (clean) aiStoryCache[vidId] = clean;
     }
     persistAiCache();
   }
 
   function hydrateAiCacheFromCloud(cloudObj) {
-    if (!cloudObj || typeof cloudObj !== 'object') return;
-    aiStoryCache = { ...aiStoryCache, ...cloudObj };
-    persistAiCache();
+    if (!cloudObj || typeof cloudObj !== 'object') {
+      return { added: 0, updated: 0, total: Object.keys(aiStoryCache).length, localOnlyIds: Object.keys(aiStoryCache) };
+    }
+    const res = mergeAiCacheObject(cloudObj, { respectCleared: true });
+    // Identify any local/IndexedDB scanned entries that are missing from Cloud (or newer locally!) so app can auto-push them
+    const localOnlyIds = [];
+    for (const vidId of Object.keys(aiStoryCache)) {
+      const loc = aiStoryCache[vidId];
+      const cl = cloudObj[vidId];
+      if (!cl || typeof cl !== 'object' || ((Number(loc?.updatedAt) || 0) > (Number(cl?.updatedAt) || 0) + 1000)) {
+        localOnlyIds.push(vidId);
+      }
+    }
+    if (res.added > 0 || res.updated > 0) {
+      persistAiCache();
+    }
+    return { ...res, localOnlyIds };
   }
 
   function getAllAiResults() {
@@ -165,17 +441,26 @@
   }
 
   function clearAiCache(vidId) {
-    if (vidId) delete aiStoryCache[vidId];
-    else aiStoryCache = {};
+    if (vidId) {
+      delete aiStoryCache[vidId];
+      recentlyClearedAiIds.add(vidId);
+    } else {
+      clearedAllAt = Date.now();
+      Object.keys(aiStoryCache).forEach(k => recentlyClearedAiIds.add(k));
+      aiStoryCache = {};
+    }
     persistAiCache();
   }
 
   function clearAiCacheForVideos(vidIds = []) {
     let removed = 0;
     for (const id of vidIds) {
-      if (id && aiStoryCache[id]) {
-        delete aiStoryCache[id];
-        removed++;
+      if (id) {
+        recentlyClearedAiIds.add(id);
+        if (aiStoryCache[id]) {
+          delete aiStoryCache[id];
+          removed++;
+        }
       }
     }
     if (removed > 0) persistAiCache();
@@ -669,7 +954,7 @@ Trả về DUY NHẤT 1 JSON hợp lệ theo schema:
     // Keep ONLY if verified as a genuine story title (confidence high/medium OR AniList matched!)
     const verified = Boolean(plausible && (confidence === 'high' || confidence === 'medium' || Boolean(aniListHit)));
 
-    return {
+    return sanitizeCacheEntry({
       vidId,
       title: verified ? rawName : '',
       rawCandidate: rawName,
@@ -683,7 +968,7 @@ Trả về DUY NHẤT 1 JSON hợp lệ theo schema:
       aniList: aniListHit || null,
       model: model || geminiModel,
       updatedAt: Date.now()
-    };
+    }, vidId);
   }
 
   async function scanVideoWithGemini({
@@ -1160,9 +1445,14 @@ Trả về DUY NHẤT 1 JSON hợp lệ dạng:
     testGeminiApiKey,
     scanVideoWithGemini,
     scanTextBatchWithGemini,
+    sanitizeCacheEntry,
     getCachedResult,
     setCachedResult,
     hydrateAiCacheFromCloud,
+    hydrateFromIdb,
+    flushStorage,
+    onHydrated,
+    getStorageHealth,
     getAllAiResults,
     clearAiCache,
     clearAiCacheForVideos,

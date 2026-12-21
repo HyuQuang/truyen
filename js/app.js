@@ -27,8 +27,95 @@ const firebaseConfig = {
 let cloudDb = null;
 let cloudAuth = null;
 let cloudDataCache = {};
+let cloudReposReceivedFromFirebase = false;
 let isCloudActive = false;
 let cloudPermissionError = false;
+const LS_REPO_SOFT_LIMIT = 60000; // Mirror repos <= 60KB to localStorage; large repos (>60KB) live durably in IndexedDB!
+
+function persistRepoToLocalStore(repoKey, data) {
+  if (!repoKey || !Array.isArray(data)) return Promise.resolve(false);
+  const idb = window.HyuIdbStore;
+  if (idb && idb.isAvailable()) {
+    return idb.set('repo:' + repoKey, data).then(ok => {
+      if (ok) {
+        try {
+          const str = JSON.stringify(data);
+          if (str.length <= LS_REPO_SOFT_LIMIT) {
+            const r = idb.safeLocalStorageSet('hyu_repo_' + repoKey, str);
+            if (!r.ok && r.quotaExceeded) localStorage.removeItem('hyu_repo_' + repoKey);
+          } else {
+            // Reclaim 5MB localStorage budget once IndexedDB confirms durable write!
+            localStorage.removeItem('hyu_repo_' + repoKey);
+          }
+        } catch (e) {}
+      }
+      return ok;
+    });
+  }
+  try { localStorage.setItem('hyu_repo_' + repoKey, JSON.stringify(data)); } catch (e) {}
+  return Promise.resolve(false);
+}
+
+function persistReposBatchToLocalStore(reposMap) {
+  if (!reposMap || typeof reposMap !== 'object') return Promise.resolve(false);
+  const entries = [];
+  for (const k in reposMap) {
+    if (Array.isArray(reposMap[k])) entries.push(['repo:' + k, reposMap[k]]);
+  }
+  if (entries.length === 0) return Promise.resolve(true);
+  const idb = window.HyuIdbStore;
+  if (idb && idb.isAvailable()) {
+    return idb.setMany(entries).then(ok => {
+      if (ok) {
+        for (const [idbKey, arr] of entries) {
+          const rk = idbKey.slice('repo:'.length);
+          try {
+            const str = JSON.stringify(arr);
+            if (str.length <= LS_REPO_SOFT_LIMIT) {
+              const r = idb.safeLocalStorageSet('hyu_repo_' + rk, str);
+              if (!r.ok && r.quotaExceeded) localStorage.removeItem('hyu_repo_' + rk);
+            } else {
+              localStorage.removeItem('hyu_repo_' + rk);
+            }
+          } catch (e) {}
+        }
+      }
+      return ok;
+    });
+  }
+  for (const [idbKey, arr] of entries) {
+    const rk = idbKey.slice('repo:'.length);
+    try { localStorage.setItem('hyu_repo_' + rk, JSON.stringify(arr)); } catch (e) {}
+  }
+  return Promise.resolve(false);
+}
+
+async function hydrateReposFromIdb() {
+  const idb = window.HyuIdbStore;
+  if (!idb || !idb.isAvailable()) return 0;
+  try {
+    const idbRepos = await idb.getAllByPrefix('repo:');
+    if (cloudReposReceivedFromFirebase) return 0;
+    let hydratedCount = 0;
+    for (const k of Object.keys(idbRepos)) {
+      if (Array.isArray(idbRepos[k]) && !Array.isArray(cloudDataCache[k])) {
+        cloudDataCache[k] = idbRepos[k];
+        hydratedCount++;
+      }
+    }
+    if (hydratedCount > 0) {
+      updateNavBadges();
+      renderSidebarRepos();
+      if (typeof refreshCurrentRepoFavChipAndStats === 'function') refreshCurrentRepoFavChipAndStats();
+      renderCurrentRepo();
+      if (typeof renderChannelRail === 'function') renderChannelRail();
+      if (typeof refreshAllAiScanDependentUi === 'function') refreshAllAiScanDependentUi(false);
+    }
+    return hydratedCount;
+  } catch (e) {
+    return 0;
+  }
+}
 let currentAuthUser = null;
 let ytAccessToken = localStorage.getItem('hyu_yt_token') || sessionStorage.getItem('hyu_yt_token') || '';
 let ytTokenExpiresAt = parseInt(localStorage.getItem('hyu_yt_token_exp') || sessionStorage.getItem('hyu_yt_token_exp') || '0', 10);
@@ -174,15 +261,12 @@ function listenToCloudRepos() {
   cloudDb.ref('repos').off();
   cloudDb.ref('repos').on('value', snapshot => {
     cloudPermissionError = false;
+    cloudReposReceivedFromFirebase = true;
     updateCloudStatusBadge('Cloud Online', '#10b981');
     const val = snapshot.val();
     if (val) {
       cloudDataCache = val;
-      for (let k in val) {
-        if (Array.isArray(val[k])) {
-          try { localStorage.setItem('hyu_repo_' + k, JSON.stringify(val[k])); } catch(e){}
-        }
-      }
+      persistReposBatchToLocalStore(val);
       if (typeof pendingLegacyFavIds !== 'undefined' && pendingLegacyFavIds.size > 0) {
         migrateLegacyFavoritesToPerRepo(pendingLegacyFavIds, true);
       }
@@ -193,6 +277,7 @@ function listenToCloudRepos() {
         renderChannelRail();
         scheduleChannelRailHydration(false);
       }
+      if (typeof refreshAllAiScanDependentUi === 'function') refreshAllAiScanDependentUi(false);
     }
   }, err => {
     console.warn('Firebase repos listener error:', err && err.message);
@@ -218,13 +303,34 @@ function listenToCloudRepos() {
   cloudDb.ref('aiStoryCache').off();
   cloudDb.ref('aiStoryCache').on('value', snapshot => {
     const val = snapshot.val();
-    if (val && typeof val === 'object' && window.HyuAiScanner) {
-      window.HyuAiScanner.hydrateAiCacheFromCloud(val);
-      if (typeof updateStoryHubBadge === 'function') updateStoryHubBadge();
-      if (typeof refreshCurrentRepoAiScanChips === 'function') refreshCurrentRepoAiScanChips();
-      if (currentRepo === 'story_hub' && typeof renderStoryHubPage === 'function') renderStoryHubPage();
+    const cloudObj = (val && typeof val === 'object') ? val : {};
+    if (typeof aiCloudSyncState !== 'undefined') {
+      aiCloudSyncState.hydrated = true;
+      aiCloudSyncState.cloudCount = Object.keys(cloudObj).length;
+      aiCloudSyncState.lastError = '';
     }
-  }, () => {});
+    if (window.HyuAiScanner) {
+      const mergeRes = window.HyuAiScanner.hydrateAiCacheFromCloud(cloudObj);
+      // Clear any pending IDs that Cloud now confirms having!
+      if (typeof aiCloudSyncState !== 'undefined' && aiCloudSyncState.pendingIds.size > 0) {
+        for (const pid of Array.from(aiCloudSyncState.pendingIds)) {
+          if (cloudObj[pid]) aiCloudSyncState.pendingIds.delete(pid);
+        }
+      }
+      if (mergeRes && Array.isArray(mergeRes.localOnlyIds) && mergeRes.localOnlyIds.length > 0 && typeof syncLocalAiCacheToCloud === 'function' && !aiCloudSyncState.syncing) {
+        syncLocalAiCacheToCloud(mergeRes.localOnlyIds, true);
+      }
+      if (typeof refreshAllAiScanDependentUi === 'function') {
+        refreshAllAiScanDependentUi(Boolean(mergeRes && (mergeRes.added > 0 || mergeRes.updated > 0)));
+      }
+    }
+  }, err => {
+    console.warn('Firebase aiStoryCache listener error:', err && err.message);
+    if (typeof aiCloudSyncState !== 'undefined') {
+      aiCloudSyncState.lastError = (err && (err.code || err.message)) || 'Không đọc được Cloud aiStoryCache';
+      if (typeof refreshOpenAiScannerModalSafely === 'function') refreshOpenAiScannerModalSafely();
+    }
+  });
 }
 
 // ================== DATA STORE ==================
@@ -952,9 +1058,7 @@ function getRepoData(repoKey) {
 function saveRepoData(repoKey, data, silentToast = false) {
   if (!cloudDataCache) cloudDataCache = {};
   cloudDataCache[repoKey] = data;
-  try {
-    localStorage.setItem('hyu_repo_' + repoKey, JSON.stringify(data));
-  } catch(e) {}
+  persistRepoToLocalStore(repoKey, data);
   updateNavBadges();
   if (typeof renderChannelRail === 'function') renderChannelRail();
 
@@ -3850,6 +3954,7 @@ function confirmDeleteRepo(repoKey) {
     }
     if (favRepoScope === repoKey) favRepoScope = 'all';
     try { localStorage.removeItem('hyu_repo_' + repoKey); } catch(e) {}
+    if (window.HyuIdbStore) window.HyuIdbStore.del('repo:' + repoKey);
     saveDeletedItemIdsToStorageAndCloud();
     if (cloudDb) {
       cloudDb.ref('repos/' + repoKey).remove().catch(() => {});
@@ -6673,6 +6778,7 @@ function resetCurrentVideoRepo() {
     delete deletedItemIdsByRepo[targetKey];
     saveDeletedItemIdsToStorageAndCloud();
     localStorage.removeItem('hyu_repo_' + targetKey);
+    if (window.HyuIdbStore) window.HyuIdbStore.del('repo:' + targetKey);
     if (currentRepo === targetKey) {
       setupRepoControls();
       renderCurrentRepo();
@@ -6691,6 +6797,7 @@ function resetComicsRepo() {
     delete deletedItemIdsByRepo[targetKey];
     saveDeletedItemIdsToStorageAndCloud();
     localStorage.removeItem('hyu_repo_' + targetKey);
+    if (window.HyuIdbStore) window.HyuIdbStore.del('repo:' + targetKey);
     setupRepoControls();
     renderCurrentRepo();
     updateNavBadges();
@@ -9012,6 +9119,14 @@ const aiBatchState = {
   logs: savedAiLogsInit
 };
 
+const aiCloudSyncState = {
+  hydrated: false,
+  cloudCount: 0,
+  pendingIds: new Set(),
+  syncing: false,
+  lastError: ''
+};
+
 function persistAiScannerLogs() {
   try {
     localStorage.setItem(AI_LOGS_STORAGE_KEY, JSON.stringify(aiBatchState.logs.slice(0, 500)));
@@ -9019,15 +9134,135 @@ function persistAiScannerLogs() {
 }
 
 function persistAiStoryResultToCloud(vidId, payload) {
-  if (!vidId || !isCloudActive || !cloudDb) return;
+  if (!vidId) return Promise.resolve(false);
+  if (!isCloudActive || !cloudDb) {
+    if (payload) aiCloudSyncState.pendingIds.add(vidId);
+    return Promise.resolve(false);
+  }
   try {
     const ref = cloudDb.ref('aiStoryCache/' + vidId);
     if (!payload) {
-      ref.remove().catch(() => {});
-    } else {
-      ref.set(payload).catch(() => {});
+      aiCloudSyncState.pendingIds.delete(vidId);
+      return ref.remove().then(() => true).catch(err => {
+        aiCloudSyncState.lastError = (err && (err.code || err.message)) || 'Lỗi xóa Cloud';
+        return false;
+      });
     }
-  } catch (e) {}
+    const clean = (window.HyuAiScanner && typeof window.HyuAiScanner.sanitizeCacheEntry === 'function')
+      ? window.HyuAiScanner.sanitizeCacheEntry(payload, vidId)
+      : JSON.parse(JSON.stringify(payload));
+    aiCloudSyncState.pendingIds.add(vidId);
+    return ref.set(clean).then(() => {
+      aiCloudSyncState.pendingIds.delete(vidId);
+      aiCloudSyncState.lastError = '';
+      return true;
+    }).catch(err => {
+      aiCloudSyncState.lastError = (err && (err.code || err.message)) || 'Lỗi ghi Cloud';
+      console.warn('Firebase aiStoryCache write error for', vidId, err && err.message);
+      return false;
+    });
+  } catch (e) {
+    aiCloudSyncState.pendingIds.add(vidId);
+    aiCloudSyncState.lastError = String(e && e.message || e);
+    return Promise.resolve(false);
+  }
+}
+
+async function syncLocalAiCacheToCloud(specificIds = null, silent = false) {
+  if (!window.HyuAiScanner) return { pushed: 0, failed: 0 };
+  if (!isCloudActive || !cloudDb) {
+    if (!silent) showToast('⚠️ Cloud đang ngoại tuyến — dữ liệu vẫn an toàn trong IndexedDB máy bạn!', '💾');
+    return { pushed: 0, failed: 0 };
+  }
+  if (aiCloudSyncState.syncing) return { pushed: 0, failed: 0 };
+
+  const allLocal = window.HyuAiScanner.getAllAiResults();
+  const targetIds = Array.isArray(specificIds) && specificIds.length > 0
+    ? specificIds.filter(id => Boolean(id && allLocal[id]))
+    : (aiCloudSyncState.pendingIds.size > 0
+        ? Array.from(aiCloudSyncState.pendingIds).filter(id => Boolean(allLocal[id]))
+        : Object.keys(allLocal));
+
+  if (targetIds.length === 0) {
+    if (!silent) showToast('✅ Toàn bộ kết quả AI đã được đồng bộ đầy đủ lên Cloud!', '☁️');
+    return { pushed: 0, failed: 0 };
+  }
+
+  aiCloudSyncState.syncing = true;
+  refreshOpenAiScannerModalSafely();
+  let pushed = 0;
+  let failed = 0;
+  const CHUNK = 80;
+  try {
+    for (let i = 0; i < targetIds.length; i += CHUNK) {
+      const slice = targetIds.slice(i, i + CHUNK);
+      const patch = {};
+      slice.forEach(id => {
+        const clean = window.HyuAiScanner.sanitizeCacheEntry
+          ? window.HyuAiScanner.sanitizeCacheEntry(allLocal[id], id)
+          : JSON.parse(JSON.stringify(allLocal[id]));
+        if (clean) patch[id] = clean;
+      });
+      if (Object.keys(patch).length === 0) continue;
+      try {
+        await cloudDb.ref('aiStoryCache').update(patch);
+        slice.forEach(id => aiCloudSyncState.pendingIds.delete(id));
+        pushed += Object.keys(patch).length;
+        aiCloudSyncState.lastError = '';
+      } catch (err) {
+        failed += Object.keys(patch).length;
+        slice.forEach(id => aiCloudSyncState.pendingIds.add(id));
+        aiCloudSyncState.lastError = (err && (err.code || err.message)) || 'Lỗi đồng bộ batch Cloud';
+        console.warn('Batch aiStoryCache Cloud sync error:', err && err.message);
+        break;
+      }
+    }
+  } finally {
+    aiCloudSyncState.syncing = false;
+    refreshOpenAiScannerModalSafely();
+  }
+
+  if (!silent) {
+    if (failed === 0) {
+      showToast(`☁️ Đã sao lưu đồng bộ ${pushed} kết quả AI lên Cloud thành công!`, '☁️');
+    } else {
+      showToast(`⚠️ Đẩy được ${pushed} video lên Cloud (${failed} lỗi: ${aiCloudSyncState.lastError}) — dữ liệu vẫn an toàn ở IndexedDB!`, '⚠️');
+    }
+  }
+  return { pushed, failed };
+}
+
+function refreshOpenAiScannerModalSafely() {
+  const ov = document.getElementById('aiScannerModalOverlay');
+  if (!ov || !ov.classList.contains('active') || aiBatchState.running) return;
+  const activeEl = document.activeElement;
+  const isTypingKey = activeEl && activeEl.id === 'aiGeminiKeyInput';
+  const typedKeyVal = isTypingKey ? activeEl.value : null;
+  const selStart = isTypingKey ? activeEl.selectionStart : null;
+  const selEnd = isTypingKey ? activeEl.selectionEnd : null;
+
+  renderAiScannerModal();
+
+  if (isTypingKey && typedKeyVal !== null) {
+    const newInp = document.getElementById('aiGeminiKeyInput');
+    if (newInp) {
+      newInp.value = typedKeyVal;
+      newInp.focus();
+      try { if (selStart !== null && selEnd !== null) newInp.setSelectionRange(selStart, selEnd); } catch (e) {}
+    }
+  }
+}
+
+function refreshAllAiScanDependentUi(rerenderVideoGrid = false) {
+  if (typeof updateStoryHubBadge === 'function') updateStoryHubBadge();
+  if (typeof refreshCurrentRepoAiScanChips === 'function') refreshCurrentRepoAiScanChips();
+  if (currentRepo === 'story_hub' && typeof renderStoryHubPage === 'function') {
+    const hasGrid = Boolean(document.getElementById('storyHubResultsArea'));
+    renderStoryHubPage(hasGrid);
+  } else if (rerenderVideoGrid && currentRepo && repoMeta[currentRepo] && repoMeta[currentRepo].type === 'video' && typeof renderCurrentRepo === 'function') {
+    renderCurrentRepo();
+  }
+  refreshOpenAiScannerModalSafely();
 }
 
 function getAllVideoEntriesForStoryHub() {
@@ -9664,15 +9899,20 @@ function setAiLogFilter(kind) {
 
 function buildAiDiagnosticLogText(onlyErrors = false) {
   const q = window.HyuAiScanner ? window.HyuAiScanner.getQuotaStatus() : { dateKey: '', activeModel: '', totalReqToday: 0, requestsByModel: {}, exhausted: {} };
+  const sh = (window.HyuAiScanner && window.HyuAiScanner.getStorageHealth) ? window.HyuAiScanner.getStorageHealth() : null;
   const list = onlyErrors ? aiBatchState.logs.filter(l => l.kind === 'err') : aiBatchState.logs;
   const errTotal = aiBatchState.logs.filter(l => l.kind === 'err').length;
   const okTotal = aiBatchState.logs.filter(l => l.kind === 'ok').length;
+  const storageLine = sh
+    ? `Storage: engine=${sh.engine} (idbHydrated=${sh.idbHydrated}, idbWriteOk=${sh.idbWriteOk}, lsKB=${sh.localStorageApproxKB}KB, lsQuotaHit=${sh.localStorageQuotaHit}) | SavedAI=${sh.totalEntries} (verified=${sh.verifiedEntries}) | Cloud=${aiCloudSyncState.hydrated ? aiCloudSyncState.cloudCount : 'loading'} (pending=${aiCloudSyncState.pendingIds.size}${aiCloudSyncState.lastError ? ', err=' + aiCloudSyncState.lastError : ''})`
+    : '';
   const header = [
     '=== HYU MULTIVERSE — AI STORY SCANNER DIAGNOSTIC LOG ===',
     `ExportedAt: ${new Date().toISOString()}`,
     `ActiveModel: ${q.activeModel} | Mode: ${aiBatchState.mode} | PackSize: ${aiBatchState.packSize} video/req`,
     `QuotaDate: ${q.dateKey} | RequestsToday: ${q.totalReqToday} | PerModel: ${JSON.stringify(q.requestsByModel)}`,
     `ExhaustedModels: ${JSON.stringify(q.exhausted)}`,
+    ...(storageLine ? [storageLine] : []),
     `LogStats: total=${aiBatchState.logs.length}, ok=${okTotal}, err=${errTotal}`,
     '--------------------------------------------------------'
   ];
@@ -9831,11 +10071,16 @@ function resetAiScanMarksForScope(scopeKey) {
   const vids = getTargetVideosForAiScope(scopeKey);
   const ids = vids.map(v => v.vid_id).filter(Boolean);
   const removed = window.HyuAiScanner.clearAiCacheForVideos(ids);
-  ids.forEach(id => {
-    if (isCloudActive && cloudDb) {
-      try { cloudDb.ref('aiStoryCache/' + id).remove().catch(() => {}); } catch (e) {}
+  ids.forEach(id => aiCloudSyncState.pendingIds.delete(id));
+  if (isCloudActive && cloudDb && ids.length > 0) {
+    // Atomic batched multi-path delete (200 keys per update instead of 1,664 individual .remove() calls!)
+    const CHUNK = 200;
+    for (let i = 0; i < ids.length; i += CHUNK) {
+      const patch = {};
+      ids.slice(i, i + CHUNK).forEach(id => { patch[id] = null; });
+      try { cloudDb.ref('aiStoryCache').update(patch).catch(() => {}); } catch (e) {}
     }
-  });
+  }
   updateStoryHubBadge();
   refreshCurrentRepoAiScanChips();
   renderAiScannerModal();
@@ -10125,6 +10370,9 @@ async function startBatchAiScan() {
 
   aiBatchState.running = false;
   aiBatchState.paused = false;
+  if (window.HyuAiScanner && typeof window.HyuAiScanner.flushStorage === 'function') {
+    await window.HyuAiScanner.flushStorage();
+  }
   aiBatchState.currentLabel = aiBatchState.stoppedByQuota
     ? `🛑 Tạm dừng do hết hạn mức ngày: đã lưu ${aiBatchState.verifiedCount} tên truyện & đánh dấu ${aiBatchState.verifiedCount + aiBatchState.rejectedCount} video`
     : `Hoàn tất: ${aiBatchState.verifiedCount} tên truyện xác thực • ${aiBatchState.rejectedCount} đã loại & đánh dấu • ${aiBatchState.errorCount} lỗi tạm (sẽ quét lại đợt sau)`;
@@ -10173,8 +10421,13 @@ function renderAiScannerModal() {
   if (!body || !window.HyuAiScanner) return;
   const cfg = window.HyuAiScanner.getConfig();
   const configured = window.HyuAiScanner.isConfigured();
-  const aiCount = Object.keys(window.HyuAiScanner.getAllAiResults()).length;
-  const verifiedAiCount = Object.values(window.HyuAiScanner.getAllAiResults()).filter(x => x && x.verified).length;
+  const allAiMap = window.HyuAiScanner.getAllAiResults();
+  const aiCount = Object.keys(allAiMap).length;
+  const verifiedAiCount = Object.values(allAiMap).filter(x => x && x.verified).length;
+  // Prune any stale pending Cloud IDs that were cleared locally
+  for (const pid of Array.from(aiCloudSyncState.pendingIds)) {
+    if (!allAiMap[pid]) aiCloudSyncState.pendingIds.delete(pid);
+  }
   const pct = aiBatchState.total > 0 ? Math.round((aiBatchState.done / aiBatchState.total) * 100) : 0;
 
   const allScopeSum = window.HyuAiScanner.getRepoScanSummary(getTargetVideosForAiScope('all'));
@@ -10201,6 +10454,23 @@ function renderAiScannerModal() {
   ).join('');
 
   const qStatus = window.HyuAiScanner.getQuotaStatus ? window.HyuAiScanner.getQuotaStatus() : { totalReqToday: 0, activeModel: cfg.model, exhausted: {}, isActiveExhausted: false };
+  const storageHealth = window.HyuAiScanner.getStorageHealth
+    ? window.HyuAiScanner.getStorageHealth()
+    : { engine: 'localStorage', idbAvailable: false, idbHydrated: true, localStorageQuotaHit: false };
+  const pendingCloudCount = aiCloudSyncState.pendingIds.size;
+  const cloudBadgeText = aiCloudSyncState.syncing
+    ? '<span style="color:#fcd34d;">☁️ Đang đồng bộ lên Cloud...</span>'
+    : (aiCloudSyncState.lastError
+        ? `<span style="color:#fca5a5;">⚠️ Cloud lỗi (${escapeHtml(aiCloudSyncState.lastError)}) — vẫn an toàn trong máy</span>`
+        : (pendingCloudCount > 0
+            ? `<span style="color:#fcd34d;">☁️ Còn ${pendingCloudCount} video chờ đẩy Cloud</span>`
+            : (aiCloudSyncState.hydrated
+                ? `<span style="color:#86efac;">☁️ Cloud đã sao lưu: ${aiCloudSyncState.cloudCount} video</span>`
+                : `<span style="color:var(--dc-text-muted);">☁️ Đang kết nối Cloud...</span>`)));
+  const showCloudSyncBtn = isCloudActive && !aiBatchState.running && !aiCloudSyncState.syncing && (pendingCloudCount > 0 || (aiCloudSyncState.hydrated && aiCount > aiCloudSyncState.cloudCount));
+  const storageEngineTag = storageHealth.engine === 'indexeddb'
+    ? '💾 <strong style="color:#86efac;">IndexedDB (không giới hạn)</strong>'
+    : '💾 localStorage';
   const exhaustedList = Object.entries(qStatus.exhausted || {});
   const quotaBannerHtml = (aiBatchState.stoppedByQuota || qStatus.isActiveExhausted)
     ? `<div style="margin-top:8px; padding:8px 11px; border-radius:7px; background:rgba(239,68,68,0.14); border:1px solid rgba(239,68,68,0.42); color:#fca5a5; font-size:0.76rem; line-height:1.45;">
@@ -10240,8 +10510,9 @@ function renderAiScannerModal() {
         <button type="button" class="btn-action-hero highlight" id="btnSaveTestGeminiKey" style="padding:8px 14px; font-size:0.8rem;" onclick="saveAndTestGeminiApiKey()">✅ Lưu &amp; Kiểm Tra</button>
         ${configured ? `<button type="button" class="btn-action-hero" style="padding:8px 11px; font-size:0.78rem;" onclick="clearSavedGeminiApiKey()" title="Xóa Key khỏi máy này">🗑️</button>` : ''}
       </div>
-      <div id="aiGeminiKeyStatus" style="font-size:0.76rem; color:var(--dc-text-muted); margin-top:6px;">
-        🔒 API Key chỉ lưu cục bộ trong <code>localStorage</code> trình duyệt của bạn — tuyệt đối không tải lên Firebase công khai. Đã lưu kết quả AI của <strong>${aiCount}</strong> video (<strong>${verifiedAiCount}</strong> tên truyện thật).
+      <div id="aiGeminiKeyStatus" style="font-size:0.76rem; color:var(--dc-text-muted); margin-top:6px; line-height:1.5;">
+        🔒 API Key chỉ lưu bảo mật trên máy này (không tải lên Firebase). Đã lưu bền vững trong ${storageEngineTag}: <strong style="color:#fff;">${aiCount}</strong> video (<strong style="color:#86efac;">${verifiedAiCount}</strong> tên truyện thật) • ${cloudBadgeText}
+        ${showCloudSyncBtn ? ` <button type="button" class="modal-story-mini-btn" id="btnSyncAiCloudNow" style="margin-left:6px; padding:2px 8px; font-size:0.72rem;" onclick="syncLocalAiCacheToCloud(null, false)">☁️ Đồng bộ Cloud ngay</button>` : ''}
       </div>
       ${quotaBannerHtml}
     </div>
@@ -10373,6 +10644,12 @@ function renderAiScannerModal() {
 renderSidebarRepos();
 updateNavBadges();
 switchRepo(currentRepo);
+hydrateReposFromIdb();
+if (window.HyuAiScanner && typeof window.HyuAiScanner.onHydrated === 'function') {
+  window.HyuAiScanner.onHydrated(info => {
+    refreshAllAiScanDependentUi(Boolean(info && (info.added > 0 || info.updated > 0)));
+  });
+}
 listenToCloudRepos();
 initFirebaseAuthListener();
 initAutoSyncEngine();
