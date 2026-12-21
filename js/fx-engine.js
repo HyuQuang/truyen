@@ -45,7 +45,7 @@
   let ctx = null;
   let vw = window.innerWidth;
   let vh = window.innerHeight;
-  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+  let dpr = 1; // Cap ambient FX canvas at 1x DPR -> 4x lower GPU fillrate & VRAM with identical soft particles!
 
   let rafId = null;
   let lastFrameTs = 0;
@@ -188,10 +188,12 @@
     if (!canvas) return;
     vw = window.innerWidth;
     vh = window.innerHeight;
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    dpr = 1;
     canvas.width = Math.floor(vw * dpr);
     canvas.height = Math.floor(vh * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cachedSpotlightCard = null;
+    cachedSpotlightRect = null;
     rebuildParticles();
   }
 
@@ -212,8 +214,11 @@
       currentFps = Math.round((fpsFrameCount * 1000) / elapsed);
       fpsFrameCount = 0;
       fpsWindowStart = ts;
-      const fpsEl = document.getElementById('fxStudioFpsBadge');
-      if (fpsEl) fpsEl.textContent = `● ${Math.min(120, currentFps)} FPS`;
+      const pop = document.getElementById('fxStudioPopout');
+      if (pop && pop.classList.contains('active')) {
+        const fpsEl = document.getElementById('fxStudioFpsBadge');
+        if (fpsEl) fpsEl.textContent = `● ${Math.min(120, currentFps)} FPS`;
+      }
       if (prefs.fpsGuard && prefs.particles !== 'off') {
         if (currentFps < 38) {
           lowFpsStreak++;
@@ -382,13 +387,17 @@
     ambientActiveIdx = 1 - ambientActiveIdx;
   }
 
+  let lastAmbientScanTs = 0;
+
   function updateScrollDrivenMotion() {
     scrollRafPending = false;
+    cachedSpotlightCard = null;
+    cachedSpotlightRect = null;
     const y = window.scrollY || 0;
     const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
     const pct = Math.max(0, Math.min(1, y / maxScroll));
 
-    // 1. Scroll Progress Ribbon
+    // 1. Scroll Progress Ribbon (compositor-only scaleX!)
     const ribbon = document.getElementById('scrollProgressRibbon');
     if (ribbon) {
       ribbon.style.transform = `scaleX(${pct.toFixed(4)})`;
@@ -396,30 +405,32 @@
 
     if (!prefs.scrollMotion) return;
 
-    // 2. Multi-depth GPU Parallax elements (Home showcase cards & channel cover)
-    const parallaxEls = document.querySelectorAll('[data-parallax-speed]');
-    for (let i = 0; i < parallaxEls.length; i++) {
-      const el = parallaxEls[i];
-      const speed = parseFloat(el.dataset.parallaxSpeed || '0.2');
-      const baseRot = el.dataset.parallaxRot || '0deg';
-      const offset = Math.round(y * speed * 10) / 10;
-      el.style.transform = `translate3d(0, ${offset}px, 0) rotate(${baseRot})`;
+    // 2. Multi-depth GPU Parallax elements (ONLY active near top Home hero!)
+    if (y < 950) {
+      const parallaxEls = document.querySelectorAll('[data-parallax-speed]');
+      for (let i = 0; i < parallaxEls.length; i++) {
+        const el = parallaxEls[i];
+        const speed = parseFloat(el.dataset.parallaxSpeed || '0.2');
+        const baseRot = el.dataset.parallaxRot || '0deg';
+        const offset = Math.round(y * speed * 10) / 10;
+        el.style.transform = `translate3d(0, ${offset}px, 0) rotate(${baseRot})`;
+      }
     }
 
-    // 3. Subtle Ambient Backdrop vertical drift + crossfade to visible card thumbnail
-    const visibleLayer = document.querySelector('.ambient-art-layer.visible');
-    if (visibleLayer) {
-      const drift = Math.round(-pct * 42);
-      visibleLayer.style.transform = `translate3d(0, ${drift}px, 0) scale(1.06)`;
-    }
-
-    const activeImgs = document.querySelectorAll('#contentDisplayArea .card img, #contentDisplayArea .comic-poster-img, #liveChannelPanelContainer .card img');
-    for (let i = 0; i < activeImgs.length; i++) {
-      const img = activeImgs[i];
-      const r = img.getBoundingClientRect();
-      if (r.top >= 40 && r.top <= window.innerHeight * 0.55 && img.src && img.src.startsWith('http')) {
-        setAmbientArtwork(img.src);
-        break;
+    // 3. Throttled Ambient Backdrop crossfade (max once per 550ms — avoids per-frame getBoundingClientRect reflows!)
+    const now = performance.now();
+    if (now - lastAmbientScanTs >= 550) {
+      lastAmbientScanTs = now;
+      const activeImgs = document.querySelectorAll('#contentDisplayArea .card img, #contentDisplayArea .comic-poster-img, #liveChannelPanelContainer .card img');
+      const maxProbe = Math.min(activeImgs.length, 32);
+      const halfVh = window.innerHeight * 0.55;
+      for (let i = 0; i < maxProbe; i++) {
+        const img = activeImgs[i];
+        const r = img.getBoundingClientRect();
+        if (r.top >= 40 && r.top <= halfVh && img.src && img.src.startsWith('http')) {
+          setAmbientArtwork(img.src);
+          break;
+        }
       }
     }
   }
@@ -468,9 +479,19 @@
     });
   }
 
-  // ---- Cursor Spotlight & Micro 3D Tilt (Event-delegated — zero per-card listeners!) ----
+  // ---- Cursor Spotlight & Micro 3D Tilt (rAF-throttled + cached rect — zero mousemove layout thrashing!) ----
   let activeTiltCard = null;
-  function handleDelegatedMouseMove(e) {
+  let cachedSpotlightCard = null;
+  let cachedSpotlightRect = null;
+  let pendingMouseEvent = null;
+  let mouseRafPending = false;
+
+  function processMouseMoveFrame() {
+    mouseRafPending = false;
+    const e = pendingMouseEvent;
+    if (!e) return;
+    pendingMouseEvent = null;
+
     mouseVx = e.clientX - lastMouseX;
     lastMouseX = e.clientX;
     mouseX = e.clientX;
@@ -480,7 +501,11 @@
     if (!prefs.spotlight) return;
     const card = e.target && e.target.closest && e.target.closest('.card, .comic-card, .portal-card');
     if (card) {
-      const rect = card.getBoundingClientRect();
+      if (card !== cachedSpotlightCard || !cachedSpotlightRect) {
+        cachedSpotlightCard = card;
+        cachedSpotlightRect = card.getBoundingClientRect();
+      }
+      const rect = cachedSpotlightRect;
       const rx = e.clientX - rect.left;
       const ry = e.clientY - rect.top;
       card.style.setProperty('--mx', `${rx.toFixed(0)}px`);
@@ -493,9 +518,21 @@
         card.style.transform = `perspective(700px) rotateX(${(-ny * 2.4).toFixed(2)}deg) rotateY(${(nx * 2.4).toFixed(2)}deg) translateY(-3px)`;
         activeTiltCard = card;
       }
-    } else if (activeTiltCard) {
-      activeTiltCard.style.transform = '';
-      activeTiltCard = null;
+    } else {
+      cachedSpotlightCard = null;
+      cachedSpotlightRect = null;
+      if (activeTiltCard) {
+        activeTiltCard.style.transform = '';
+        activeTiltCard = null;
+      }
+    }
+  }
+
+  function handleDelegatedMouseMove(e) {
+    pendingMouseEvent = e;
+    if (!mouseRafPending) {
+      mouseRafPending = true;
+      requestAnimationFrame(processMouseMoveFrame);
     }
   }
 

@@ -45,14 +45,14 @@ body.fx-no-scroll #ambientVisualBackdrop {
 
 .ambient-art-layer {
   position: absolute;
-  inset: -12%;
+  inset: -6%;
   background-size: cover;
   background-position: center;
-  filter: blur(56px) saturate(1.18);
+  filter: blur(22px) saturate(1.12);
   opacity: 0;
-  transform: translate3d(0, 0, 0) scale(1.06);
-  transition: opacity 0.95s ease;
-  will-change: transform, opacity;
+  transform: scale(1.04);
+  transition: opacity 0.85s ease;
+  will-change: opacity;
 }
 .ambient-art-layer.visible {
   opacity: 0.14;

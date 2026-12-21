@@ -470,8 +470,8 @@ body.channel-rail-collapsed main.main-viewport {
   top: 0;
   height: var(--topbar-height);
   padding: 0 16px;
-  background: rgba(32, 34, 37, 0.92);
-  backdrop-filter: blur(12px);
+  background: rgba(32, 34, 37, 0.97);
+  backdrop-filter: none !important;
   border-bottom: 1px solid var(--dc-border);
   display: flex;
   align-items: center;
@@ -480,8 +480,8 @@ body.channel-rail-collapsed main.main-viewport {
   z-index: 65;
   flex-shrink: 0;
 }
-body[data-theme="ash"] .dc-topbar { background: rgba(49, 51, 56, 0.92); }
-body[data-theme="midnight"] .dc-topbar { background: rgba(20, 21, 30, 0.92); }
+body[data-theme="ash"] .dc-topbar { background: rgba(49, 51, 56, 0.97); }
+body[data-theme="midnight"] .dc-topbar { background: rgba(20, 21, 30, 0.97); }
 
 .dc-topbar-left {
   display: flex;
@@ -901,6 +901,34 @@ body[data-theme="midnight"] .dc-topbar { background: rgba(20, 21, 30, 0.92); }
   position: relative;
   transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.18s ease, background 0.18s ease, box-shadow 0.22s ease !important;
 }
+.list-item {
+  contain: layout style paint;
+}
+.story-group-card,
+.grouped-story-block {
+  contain: layout style paint;
+}
+.ch-member-row {
+  contain: layout style;
+}
+/* Eliminate 160-800+ per-card backdrop-filter GPU readback passes while keeping sharp matte pills */
+.rank-badge,
+.card-del-btn,
+.fav-btn,
+.duration-pill,
+.comic-status-pill,
+.comic-chap-badge,
+.comic-update-time,
+.stat-chip,
+.ai-scanned-pill,
+.yt-unsynced-pill,
+.ch-rail-reopen-btn {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.rank-badge.normal { background: rgba(15, 17, 24, 0.86) !important; }
+.fav-btn { background: rgba(15, 17, 24, 0.84) !important; }
+.card-del-btn { background: rgba(15, 17, 24, 0.86) !important; }
 .card:hover,
 .comic-card:hover {
   background: var(--dc-bg-card-hover) !important;
