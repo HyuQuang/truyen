@@ -2132,6 +2132,144 @@ body.channel-rail-collapsed .fx-studio-popout {
   .ai-mode-grid { grid-template-columns: 1fr; }
 }
 
+/* ================== PER-REPO STORY VAULTS (SIDEBAR SUB-TREE + TOP SHELF) ================== */
+.story-subnav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 2px 0 6px 14px;
+  padding-left: 10px;
+  border-left: 2px solid rgba(255, 255, 255, 0.08);
+}
+.story-subnav-list.collapsed {
+  display: none;
+}
+.story-subnav-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  color: var(--dc-text-sub);
+  font-size: 0.77rem;
+  font-weight: 500;
+  transition: background 0.14s ease, color 0.14s ease;
+  min-width: 0;
+}
+.story-subnav-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
+}
+.story-subnav-item.active {
+  background: rgba(88, 101, 242, 0.22);
+  color: #ffffff;
+  font-weight: 700;
+}
+.story-subnav-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+.story-subnav-icon {
+  font-size: 0.85rem;
+  flex-shrink: 0;
+  line-height: 1;
+}
+.story-subnav-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.story-subnav-badge {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--dc-text-muted);
+  flex-shrink: 0;
+}
+.story-subnav-badge.has-stories {
+  background: rgba(88, 101, 242, 0.24);
+  color: #c7cbff;
+}
+.story-subnav-item.active .story-subnav-badge {
+  background: #5865f2;
+  color: #ffffff;
+}
+
+.story-hub-vaults-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  background: var(--dc-bg-card);
+  border: 1px solid var(--dc-border);
+  border-radius: 10px;
+}
+.story-hub-vaults-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--dc-text-muted);
+  margin-right: 4px;
+}
+.story-vault-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 8px;
+  border: 1px solid var(--dc-border);
+  background: var(--dc-bg-elevated);
+  color: var(--dc-text-sub);
+  font-size: 0.8rem;
+  font-weight: 600;
+  max-width: 215px;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.14s ease;
+}
+.story-vault-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.story-vault-tab:hover {
+  background: var(--dc-bg-card-hover);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+.story-vault-tab.active {
+  background: rgba(88, 101, 242, 0.22);
+  border-color: rgba(88, 101, 242, 0.75);
+  color: #ffffff;
+  box-shadow: 0 2px 10px rgba(88, 101, 242, 0.22);
+}
+.story-vault-count {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.32);
+  color: var(--dc-text-muted);
+}
+.story-vault-tab.has-stories .story-vault-count {
+  color: #c7cbff;
+}
+.story-vault-tab.active .story-vault-count {
+  background: #5865f2;
+  color: #ffffff;
+}
+
 /* ================== RESPONSIVE BREAKPOINTS (1220px & 900px) ================== */
 @media (max-width: 1220px) {
   main.main-viewport {

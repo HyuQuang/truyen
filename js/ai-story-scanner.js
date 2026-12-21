@@ -261,13 +261,11 @@
   }
 
   let catalogCacheVersion = 0;
-  let memoCatalogKey = '';
-  let memoCatalogResult = null;
+  const memoCatalogMap = new Map(); // Up to 16 scoped catalogs (all + per-repo vaults) hot in cache!
 
   function invalidateStoryCatalogMemo() {
     catalogCacheVersion++;
-    memoCatalogKey = '';
-    memoCatalogResult = null;
+    memoCatalogMap.clear();
   }
 
   function persistAiCache() {
@@ -1218,10 +1216,12 @@ Trả về DUY NHẤT 1 JSON hợp lệ dạng:
     const firstId = nEntries > 0 ? (allVideoEntries[0]?.video?.vid_id || '') : '';
     const midId = nEntries > 2 ? (allVideoEntries[nEntries >> 1]?.video?.vid_id || '') : '';
     const lastId = nEntries > 1 ? (allVideoEntries[nEntries - 1]?.video?.vid_id || '') : '';
+    const firstRepo = nEntries > 0 ? (allVideoEntries[0]?.repoKey || '') : '';
+    const lastRepo = nEntries > 1 ? (allVideoEntries[nEntries - 1]?.repoKey || '') : '';
     const ytSize = ytDetailCacheMap && typeof ytDetailCacheMap.size === 'number' ? ytDetailCacheMap.size : 0;
-    const sig = `${catalogCacheVersion}|${nEntries}|${firstId}|${midId}|${lastId}|${ovKeys.length}:${ovMaxTs}|${ytSize}`;
-    if (sig === memoCatalogKey && memoCatalogResult) {
-      return memoCatalogResult;
+    const sig = `${catalogCacheVersion}|${nEntries}|${firstRepo}:${firstId}|${midId}|${lastRepo}:${lastId}|${ovKeys.length}:${ovMaxTs}|${ytSize}`;
+    if (memoCatalogMap.has(sig)) {
+      return memoCatalogMap.get(sig);
     }
 
     // Group map + alias -> groupKey lookup so "Võ Luyện Đỉnh Phong" and "Martial Peak" merge into 1 Story Group!
@@ -1436,8 +1436,11 @@ Trả về DUY NHẤT 1 JSON hợp lệ dạng:
       if (b.verified !== a.verified) return b.verified ? 1 : -1;
       return b.totalSeconds - a.totalSeconds;
     });
-    memoCatalogKey = sig;
-    memoCatalogResult = list;
+    if (memoCatalogMap.size >= 16) {
+      const oldestKey = memoCatalogMap.keys().next().value;
+      if (oldestKey !== undefined) memoCatalogMap.delete(oldestKey);
+    }
+    memoCatalogMap.set(sig, list);
     return list;
   }
 
