@@ -2270,6 +2270,87 @@ body.channel-rail-collapsed .fx-studio-popout {
   color: #ffffff;
 }
 
+/* ================== IN-SITE CHANNEL SORT & FILTER TOOLBAR ================== */
+.ch-sort-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  background: var(--dc-bg-card);
+  border: 1px solid var(--dc-border);
+  border-radius: 10px;
+}
+.ch-sort-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.ch-sort-select {
+  background: var(--dc-bg-input);
+  border: 1px solid var(--dc-border-strong);
+  color: #ffffff;
+  border-radius: 7px;
+  padding: 5px 10px;
+  font-size: 0.77rem;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.14s ease;
+}
+.ch-sort-select:hover,
+.ch-sort-select:focus {
+  border-color: var(--dc-blurple);
+}
+.ch-quick-sort-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 99px;
+  border: 1px solid var(--dc-border);
+  background: var(--dc-bg-elevated);
+  color: var(--dc-text-sub);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.ch-quick-sort-pill:hover {
+  background: var(--dc-bg-card-hover);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.22);
+}
+.ch-quick-sort-pill.active {
+  background: rgba(88, 101, 242, 0.24);
+  border-color: rgba(88, 101, 242, 0.75);
+  color: #ffffff;
+}
+.ch-deep-load-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 7px;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  background: rgba(56, 189, 248, 0.12);
+  color: #7dd3fc;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+.ch-deep-load-btn:hover:not(:disabled) {
+  background: rgba(56, 189, 248, 0.22);
+  border-color: rgba(56, 189, 248, 0.75);
+  color: #ffffff;
+}
+.ch-deep-load-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
 /* ================== RESPONSIVE BREAKPOINTS (1220px & 900px) ================== */
 @media (max-width: 1220px) {
   main.main-viewport {

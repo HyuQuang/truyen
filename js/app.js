@@ -7110,9 +7110,12 @@ let liveAutoRefreshEnabled = localStorage.getItem('hyu_live_auto_refresh') !== '
 
 let activeLiveChannelName = '';
 let activeChannelTab = 'featured'; // 'featured' | 'live' | 'shorts' | 'saved' | 'about'
-let activeLiveChannelSort = 'newest'; // 'newest' | 'views' | 'longest'
+let activeLiveChannelSort = 'newest'; // 'newest' | 'oldest' | 'longest' | 'shortest' | 'views' | 'views-asc' | 'likes' | 'title-asc'
 let activeLiveChannelFilter = 'all'; // 'all' | 'live' | 'unsaved' | 'over1h' | 'shorts'
+let activeLiveChannelDurationFilter = 'all'; // 'all' | 'over50h' | 'over20h' | 'over10h' | 'over3h' | 'over1h' | '10mto1h' | 'under10m'
+let activeLiveChannelDateFilter = 'all'; // 'all' | '7d' | '30d' | '90d' | '1y' | 'older1y'
 let activeLiveChannelSearch = '';
+let isDeepLoadingChannelVideos = false;
 let popoutChannelName = '';
 let popoutAnchorTop = 64;
 let popoutSessionCounter = 0;
@@ -8267,7 +8270,10 @@ async function openFullChannelPageOnWeb(chName) {
   activeChannelTab = (ytPublicApiKey || hasValidYouTubeToken()) ? 'featured' : 'saved';
   activeLiveChannelSort = 'newest';
   activeLiveChannelFilter = 'all';
+  activeLiveChannelDurationFilter = 'all';
+  activeLiveChannelDateFilter = 'all';
   activeLiveChannelSearch = '';
+  isDeepLoadingChannelVideos = false;
   showOnlyFav = false;
 
   // Keep repo channel filter dropdown in sync if active repo contains this channel
@@ -8306,9 +8312,301 @@ function switchActiveChannelTab(tab) {
   }
 }
 
+const CHANNEL_SORT_META = {
+  'newest':    { label: '🆕 Mới đăng nhất (Mới ➔ Cũ)', short: 'Mới ➔ Cũ' },
+  'oldest':    { label: '🕰️ Đăng lâu nhất (Cũ ➔ Mới)', short: 'Cũ ➔ Mới' },
+  'longest':   { label: '⏳ Thời lượng dài nhất (Cao ➔ Thấp)', short: 'Dài ➔ Ngắn' },
+  'shortest':  { label: '⚡ Thời lượng ngắn nhất (Thấp ➔ Cao)', short: 'Ngắn ➔ Dài' },
+  'views':     { label: '🔥 Lượt xem nhiều nhất (Cao ➔ Thấp)', short: 'Xem nhiều nhất' },
+  'views-asc': { label: '👁️ Lượt xem ít nhất (Thấp ➔ Cao)', short: 'Xem ít nhất' },
+  'likes':     { label: '👍 Lượt thích nhiều nhất', short: 'Nhiều thích nhất' },
+  'title-asc': { label: '🔤 Tên video A ➔ Z', short: 'Tên A ➔ Z' }
+};
+
+function matchesChannelDurationFilter(sec, durFilter) {
+  const s = Number(sec) || 0;
+  if (!durFilter || durFilter === 'all') return true;
+  if (durFilter === 'over50h') return s >= 50 * 3600;
+  if (durFilter === 'over20h') return s >= 20 * 3600;
+  if (durFilter === 'over10h') return s >= 10 * 3600;
+  if (durFilter === 'over3h') return s >= 3 * 3600;
+  if (durFilter === 'over1h') return s >= 3600;
+  if (durFilter === '10mto1h') return s >= 600 && s < 3600;
+  if (durFilter === 'under10m') return s > 0 && s < 600;
+  return true;
+}
+
+function matchesChannelDateFilter(publishedAt, dateFilter) {
+  if (!dateFilter || dateFilter === 'all') return true;
+  const ts = publishedAt ? Date.parse(publishedAt) : 0;
+  if (!ts || !Number.isFinite(ts)) return false;
+  const ageDays = (Date.now() - ts) / (24 * 3600 * 1000);
+  if (dateFilter === '7d') return ageDays <= 7;
+  if (dateFilter === '30d') return ageDays <= 30;
+  if (dateFilter === '90d') return ageDays <= 90;
+  if (dateFilter === '1y') return ageDays <= 365;
+  if (dateFilter === 'older1y') return ageDays > 365;
+  return true;
+}
+
+function sortChannelVideos(items, sortKey = activeLiveChannelSort, pinLiveFirst = true) {
+  const list = Array.isArray(items) ? items.slice() : [];
+  const sk = CHANNEL_SORT_META[sortKey] ? sortKey : 'newest';
+  const getPubTs = (v) => {
+    const t = v && v.publishedAt ? Date.parse(v.publishedAt) : 0;
+    return Number.isFinite(t) ? t : 0;
+  };
+  list.sort((a, b) => {
+    // Keep live broadcasts pinned at top ONLY in default newest feed; explicit metric sorts obey the metric strictly!
+    if (pinLiveFirst && sk === 'newest' && Boolean(a.isLiveNow) !== Boolean(b.isLiveNow)) {
+      return a.isLiveNow ? -1 : 1;
+    }
+    if (sk === 'longest') {
+      const diff = (Number(b.seconds) || 0) - (Number(a.seconds) || 0);
+      if (diff !== 0) return diff;
+      return getPubTs(b) - getPubTs(a);
+    }
+    if (sk === 'shortest') {
+      const sa = Number(a.seconds) || 0;
+      const sb = Number(b.seconds) || 0;
+      if (sa === 0 && sb > 0) return 1;
+      if (sb === 0 && sa > 0) return -1;
+      if (sa !== sb) return sa - sb;
+      return getPubTs(b) - getPubTs(a);
+    }
+    if (sk === 'oldest') {
+      const ta = getPubTs(a);
+      const tb = getPubTs(b);
+      if (ta === 0 && tb > 0) return 1;
+      if (tb === 0 && ta > 0) return -1;
+      if (ta !== tb) return ta - tb;
+      return (Number(b.seconds) || 0) - (Number(a.seconds) || 0);
+    }
+    if (sk === 'views') {
+      const diff = (Number(b.viewCount) || 0) - (Number(a.viewCount) || 0);
+      if (diff !== 0) return diff;
+      return getPubTs(b) - getPubTs(a);
+    }
+    if (sk === 'views-asc') {
+      const va = a.viewCount !== null && a.viewCount !== undefined ? Number(a.viewCount) : Number.MAX_SAFE_INTEGER;
+      const vb = b.viewCount !== null && b.viewCount !== undefined ? Number(b.viewCount) : Number.MAX_SAFE_INTEGER;
+      if (va !== vb) return va - vb;
+      return getPubTs(b) - getPubTs(a);
+    }
+    if (sk === 'likes') {
+      const diff = (Number(b.likeCount) || 0) - (Number(a.likeCount) || 0);
+      if (diff !== 0) return diff;
+      return (Number(b.viewCount) || 0) - (Number(a.viewCount) || 0);
+    }
+    if (sk === 'title-asc') {
+      return String(a.title || '').localeCompare(String(b.title || ''), 'vi');
+    }
+    // Default 'newest'
+    const diff = getPubTs(b) - getPubTs(a);
+    if (diff !== 0) return diff;
+    return (Number(b.seconds) || 0) - (Number(a.seconds) || 0);
+  });
+  return list;
+}
+
+function applyChannelFiltersAndSort(items, opts = {}) {
+  const {
+    savedMatcher = null,
+    useQuickFilter = false,
+    useDateFilter = true,
+    pinLiveFirst = true
+  } = opts;
+  const rawQ = activeLiveChannelSearch.trim().toLowerCase();
+  const normQ = rawQ ? stripViAccents(rawQ) : '';
+
+  const filtered = (items || []).filter(v => {
+    if (!v) return false;
+    if (useQuickFilter) {
+      if (activeLiveChannelFilter === 'live' && !v.isLiveNow) return false;
+      if (activeLiveChannelFilter === 'unsaved' && savedMatcher && savedMatcher.has(v)) return false;
+      if (activeLiveChannelFilter === 'over1h' && (v.seconds || 0) < 3600) return false;
+      if (activeLiveChannelFilter === 'shorts' && !v.isShort) return false;
+    }
+    if (!matchesChannelDurationFilter(v.seconds, activeLiveChannelDurationFilter)) return false;
+    if (useDateFilter && !matchesChannelDateFilter(v.publishedAt, activeLiveChannelDateFilter)) return false;
+    if (rawQ) {
+      const tLow = (v.title || '').toLowerCase();
+      if (!tLow.includes(rawQ) && !stripViAccents(tLow).includes(normQ)) return false;
+    }
+    return true;
+  });
+
+  return sortChannelVideos(filtered, activeLiveChannelSort, pinLiveFirst);
+}
+
 function setLiveChannelSort(sortKey) {
+  if (!CHANNEL_SORT_META[sortKey]) return;
   activeLiveChannelSort = sortKey;
   renderActiveChannelPanel();
+  if (activeChannelTab === 'saved') renderSavedVideosForActiveChannel();
+}
+
+function setLiveChannelDurationFilter(durKey) {
+  activeLiveChannelDurationFilter = durKey || 'all';
+  renderActiveChannelPanel();
+  if (activeChannelTab === 'saved') renderSavedVideosForActiveChannel();
+}
+
+function setLiveChannelDateFilter(dateKey) {
+  activeLiveChannelDateFilter = dateKey || 'all';
+  renderActiveChannelPanel();
+  if (activeChannelTab === 'saved') renderSavedVideosForActiveChannel();
+}
+
+function resetLiveChannelFilters() {
+  activeLiveChannelSort = 'newest';
+  activeLiveChannelFilter = 'all';
+  activeLiveChannelDurationFilter = 'all';
+  activeLiveChannelDateFilter = 'all';
+  activeLiveChannelSearch = '';
+  renderActiveChannelPanel();
+  if (activeChannelTab === 'saved') renderSavedVideosForActiveChannel();
+}
+
+async function deepLoadActiveChannelVideos(maxPages = 4) {
+  const chName = activeLiveChannelName;
+  if (!chName || isDeepLoadingChannelVideos || isLoadingMoreChannelLive) return;
+  if (!ytPublicApiKey && !hasValidYouTubeToken()) return;
+  const meta = channelDirCache[chName] || {};
+  const existing = meta.channelId ? liveChannelVideosCache.get(meta.channelId) : null;
+  if (!existing || !existing.nextPageToken) {
+    showToast('✅ Đã tải đủ toàn bộ video của kênh này rồi!', '📺');
+    return;
+  }
+
+  const sessionId = liveChannelSessionCounter;
+  isDeepLoadingChannelVideos = true;
+  isLoadingMoreChannelLive = true;
+  let pagesFetched = 0;
+  let totalAdded = 0;
+
+  const updateDeepBtn = (txt) => {
+    const btn = document.getElementById('btnChannelDeepLoad');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = txt;
+    }
+  };
+
+  try {
+    while (pagesFetched < maxPages) {
+      if (sessionId !== liveChannelSessionCounter || activeLiveChannelName !== chName) break;
+      const curCache = liveChannelVideosCache.get(meta.channelId);
+      if (!curCache || !curCache.nextPageToken) break;
+      updateDeepBtn(`⏳ Đang tải sâu (${curCache.items.length} video)...`);
+      const res = await fetchChannelLiveUploads(chName, { forceRefresh: false, appendNextPage: true, maxResults: 25 });
+      if (!res.ok) break;
+      pagesFetched++;
+      totalAdded += (res.addedItems || []).length;
+      if (!res.nextPageToken) break;
+    }
+  } finally {
+    isDeepLoadingChannelVideos = false;
+    isLoadingMoreChannelLive = false;
+  }
+
+  if (sessionId === liveChannelSessionCounter && activeLiveChannelName === chName) {
+    renderActiveChannelPanel();
+    const curCache = liveChannelVideosCache.get(meta.channelId);
+    const totalNow = curCache ? curCache.items.length : 0;
+    const sortName = CHANNEL_SORT_META[activeLiveChannelSort]?.short || 'Mới nhất';
+    showToast(`⚡ Đã tải thêm +${totalAdded} video (tổng ${totalNow} video) và sắp xếp theo "${sortName}"!`, '📺');
+  }
+}
+
+function buildChannelSortToolbarHtml({ tab, rawTotal = 0, matchedTotal = 0, liveCount = 0, unsavedCount = 0, hasMorePages = false, targetSelectHtml = '' }) {
+  const isSaved = tab === 'saved';
+  const isShorts = tab === 'shorts';
+  const hasActiveFilters = Boolean(
+    activeLiveChannelSearch.trim()
+    || activeLiveChannelDurationFilter !== 'all'
+    || (!isSaved && activeLiveChannelDateFilter !== 'all')
+    || (tab === 'live' && activeLiveChannelFilter !== 'all')
+    || activeLiveChannelSort !== 'newest'
+  );
+
+  const quickSortPills = isSaved
+    ? [
+        { k: 'longest', label: '⏳ Dài ➔ Ngắn' },
+        { k: 'shortest', label: '⚡ Ngắn ➔ Dài' },
+        { k: 'title-asc', label: '🔤 Tên A ➔ Z' }
+      ]
+    : [
+        { k: 'longest', label: '⏳ Dài ➔ Ngắn' },
+        { k: 'shortest', label: '⚡ Ngắn ➔ Dài' },
+        { k: 'newest', label: '🆕 Mới nhất' },
+        { k: 'oldest', label: '🕰️ Cũ nhất' },
+        { k: 'views', label: '🔥 Xem nhiều' }
+      ];
+
+  const sortOptions = isSaved
+    ? ['longest', 'shortest', 'title-asc', 'newest', 'oldest']
+    : ['newest', 'oldest', 'longest', 'shortest', 'views', 'views-asc', 'likes', 'title-asc'];
+
+  const quickFilterRowHtml = tab === 'live' ? `
+    <div class="ch-sort-row">
+      <button type="button" class="yt-sort-pill ${activeLiveChannelFilter === 'all' ? 'active' : ''}" onclick="setLiveChannelFilter('all')" id="chFilterAllBtn">Tất cả (${rawTotal})</button>
+      <button type="button" class="yt-sort-pill ${activeLiveChannelFilter === 'live' ? 'active' : ''}" onclick="setLiveChannelFilter('live')" id="chFilterLiveBtn">🔴 Live (${liveCount})</button>
+      <button type="button" class="yt-sort-pill ${activeLiveChannelFilter === 'unsaved' ? 'active' : ''}" onclick="setLiveChannelFilter('unsaved')" id="chFilterUnsavedBtn">🆕 Chưa lưu (${unsavedCount})</button>
+      <button type="button" class="yt-sort-pill ${activeLiveChannelFilter === 'over1h' ? 'active' : ''}" onclick="setLiveChannelFilter('over1h')">⏳ > 1 Giờ</button>
+      ${hasActiveFilters ? `<button type="button" class="ch-quick-sort-pill" onclick="resetLiveChannelFilters()" title="Đặt lại toàn bộ sắp xếp & bộ lọc">↺ Đặt lại</button>` : ''}
+    </div>
+  ` : '';
+
+  return `
+    <div class="ch-sort-toolbar" id="chSortToolbar">
+      <div class="ch-sort-row">
+        <input type="text" id="chLiveSearchInput" class="yt-comment-search" style="min-width:190px; flex:1; max-width:280px;" placeholder="🔍 Tìm video trong kênh..." value="${escapeAttr(activeLiveChannelSearch)}" oninput="filterLiveChannelVideos(this.value)">
+        <select id="chSortSelect" class="ch-sort-select" onchange="setLiveChannelSort(this.value)" title="Sắp xếp danh sách video của kênh">
+          ${sortOptions.map(k => `<option value="${k}" ${activeLiveChannelSort === k ? 'selected' : ''}>${CHANNEL_SORT_META[k].label}</option>`).join('')}
+        </select>
+        ${!isShorts ? `
+          <select id="chDurationFilterSelect" class="ch-sort-select" onchange="setLiveChannelDurationFilter(this.value)" title="Lọc theo thời lượng video">
+            <option value="all" ${activeLiveChannelDurationFilter === 'all' ? 'selected' : ''}>⏱ Mọi thời lượng</option>
+            <option value="over50h" ${activeLiveChannelDurationFilter === 'over50h' ? 'selected' : ''}>👑 Trên 50 Giờ</option>
+            <option value="over20h" ${activeLiveChannelDurationFilter === 'over20h' ? 'selected' : ''}>🔥 Trên 20 Giờ</option>
+            <option value="over10h" ${activeLiveChannelDurationFilter === 'over10h' ? 'selected' : ''}>⚡ Trên 10 Giờ</option>
+            <option value="over3h" ${activeLiveChannelDurationFilter === 'over3h' ? 'selected' : ''}>📺 Trên 3 Giờ</option>
+            <option value="over1h" ${activeLiveChannelDurationFilter === 'over1h' ? 'selected' : ''}>⏳ Trên 1 Giờ</option>
+            <option value="10mto1h" ${activeLiveChannelDurationFilter === '10mto1h' ? 'selected' : ''}>🎬 10 phút – 1 Giờ</option>
+            <option value="under10m" ${activeLiveChannelDurationFilter === 'under10m' ? 'selected' : ''}>⚡ Dưới 10 phút</option>
+          </select>
+        ` : ''}
+        ${!isSaved ? `
+          <select id="chDateFilterSelect" class="ch-sort-select" onchange="setLiveChannelDateFilter(this.value)" title="Lọc theo ngày đăng video">
+            <option value="all" ${activeLiveChannelDateFilter === 'all' ? 'selected' : ''}>📅 Mọi ngày đăng</option>
+            <option value="7d" ${activeLiveChannelDateFilter === '7d' ? 'selected' : ''}>🆕 7 ngày qua</option>
+            <option value="30d" ${activeLiveChannelDateFilter === '30d' ? 'selected' : ''}>📆 30 ngày qua</option>
+            <option value="90d" ${activeLiveChannelDateFilter === '90d' ? 'selected' : ''}>🗓️ 3 tháng qua</option>
+            <option value="1y" ${activeLiveChannelDateFilter === '1y' ? 'selected' : ''}>📅 Trong 1 năm qua</option>
+            <option value="older1y" ${activeLiveChannelDateFilter === 'older1y' ? 'selected' : ''}>🕰️ Hơn 1 năm trước</option>
+          </select>
+        ` : ''}
+        ${!isSaved && hasMorePages ? `
+          <button type="button" class="ch-deep-load-btn" id="btnChannelDeepLoad" ${isDeepLoadingChannelVideos ? 'disabled' : ''} onclick="deepLoadActiveChannelVideos(4)" title="Tải thêm nhanh +100 video cũ hơn của kênh để xếp Dài nhất / Cũ nhất chuẩn hơn">
+            ⚡ ${isDeepLoadingChannelVideos ? 'Đang tải sâu...' : 'Quét sâu (+100 video)'}
+          </button>
+        ` : ''}
+        ${targetSelectHtml}
+      </div>
+      <div class="ch-sort-row">
+        <span style="font-size:0.72rem; color:var(--dc-text-muted); font-weight:700;">Sắp xếp nhanh:</span>
+        ${quickSortPills.map(p => `
+          <button type="button" class="ch-quick-sort-pill ${activeLiveChannelSort === p.k ? 'active' : ''}" data-ch-sort="${p.k}" onclick="setLiveChannelSort('${p.k}')">${p.label}</button>
+        `).join('')}
+        ${tab !== 'live' && hasActiveFilters ? `<button type="button" class="ch-quick-sort-pill" onclick="resetLiveChannelFilters()">↺ Đặt lại</button>` : ''}
+        <span style="margin-left:auto; font-size:0.74rem; color:var(--dc-text-muted);" id="chSortResultSummary">
+          Hiển thị <strong style="color:#fff;">${matchedTotal}</strong> / ${rawTotal} video
+        </span>
+      </div>
+      ${quickFilterRowHtml}
+    </div>
+  `;
 }
 
 function getSavedVideosForChannel(chName, acrossAll = false) {
@@ -8342,7 +8640,21 @@ function renderSavedVideosForActiveChannel() {
     displayArea.innerHTML = `<div style="padding:36px; text-align:center; color:var(--text-muted);">Không có video đã lưu nào cho kênh này.</div>`;
     return;
   }
-  displayArea.innerHTML = `<div class="live-video-grid">${saved.map((v, idx) => renderLiveVideoCardHtml({ ...v, isSavedInTarget: true }, idx + 1, true)).join('')}</div>`;
+  const effectiveSavedSort = ['longest', 'shortest', 'title-asc', 'newest', 'oldest'].includes(activeLiveChannelSort) ? activeLiveChannelSort : 'longest';
+  const sortedSaved = applyChannelFiltersAndSort(saved, {
+    useQuickFilter: false,
+    useDateFilter: false,
+    pinLiveFirst: false
+  });
+  // When activeLiveChannelSort is 'newest' and saved items lack publishedAt, default saved tab cleanly to longest unless user explicitly picked another sort
+  const finalSaved = (effectiveSavedSort === 'newest' && sortedSaved.every(v => !v.publishedAt))
+    ? sortChannelVideos(sortedSaved, 'longest', false)
+    : sortedSaved;
+  if (finalSaved.length === 0) {
+    displayArea.innerHTML = `<div style="padding:32px; text-align:center; color:var(--text-muted);">Không có video đã lưu nào khớp bộ lọc đang chọn. <button type="button" class="ch-quick-sort-pill" style="margin-left:8px;" onclick="resetLiveChannelFilters()">↺ Đặt lại bộ lọc</button></div>`;
+    return;
+  }
+  displayArea.innerHTML = `<div class="live-video-grid" id="liveChannelSavedGrid">${finalSaved.map((v, idx) => renderLiveVideoCardHtml({ ...v, isSavedInTarget: true }, idx + 1, true)).join('')}</div>`;
 }
 
 function buildTargetRepoSelectOptionsHtml() {
@@ -8371,32 +8683,43 @@ function renderActiveChannelPanel(loadingMsg = '', errorMsg = '') {
 
   const liveCached = meta.channelId ? liveChannelVideosCache.get(meta.channelId) : null;
   const rawLiveItems = liveCached ? liveCached.items : [];
+  const hasMorePages = Boolean(liveCached && liveCached.nextPageToken);
   const savedMatcher = buildSavedVideoMatcher();
-  const shortsItems = rawLiveItems.filter(v => v.isShort);
-  const regularVideos = rawLiveItems.filter(v => !v.isShort);
+  const shortsRawItems = rawLiveItems.filter(v => v.isShort);
   const liveNowItems = rawLiveItems.filter(v => v.isLiveNow);
+  const unsavedLiveCount = rawLiveItems.filter(v => !savedMatcher.has(v)).length;
   const bannerStyle = getChannelBannerStyle(meta, rawLiveItems.length > 0 ? rawLiveItems : savedList);
 
-  // Filter & sort for 'live' tab
-  const lq = activeLiveChannelSearch.toLowerCase().trim();
-  const filteredLive = rawLiveItems.filter(v => {
-    if (activeLiveChannelFilter === 'live' && !v.isLiveNow) return false;
-    if (activeLiveChannelFilter === 'unsaved' && savedMatcher.has(v)) return false;
-    if (activeLiveChannelFilter === 'over1h' && (v.seconds || 0) < 3600) return false;
-    if (activeLiveChannelFilter === 'shorts' && !v.isShort) return false;
-    if (lq && !(v.title || '').toLowerCase().includes(lq)) return false;
-    return true;
-  }).sort((a, b) => {
-    if (a.isLiveNow !== b.isLiveNow) return a.isLiveNow ? -1 : 1;
-    if (activeLiveChannelSort === 'views') return (b.viewCount || 0) - (a.viewCount || 0);
-    if (activeLiveChannelSort === 'longest') return (b.seconds || 0) - (a.seconds || 0);
-    return Date.parse(b.publishedAt || 0) - Date.parse(a.publishedAt || 0);
+  // Unified filtered & sorted lists across ALL 4 video tabs!
+  const filteredFeatured = applyChannelFiltersAndSort(rawLiveItems, {
+    savedMatcher,
+    useQuickFilter: false,
+    useDateFilter: true,
+    pinLiveFirst: true
   });
+  const filteredLive = applyChannelFiltersAndSort(rawLiveItems, {
+    savedMatcher,
+    useQuickFilter: true,
+    useDateFilter: true,
+    pinLiveFirst: true
+  });
+  const filteredShorts = applyChannelFiltersAndSort(shortsRawItems, {
+    savedMatcher,
+    useQuickFilter: false,
+    useDateFilter: true,
+    pinLiveFirst: false
+  });
+  const filteredSavedPreview = applyChannelFiltersAndSort(savedList, {
+    useQuickFilter: false,
+    useDateFilter: false,
+    pinLiveFirst: false
+  });
+  const activeSortShortLabel = CHANNEL_SORT_META[activeLiveChannelSort]?.short || 'Mới ➔ Cũ';
 
   const targetSelectHtml = `
-    <div style="margin-left:auto; display:flex; align-items:center; gap:6px; font-size:0.76rem; color:var(--text-muted);">
+    <div style="margin-left:auto; display:flex; align-items:center; gap:6px; font-size:0.76rem; color:var(--text-muted); flex-shrink:0;">
       <span>Lưu vào:</span>
-      <select id="liveSaveTargetRepoSelect" onchange="changeLiveSaveTargetRepo(this.value)" style="background:rgba(6,10,22,0.9); border:1px solid rgba(56,189,248,0.35); color:#fff; border-radius:7px; padding:4px 8px; font-size:0.76rem;">
+      <select id="liveSaveTargetRepoSelect" onchange="changeLiveSaveTargetRepo(this.value)" style="background:rgba(6,10,22,0.9); border:1px solid rgba(56,189,248,0.35); color:#fff; border-radius:7px; padding:4px 8px; font-size:0.76rem; max-width:185px; text-overflow:ellipsis;">
         ${buildTargetRepoSelectOptionsHtml()}
       </select>
     </div>
@@ -8424,51 +8747,54 @@ function renderActiveChannelPanel(loadingMsg = '', errorMsg = '') {
 
   if (activeChannelTab === 'featured') {
     const popularTop = rawLiveItems.slice().sort((a, b) => (b.viewCount || 0) - (a.viewCount || 0)).slice(0, 6);
+    const hasCustomSortOrFilter = Boolean(activeLiveChannelSort !== 'newest' || activeLiveChannelDurationFilter !== 'all' || activeLiveChannelDateFilter !== 'all' || activeLiveChannelSearch.trim());
     tabBodyHtml = `
-      <div class="live-filter-row">
-        <span style="font-size:0.8rem; color:var(--text-secondary);">✨ Đang xem toàn bộ kênh trực tiếp ngay trên web — cuộn xuống để tải liên tục</span>
-        ${targetSelectHtml}
-      </div>
+      ${buildChannelSortToolbarHtml({
+        tab: 'featured',
+        rawTotal: rawLiveItems.length,
+        matchedTotal: filteredFeatured.length,
+        liveCount: liveNowItems.length,
+        unsavedCount: unsavedLiveCount,
+        hasMorePages,
+        targetSelectHtml
+      })}
       ${loadingMsg ? `<div style="padding:18px; text-align:center; color:var(--primary); font-weight:700;">⏳ ${escapeHtml(loadingMsg)}</div>` : ''}
       ${errorMsg ? `<div style="padding:14px 16px; border-radius:10px; background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.35); color:#fecaca; font-size:0.84rem; margin-bottom:12px;">⚠️ ${escapeHtml(errorMsg)}</div>` : ''}
 
-      ${liveNowItems.length > 0 ? `
+      ${liveNowItems.length > 0 && !hasCustomSortOrFilter ? `
         <div class="ch-section-heading"><span>🔴 Đang Phát Trực Tiếp Ngay Bây Giờ</span></div>
         <div class="live-video-grid">${liveNowItems.map((v, i) => renderLiveVideoCardHtml({ ...v, isSavedInTarget: savedMatcher.has(v) }, i + 1, false)).join('')}</div>
       ` : ''}
 
-      ${popularTop.length > 0 ? `
+      ${popularTop.length > 0 && !hasCustomSortOrFilter ? `
         <div class="ch-section-heading">
           <span>🔥 Video Tiêu Biểu / Nhiều Lượt Xem Nhất</span>
-          <button type="button" class="yt-sort-pill" onclick="switchActiveChannelTab('live')">Lọc &amp; tìm trong kênh →</button>
+          <button type="button" class="yt-sort-pill" onclick="switchActiveChannelTab('live')">Lọc nâng cao &amp; tìm trong kênh →</button>
         </div>
         <div class="live-video-grid">${popularTop.map((v, i) => renderLiveVideoCardHtml({ ...v, isSavedInTarget: savedMatcher.has(v) }, i + 1, false)).join('')}</div>
       ` : ''}
 
       ${rawLiveItems.length > 0 ? `
         <div class="ch-section-heading">
-          <span>🆕 Tất Cả Video Của Kênh (Mới Nhất — Tự Tải Khi Cuộn)</span>
+          <span>🎬 Tất Cả Video Của Kênh (${escapeHtml(activeSortShortLabel)} — Tự Tải Khi Cuộn)</span>
           <span style="font-size:0.75rem; color:var(--text-muted);" id="chFeaturedLoadedCount">Đã tải ${rawLiveItems.length} video</span>
         </div>
-        <div class="live-video-grid" id="liveChannelMainGrid">${rawLiveItems.map((v, i) => renderLiveVideoCardHtml({ ...v, isSavedInTarget: savedMatcher.has(v) }, i + 1, false)).join('')}</div>
+        <div class="live-video-grid" id="liveChannelMainGrid">${filteredFeatured.map((v, i) => renderLiveVideoCardHtml({ ...v, isSavedInTarget: savedMatcher.has(v) }, i + 1, false)).join('')}</div>
+        ${filteredFeatured.length === 0 && !loadingMsg ? `<div id="liveChannelEmptyMsg" style="padding:24px; text-align:center; color:var(--text-muted); font-size:0.86rem;">Chưa có video khớp bộ lọc trong ${rawLiveItems.length} video đã tải.${hasMorePages ? ' Hãy cuộn xuống hoặc bấm "⚡ Quét sâu (+100 video)"!' : ''}</div>` : ''}
         ${buildInfiniteSentinelHtml()}
       ` : (!loadingMsg && !errorMsg ? `<div style="padding:26px; text-align:center; color:var(--text-muted);">Bấm <strong>🔄 Làm mới Live</strong> hoặc chuyển sang tab <strong>📂 Đã Lưu Trong Kho</strong>.</div>` : '')}
     `;
   } else if (activeChannelTab === 'live') {
     tabBodyHtml = `
-      <div class="live-filter-row">
-        <input type="text" class="yt-comment-search" style="min-width:200px;" placeholder="🔍 Tìm video trong kênh..." value="${escapeAttr(activeLiveChannelSearch)}" oninput="filterLiveChannelVideos(this.value)">
-        <button type="button" class="yt-sort-pill ${activeLiveChannelFilter === 'all' ? 'active' : ''}" onclick="setLiveChannelFilter('all')" id="chFilterAllBtn">Tất cả (${rawLiveItems.length})</button>
-        <button type="button" class="yt-sort-pill ${activeLiveChannelFilter === 'live' ? 'active' : ''}" onclick="setLiveChannelFilter('live')" id="chFilterLiveBtn">🔴 Live (${liveNowItems.length})</button>
-        <button type="button" class="yt-sort-pill ${activeLiveChannelFilter === 'unsaved' ? 'active' : ''}" onclick="setLiveChannelFilter('unsaved')" id="chFilterUnsavedBtn">🆕 Chưa lưu (${rawLiveItems.filter(v => !savedMatcher.has(v)).length})</button>
-        <button type="button" class="yt-sort-pill ${activeLiveChannelFilter === 'over1h' ? 'active' : ''}" onclick="setLiveChannelFilter('over1h')">⏳ > 1 Giờ</button>
-        <select onchange="setLiveChannelSort(this.value)" style="background:rgba(6,10,22,0.9); border:1px solid rgba(255,255,255,0.16); color:#fff; border-radius:7px; padding:5px 9px; font-size:0.75rem;">
-          <option value="newest" ${activeLiveChannelSort === 'newest' ? 'selected' : ''}>🆕 Mới nhất</option>
-          <option value="views" ${activeLiveChannelSort === 'views' ? 'selected' : ''}>🔥 Xem nhiều nhất</option>
-          <option value="longest" ${activeLiveChannelSort === 'longest' ? 'selected' : ''}>⏱ Dài nhất</option>
-        </select>
-        ${targetSelectHtml}
-      </div>
+      ${buildChannelSortToolbarHtml({
+        tab: 'live',
+        rawTotal: rawLiveItems.length,
+        matchedTotal: filteredLive.length,
+        liveCount: liveNowItems.length,
+        unsavedCount: unsavedLiveCount,
+        hasMorePages,
+        targetSelectHtml
+      })}
 
       ${loadingMsg ? `<div style="padding:18px; text-align:center; color:var(--primary); font-weight:700; font-size:0.88rem;">⏳ ${escapeHtml(loadingMsg)}</div>` : ''}
       ${errorMsg ? `<div style="padding:14px 16px; border-radius:10px; background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.35); color:#fecaca; font-size:0.84rem; margin-bottom:12px;">⚠️ ${escapeHtml(errorMsg)}</div>` : ''}
@@ -8482,16 +8808,34 @@ function renderActiveChannelPanel(loadingMsg = '', errorMsg = '') {
     `;
   } else if (activeChannelTab === 'shorts') {
     tabBodyHtml = `
-      <div class="live-filter-row">
-        <span style="font-size:0.8rem; color:var(--text-secondary);" id="chShortsSubLabel">⚡ Video ngắn (Shorts) của kênh đã tải (${shortsItems.length})</span>
-        ${targetSelectHtml}
-      </div>
-      <div class="live-video-grid" id="liveChannelMainGrid">${shortsItems.map((v, i) => renderLiveVideoCardHtml({ ...v, isSavedInTarget: savedMatcher.has(v) }, i + 1, false)).join('')}</div>
-      ${shortsItems.length === 0 && !loadingMsg
-        ? `<div id="liveChannelEmptyMsg" style="padding:24px; text-align:center; color:var(--text-muted); font-size:0.85rem;">Chưa thấy video Shorts trong ${rawLiveItems.length} video mới nhất.${liveCached && liveCached.nextPageToken ? ' Cuộn xuống để tự quét thêm lịch sử kênh...' : ''}</div>`
+      ${buildChannelSortToolbarHtml({
+        tab: 'shorts',
+        rawTotal: shortsRawItems.length,
+        matchedTotal: filteredShorts.length,
+        liveCount: 0,
+        unsavedCount: 0,
+        hasMorePages,
+        targetSelectHtml
+      })}
+      <div style="font-size:0.78rem; color:var(--text-secondary); margin-bottom:10px;" id="chShortsSubLabel">⚡ Video ngắn (Shorts) của kênh đã tải (${shortsRawItems.length}) • Đang xếp: <strong style="color:#fff;">${escapeHtml(activeSortShortLabel)}</strong></div>
+      <div class="live-video-grid" id="liveChannelMainGrid">${filteredShorts.map((v, i) => renderLiveVideoCardHtml({ ...v, isSavedInTarget: savedMatcher.has(v) }, i + 1, false)).join('')}</div>
+      ${filteredShorts.length === 0 && !loadingMsg
+        ? `<div id="liveChannelEmptyMsg" style="padding:24px; text-align:center; color:var(--text-muted); font-size:0.85rem;">Chưa thấy video Shorts khớp trong ${rawLiveItems.length} video mới nhất.${liveCached && liveCached.nextPageToken ? ' Cuộn xuống để tự quét thêm lịch sử kênh...' : ''}</div>`
         : ''
       }
       ${buildInfiniteSentinelHtml()}
+    `;
+  } else if (activeChannelTab === 'saved') {
+    tabBodyHtml = `
+      ${buildChannelSortToolbarHtml({
+        tab: 'saved',
+        rawTotal: savedList.length,
+        matchedTotal: filteredSavedPreview.length,
+        liveCount: 0,
+        unsavedCount: 0,
+        hasMorePages: false,
+        targetSelectHtml: ''
+      })}
     `;
   } else if (activeChannelTab === 'about') {
     tabBodyHtml = `
@@ -8554,7 +8898,7 @@ function renderActiveChannelPanel(loadingMsg = '', errorMsg = '') {
             🎬 Tất Cả Video Live ${rawLiveItems.length > 0 ? `(${rawLiveItems.length})` : ''}
           </button>
           <button type="button" class="live-mode-tab ${activeChannelTab === 'shorts' ? 'active-live' : ''}" id="chTabShortsBtn" onclick="switchActiveChannelTab('shorts')">
-            ⚡ Shorts (${shortsItems.length})
+            ⚡ Shorts (${shortsRawItems.length})
           </button>
           <button type="button" class="live-mode-tab ${activeChannelTab === 'saved' ? 'active-saved' : ''}" id="chTabSavedBtn" onclick="switchActiveChannelTab('saved')">
             📂 Đã Lưu Trong Kho (${savedList.length})
@@ -8858,22 +9202,19 @@ async function loadMoreActiveChannelLiveVideos() {
     if (unsavedFilterBtn) unsavedFilterBtn.innerText = `🆕 Chưa lưu (${allItems.filter(v => !savedMatcher.has(v)).length})`;
 
     const gridEl = document.getElementById('liveChannelMainGrid');
-    const canAppendInPlace = gridEl && (activeChannelTab === 'featured' || activeChannelTab === 'shorts' || (activeChannelTab === 'live' && activeLiveChannelSort === 'newest'));
+    const canAppendInPlace = gridEl && activeLiveChannelSort === 'newest';
 
     let appendedMatches = 0;
     if (canAppendInPlace) {
-      const lq = activeLiveChannelSearch.toLowerCase().trim();
-      const matchingNew = added.filter(v => {
-        if (activeChannelTab === 'shorts') return v.isShort;
-        if (activeChannelTab === 'live') {
-          if (activeLiveChannelFilter === 'live' && !v.isLiveNow) return false;
-          if (activeLiveChannelFilter === 'unsaved' && savedMatcher.has(v)) return false;
-          if (activeLiveChannelFilter === 'over1h' && (v.seconds || 0) < 3600) return false;
-          if (activeLiveChannelFilter === 'shorts' && !v.isShort) return false;
-          if (lq && !(v.title || '').toLowerCase().includes(lq)) return false;
+      const matchingNew = applyChannelFiltersAndSort(
+        activeChannelTab === 'shorts' ? added.filter(v => v.isShort) : added,
+        {
+          savedMatcher,
+          useQuickFilter: activeChannelTab === 'live',
+          useDateFilter: true,
+          pinLiveFirst: false
         }
-        return true;
-      });
+      );
       appendedMatches = matchingNew.length;
       if (matchingNew.length > 0) {
         const emptyMsg = document.getElementById('liveChannelEmptyMsg');
@@ -8883,7 +9224,7 @@ async function loadMoreActiveChannelLiveVideos() {
       }
       updateLiveChannelInfiniteSentinel(false, allItems.length, hasMore);
     } else {
-      // Non-chronological sort ('views' or 'longest'): re-render while preserving scroll position
+      // Non-chronological sort ('longest', 'shortest', 'oldest', 'views', 'likes', 'title-asc'): re-render while preserving scroll position!
       const prevY = window.scrollY;
       renderActiveChannelPanel();
       window.scrollTo(0, prevY);
@@ -8913,9 +9254,28 @@ function setLiveChannelFilter(f) {
   renderActiveChannelPanel();
 }
 
+let liveChannelSearchTimer = null;
+
 function filterLiveChannelVideos(q) {
   activeLiveChannelSearch = q || '';
-  renderActiveChannelPanel();
+  if (liveChannelSearchTimer) clearTimeout(liveChannelSearchTimer);
+  const runSearch = () => {
+    liveChannelSearchTimer = null;
+    const activeEl = document.activeElement;
+    const keepFocus = activeEl && activeEl.id === 'chLiveSearchInput';
+    const caretPos = keepFocus ? activeEl.selectionStart : null;
+    renderActiveChannelPanel();
+    if (activeChannelTab === 'saved') renderSavedVideosForActiveChannel();
+    if (keepFocus) {
+      const newInp = document.getElementById('chLiveSearchInput');
+      if (newInp) {
+        newInp.focus();
+        try { if (caretPos !== null) newInp.setSelectionRange(caretPos, caretPos); } catch (e) {}
+      }
+    }
+  };
+  if (!activeLiveChannelSearch.trim()) runSearch();
+  else liveChannelSearchTimer = setTimeout(runSearch, 140);
 }
 
 function openLiveVideoInModal(vidId) {
