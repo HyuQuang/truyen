@@ -4,7 +4,7 @@
    - Online: always fetches latest GitHub Pages updates immediately
    - Offline: serves cached App Shell cleanly while IndexedDB loads all repos & AI data
    ========================================================================== */
-const CACHE_NAME = 'hyu-multiverse-pwa-v2';
+const CACHE_NAME = 'hyu-multiverse-pwa-v3';
 
 const APP_SHELL_ASSETS = [
   './',
@@ -59,10 +59,10 @@ self.addEventListener('fetch', (event) => {
   // Strictly handle same-origin assets ONLY (never intercept Firebase/YouTube/Gemini/AniList/OAuth!)
   if (url.origin !== self.location.origin) return;
 
-  // Navigation requests (HTML): Network-First -> fallback to cached ./index.html offline
+  // Navigation requests (HTML): Network-First (bypass stale HTTP cache) -> fallback to cached ./index.html offline
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-cache' })
         .then((res) => {
           if (res && res.ok) {
             const copy = res.clone();
@@ -95,9 +95,9 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-First for JS / CSS / JSON data so new GitHub Pages deploys apply immediately!
+  // Network-First (bypass stale HTTP cache) for JS / CSS / JSON data so new GitHub Pages deploys apply immediately!
   event.respondWith(
-    fetch(req)
+    fetch(req, { cache: 'no-cache' })
       .then((res) => {
         if (res && res.ok) {
           const copy = res.clone();

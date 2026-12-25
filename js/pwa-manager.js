@@ -290,6 +290,7 @@
   // Native Android Hardware Back Button Bridge (closes open modals -> channel view -> returns home before exiting!)
   function handleNativeBack() {
     const modalClosers = [
+      ['mobileRepoPickerOverlay', () => typeof closeMobileRepoPicker === 'function' && closeMobileRepoPicker()],
       ['pwaInstallModalOverlay', () => closePwaInstallModal()],
       ['aiScannerModalOverlay', () => typeof closeAiScannerModal === 'function' && closeAiScannerModal()],
       ['modalVideoOverlay', () => typeof closeVideoModal === 'function' && closeVideoModal()],

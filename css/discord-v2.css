@@ -2489,6 +2489,79 @@ body.is-native-android-app #btnMobileInstallApp {
   box-shadow: 0 0 0 2px #141518;
 }
 
+/* Mobile 1-Tap Repo Picker Sheet */
+.mobile-picker-sec-label {
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--dc-text-muted);
+  margin-bottom: 6px;
+}
+.mobile-picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mobile-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--dc-bg-card);
+  border: 1px solid var(--dc-border);
+  color: var(--dc-text);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+.mobile-picker-row:hover {
+  background: var(--dc-bg-card-hover);
+}
+.mobile-picker-row.active {
+  background: rgba(88, 101, 242, 0.2);
+  border-color: rgba(88, 101, 242, 0.7);
+}
+.mobile-picker-icon {
+  font-size: 1.25rem;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.mobile-picker-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mobile-picker-name {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mobile-picker-sub {
+  font-size: 0.72rem;
+  color: var(--dc-text-muted);
+}
+.mobile-picker-count {
+  font-size: 0.74rem;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #c7cbff;
+  flex-shrink: 0;
+}
+.mobile-picker-row.active .mobile-picker-count {
+  background: var(--dc-blurple);
+  color: #ffffff;
+}
+
 /* ================== RESPONSIVE BREAKPOINTS (1220px & 900px) ================== */
 @media (max-width: 1220px) {
   main.main-viewport {
@@ -2852,6 +2925,47 @@ body.is-native-android-app #btnMobileInstallApp {
     max-width: none !important;
     min-width: 0 !important;
     flex: 1 1 calc(50% - 4px) !important;
+  }
+
+  /* Compact Favorites Panel + 1-Row Swipeable Repo/Category Pills on Mobile */
+  .fav-categories-panel {
+    padding: 12px !important;
+    margin-bottom: 12px !important;
+  }
+  .fav-panel-header {
+    gap: 8px !important;
+    margin-bottom: 10px !important;
+  }
+  .fav-panel-icon {
+    width: 34px !important;
+    height: 34px !important;
+    font-size: 1rem !important;
+  }
+  .fav-panel-title h3 {
+    font-size: 0.96rem !important;
+  }
+  .fav-panel-title p {
+    font-size: 0.74rem !important;
+  }
+  .fav-repo-tabs,
+  .fav-cat-tabs {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 6px !important;
+    padding-bottom: 2px !important;
+  }
+  .fav-repo-tabs::-webkit-scrollbar,
+  .fav-cat-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .fav-repo-tab-btn,
+  .fav-tab-btn {
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
+    max-width: 210px !important;
   }
 
   /* In-Site Channel Page & Sort Toolbar on Mobile */

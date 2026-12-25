@@ -963,7 +963,9 @@ function setFavRepoScope(scopeKey) {
 
 function toggleFavRepoScope() {
   if (favRepoScope === 'all') {
-    favRepoScope = (currentRepo && currentRepo !== 'home') ? currentRepo : (getContentRepoKeys()[0] || 'all');
+    favRepoScope = (currentRepo && currentRepo !== 'home' && currentRepo !== 'story_hub' && repoMeta[currentRepo])
+      ? currentRepo
+      : (getContentRepoKeys()[0] || 'all');
   } else {
     favRepoScope = 'all';
   }
@@ -1607,7 +1609,94 @@ function updateDiscordTopbar() {
   syncGuildRailActive();
 }
 
+let lastVisitedVideoRepoKey = '';
+try { lastVisitedVideoRepoKey = localStorage.getItem('hyu_last_video_repo') || ''; } catch (e) {}
+
+function getSafeFallbackRepoKey(preferredType = null) {
+  const keys = getContentRepoKeys();
+  if (preferredType) {
+    const match = keys.find(k => repoMeta[k] && repoMeta[k].type === preferredType);
+    if (match) return match;
+  }
+  if (keys.length > 0 && repoMeta[keys[0]]) return keys[0];
+  return 'home';
+}
+
+function getSafeRepoMeta(repoKey) {
+  if (repoKey && repoKey !== 'home' && repoKey !== 'story_hub' && repoMeta[repoKey]) {
+    return repoMeta[repoKey];
+  }
+  const fallbackKey = getSafeFallbackRepoKey('video');
+  if (fallbackKey && repoMeta[fallbackKey]) return repoMeta[fallbackKey];
+  return { name: 'Kho Video', type: 'video', icon: '🎬', desc: '' };
+}
+
+function openMobileRepoPicker(highlightType = 'video') {
+  const ov = document.getElementById('mobileRepoPickerOverlay');
+  const body = document.getElementById('mobileRepoPickerBody');
+  if (!ov || !body) return;
+  closeMobileSidebar();
+  if (typeof closeChannelRailDrawer === 'function') closeChannelRailDrawer();
+
+  const keys = getContentRepoKeys();
+  const videoKeys = keys.filter(k => repoMeta[k] && repoMeta[k].type === 'video');
+  const comicKeys = keys.filter(k => repoMeta[k] && repoMeta[k].type === 'comic');
+
+  const renderRow = (k) => {
+    const m = repoMeta[k];
+    const cnt = getRepoData(k).length;
+    const isCur = !showOnlyFav && currentRepo === k;
+    return `
+      <button type="button" class="mobile-picker-row ${isCur ? 'active' : ''}" onclick="closeMobileRepoPicker(); switchRepo('${escapeAttr(k)}')">
+        <span class="mobile-picker-icon">${escapeHtml(m.icon || (m.type === 'comic' ? '📚' : '🎬'))}</span>
+        <span class="mobile-picker-info">
+          <span class="mobile-picker-name">${escapeHtml(m.name)}</span>
+          <span class="mobile-picker-sub">${m.type === 'comic' ? 'Kho truyện tranh' : (m.youtubePlaylistId ? '📺 Đồng bộ YouTube' : 'Kho video')}</span>
+        </span>
+        <span class="mobile-picker-count">${cnt.toLocaleString('vi-VN')}</span>
+      </button>
+    `;
+  };
+
+  body.innerHTML = `
+    <div style="font-family:'Plus Jakarta Sans',sans-serif; font-size:1.12rem; font-weight:800; color:#fff; margin-bottom:4px; padding-right:28px;">
+      📂 Chọn Nhanh Kho Nội Dung
+    </div>
+    <div style="font-size:0.78rem; color:var(--dc-text-muted); margin-bottom:12px;">
+      Chạm vào kho muốn mở (bấm lại nút Kho Video bất kỳ lúc nào để đổi kho nhanh).
+    </div>
+    ${videoKeys.length ? `
+      <div class="mobile-picker-sec-label">🎬 Kho Video YouTube (${videoKeys.length})</div>
+      <div class="mobile-picker-list">${videoKeys.map(renderRow).join('')}</div>
+    ` : ''}
+    ${comicKeys.length ? `
+      <div class="mobile-picker-sec-label" style="margin-top:12px;">📚 Kho Truyện Tranh (${comicKeys.length})</div>
+      <div class="mobile-picker-list">${comicKeys.map(renderRow).join('')}</div>
+    ` : ''}
+    <div style="display:flex; gap:8px; margin-top:14px;">
+      <button type="button" class="btn-action-hero highlight" style="flex:1; justify-content:center;" onclick="closeMobileRepoPicker(); openRepoManagerModal();">
+        ➕ Thêm Kho Mới
+      </button>
+      <button type="button" class="btn-action-hero" style="justify-content:center;" onclick="closeMobileRepoPicker(); openStoryHubForRepo('all');">
+        📖 Kho Truyện AI
+      </button>
+    </div>
+  `;
+  ov.classList.add('active');
+}
+
+function closeMobileRepoPicker(event) {
+  if (event && event.target !== event.currentTarget) return;
+  const ov = document.getElementById('mobileRepoPickerOverlay');
+  if (ov) ov.classList.remove('active');
+}
+
 function switchGuildShortcut(mode) {
+  const sbWasOpen = document.getElementById('mainSidebar')?.classList.contains('mobile-open');
+  const railWasOpen = document.getElementById('channelRail')?.classList.contains('mobile-open');
+  closeMobileSidebar();
+  if (typeof closeChannelRailDrawer === 'function') closeChannelRailDrawer();
+
   if (mode === 'home') {
     switchRepo('home');
     return;
@@ -1620,29 +1709,51 @@ function switchGuildShortcut(mode) {
     if (activeLiveChannelName || liveFeedMode) {
       resetChannelLiveViewState();
     }
-    if (!showOnlyFav) toggleOnlyFavorites();
-    else updateDiscordTopbar();
+    if (!showOnlyFav) {
+      toggleOnlyFavorites();
+    } else {
+      updateDiscordTopbar();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
     return;
   }
   if (mode === 'comics') {
-    const comicKey = getContentRepoKeys().find(k => repoMeta[k] && repoMeta[k].type === 'comic') || 'truyen_tranh';
+    const comicKey = getSafeFallbackRepoKey('comic');
     switchRepo(comicKey);
     return;
   }
   if (mode === 'videos') {
     const curMeta = repoMeta[currentRepo];
-    if (curMeta && curMeta.type === 'video' && !showOnlyFav && !liveFeedMode && !activeLiveChannelName) {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+    const alreadyInVideoRepo = Boolean(curMeta && curMeta.type === 'video' && !showOnlyFav && !liveFeedMode && !activeLiveChannelName);
+    if (alreadyInVideoRepo) {
+      if (sbWasOpen || railWasOpen) {
+        updateDiscordTopbar();
+        return;
+      }
+      if (window.innerWidth <= 900) {
+        openMobileRepoPicker('video');
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
       return;
     }
-    const vidKey = getContentRepoKeys().find(k => repoMeta[k] && repoMeta[k].type === 'video') || 'manhua_review';
-    switchRepo(vidKey);
+    const preferredVid = (lastVisitedVideoRepoKey && repoMeta[lastVisitedVideoRepoKey] && repoMeta[lastVisitedVideoRepoKey].type === 'video')
+      ? lastVisitedVideoRepoKey
+      : getSafeFallbackRepoKey('video');
+    switchRepo(preferredVid);
   }
 }
 
 // Switch repository
 function switchRepo(repoKey) {
+  if (repoKey === 'manhua_review' && !repoMeta['manhua_review']) {
+    repoKey = getSafeFallbackRepoKey('video');
+  }
   if (repoKey !== 'story_hub' && !repoMeta[repoKey]) repoKey = 'home';
+  if (repoMeta[repoKey] && repoMeta[repoKey].type === 'video') {
+    lastVisitedVideoRepoKey = repoKey;
+    try { localStorage.setItem('hyu_last_video_repo', repoKey); } catch (e) {}
+  }
   if (window.__storyHubRenderObserver) { window.__storyHubRenderObserver.disconnect(); window.__storyHubRenderObserver = null; }
   if (window.__groupedStoryObserver) { window.__groupedStoryObserver.disconnect(); window.__groupedStoryObserver = null; }
   currentRepo = repoKey;
@@ -1898,7 +2009,7 @@ function renderCurrentRepo() {
     return;
   }
 
-  const meta = repoMeta[currentRepo] || repoMeta['manhua_review'];
+  const meta = getSafeRepoMeta(currentRepo);
   renderFavCategoriesPanel();
   renderYtUnsyncedBar();
 
@@ -3693,10 +3804,10 @@ function toggleOnlyFavorites() {
 
   if (showOnlyFav) {
     // Strictly scope favorites to the current repository when inside a repo!
-    if (currentRepo && currentRepo !== 'home' && repoMeta[currentRepo]) {
+    if (currentRepo && currentRepo !== 'home' && currentRepo !== 'story_hub' && repoMeta[currentRepo]) {
       favRepoScope = currentRepo;
     } else {
-      // From Homepage, pick the first repo that has favorites (or first repo) so favorites stay neatly separated by repo
+      // From Homepage or Story Hub, pick the first repo that has favorites (or first repo) so favorites stay neatly separated by repo
       const keys = getContentRepoKeys();
       const firstWithFav = keys.find(k => getRepoFavoritesCount(k) > 0);
       favRepoScope = firstWithFav || keys[0] || 'all';
@@ -3728,7 +3839,7 @@ function toggleOnlyFavorites() {
     const mTab = document.getElementById('mTab-' + currentRepo);
     if (mTab) mTab.classList.add('active');
 
-    if (currentRepo === 'home') {
+    if (currentRepo === 'home' || currentRepo === 'story_hub') {
       if (heroBanner) heroBanner.style.display = 'none';
       if (statsContainer) statsContainer.style.display = 'none';
       if (controlHub) controlHub.style.display = 'none';
@@ -6534,7 +6645,7 @@ function switchSyncVideoTab(tabId) {
 }
 
 function openYouTubeHub(initialTab = 'yt-direct', targetRepoKey = null) {
-  const preferred = targetRepoKey || (repoMeta[currentRepo]?.type === 'video' ? currentRepo : 'manhua_review');
+  const preferred = targetRepoKey || (repoMeta[currentRepo]?.type === 'video' ? currentRepo : getSafeFallbackRepoKey('video'));
   populateYtTargetRepoSelect(preferred);
   renderYouTubeAuthUI();
   renderYtBridgeTab();
@@ -6565,7 +6676,7 @@ function openYouTubeHub(initialTab = 'yt-direct', targetRepoKey = null) {
 function openCurrentRepoSync() {
   const meta = repoMeta[currentRepo];
   if (!meta || meta.type === 'portal' || meta.type === 'video') {
-    openYouTubeHub('yt-direct', meta && meta.type === 'video' ? currentRepo : 'manhua_review');
+    openYouTubeHub('yt-direct', meta && meta.type === 'video' ? currentRepo : getSafeFallbackRepoKey('video'));
   } else {
     const nameEl = document.getElementById('syncComicRepoName');
     if (nameEl) nameEl.innerText = meta.name;
