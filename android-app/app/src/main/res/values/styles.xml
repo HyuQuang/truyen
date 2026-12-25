@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.HyuMultiverse" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/dc_bg</item>
+        <item name="android:statusBarColor">@color/dc_bg</item>
+        <item name="android:navigationBarColor">@color/dc_bg</item>
+        <item name="colorPrimary">@color/dc_blurple</item>
+        <item name="colorAccent">@color/dc_blurple</item>
+    </style>
+</resources>

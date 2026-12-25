@@ -1,0 +1,91 @@
+name: Build Android APK (Hyu Multiverse)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'android-app/**'
+      - '.github/workflows/build-android-apk.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.10.2
+
+      - name: Build Android Release APK
+        working-directory: android-app
+        run: gradle assembleRelease --no-daemon
+
+      - name: Sign Release APK for Direct Android Install
+        run: |
+          mkdir -p dist
+          UNSIGNED_APK="android-app/app/build/outputs/apk/release/app-release-unsigned.apk"
+          KEYSTORE_PATH="/tmp/hyu-release.jks"
+          if [ -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > "$KEYSTORE_PATH"
+            KS_PASS="${{ secrets.ANDROID_KEYSTORE_PASS }}"
+            KEY_ALIAS="${{ secrets.ANDROID_KEY_ALIAS }}"
+            KEY_PASS="${{ secrets.ANDROID_KEY_PASS }}"
+          else
+            KS_PASS="hyuMultiverse2026"
+            KEY_ALIAS="hyumultiverse"
+            KEY_PASS="hyuMultiverse2026"
+            keytool -genkeypair -v \
+              -keystore "$KEYSTORE_PATH" \
+              -storepass "$KS_PASS" \
+              -alias "$KEY_ALIAS" \
+              -keypass "$KEY_PASS" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Hyu Multiverse, OU=Mobile, O=HyuQuang, C=VN"
+          fi
+
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BUILD_TOOLS_DIR=$(ls -d "$SDK_DIR"/build-tools/* | sort -V | tail -n 1)
+          "$BUILD_TOOLS_DIR/zipalign" -v -p 4 "$UNSIGNED_APK" dist/HyuMultiverse-aligned.apk
+          "$BUILD_TOOLS_DIR/apksigner" sign \
+            --ks "$KEYSTORE_PATH" \
+            --ks-pass "pass:$KS_PASS" \
+            --ks-key-alias "$KEY_ALIAS" \
+            --key-pass "pass:$KEY_PASS" \
+            --out dist/HyuMultiverse.apk \
+            dist/HyuMultiverse-aligned.apk
+          "$BUILD_TOOLS_DIR/apksigner" verify --verbose dist/HyuMultiverse.apk
+          ls -lh dist/HyuMultiverse.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: HyuMultiverse-Android-APK
+          path: dist/HyuMultiverse.apk
+          retention-days: 90
+
+      - name: Publish APK to GitHub Release (latest)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: "Hyu Multiverse Android App v1.0.0"
+          body: |
+            ## 📲 App Android Gốc — Hyu Multiverse
+            - Tải file **`HyuMultiverse.apk`** bên dưới và cài trực tiếp trên điện thoại Android (Android 7.0+).
+            - Hỗ trợ xem YouTube xoay ngang toàn màn hình, nút Back thông minh (đóng modal trước khi thoát), thanh trạng thái tối chuẩn Discord & tự động cập nhật mọi tính năng mới từ web mà không cần cài lại APK!
+          files: dist/HyuMultiverse.apk
+          make_latest: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

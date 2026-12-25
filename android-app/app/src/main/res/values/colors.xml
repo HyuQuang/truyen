@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="dc_bg">#121214</color>
+    <color name="dc_card">#1E1F22</color>
+    <color name="dc_blurple">#5865F2</color>
+    <color name="dc_text">#F2F3F5</color>
+    <color name="dc_muted">#949BA4</color>
+</resources>

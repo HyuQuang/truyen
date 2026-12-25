@@ -1,10 +1,17 @@
 {
-  "name": "Hyu Multiverse - Kho Giải Trí & Truyện Tranh",
+  "id": "/truyen/",
+  "name": "Hyu Multiverse — Kho Giải Trí & Truyện Tranh",
   "short_name": "Hyu Multiverse",
-  "start_url": "./",
+  "description": "Đại kho lưu trữ video review Manhua/Anime, Kho Tổng Hợp Truyện AI & Kênh YouTube Live.",
+  "start_url": "./?source=pwa",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#06080e",
-  "theme_color": "#06080e",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "orientation": "any",
+  "background_color": "#121214",
+  "theme_color": "#121214",
+  "lang": "vi",
+  "categories": ["entertainment", "books", "utilities"],
   "icons": [
     {
       "src": "./favicon.png",
@@ -17,10 +24,44 @@
       "type": "image/png"
     },
     {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
       "src": "./icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Kho Tổng Hợp Truyện",
+      "short_name": "Kho Truyện",
+      "description": "Mở nhanh Kho Tổng Hợp Truyện theo từng kho",
+      "url": "./?open=story_hub",
+      "icons": [{ "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Tủ Sách Yêu Thích",
+      "short_name": "Yêu Thích",
+      "description": "Mở nhanh danh sách video & truyện yêu thích",
+      "url": "./?open=favs",
+      "icons": [{ "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ]
 }

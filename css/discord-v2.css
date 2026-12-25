@@ -2351,6 +2351,84 @@ body.channel-rail-collapsed .fx-studio-popout {
   cursor: wait;
 }
 
+/* ================== PWA INSTALL & ANDROID APK MODAL ================== */
+.pwa-card {
+  background: var(--dc-bg-card);
+  border: 1px solid var(--dc-border);
+  border-radius: 10px;
+  padding: 14px 15px;
+  margin-bottom: 12px;
+}
+.pwa-card.is-primary {
+  border-color: rgba(88, 101, 242, 0.55);
+  background: linear-gradient(135deg, rgba(88, 101, 242, 0.12), rgba(26, 27, 32, 0.96));
+}
+.pwa-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.pwa-card-head strong {
+  color: #ffffff;
+  font-size: 0.92rem;
+  display: block;
+}
+.pwa-card-sub {
+  font-size: 0.76rem;
+  color: var(--dc-text-sub);
+  margin-top: 3px;
+  line-height: 1.4;
+}
+.pwa-tag {
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 3px 8px;
+  border-radius: 99px;
+  background: rgba(88, 101, 242, 0.24);
+  color: #c7cbff;
+  border: 1px solid rgba(88, 101, 242, 0.45);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.pwa-tag.is-green {
+  background: rgba(35, 165, 90, 0.22);
+  color: #86efac;
+  border-color: rgba(35, 165, 90, 0.45);
+}
+.pwa-status-pill {
+  padding: 9px 12px;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.pwa-status-pill.is-ok {
+  background: rgba(35, 165, 90, 0.16);
+  border: 1px solid rgba(35, 165, 90, 0.42);
+  color: #86efac;
+}
+.pwa-step-box {
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid var(--dc-border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 0.78rem;
+  color: var(--dc-text-sub);
+  line-height: 1.55;
+}
+.pwa-step-box strong {
+  color: #ffffff;
+}
+.pwa-step-box ol {
+  margin: 6px 0 0 18px;
+  padding: 0;
+}
+.pwa-step-box li {
+  margin-bottom: 4px;
+}
+
 /* ================== RESPONSIVE BREAKPOINTS (1220px & 900px) ================== */
 @media (max-width: 1220px) {
   main.main-viewport {
