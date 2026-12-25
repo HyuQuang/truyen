@@ -77,8 +77,8 @@
   function getTargetParticleCount() {
     if (prefs.particles === 'off') return 0;
     const base = prefs.density === 'high' ? 115 : (prefs.density === 'medium' ? 70 : 38);
-    const mobileFactor = vw < 768 ? 0.55 : 1;
-    return Math.max(12, Math.round(base * mobileFactor * fpsScaleFactor));
+    const mobileFactor = vw < 768 ? 0.38 : 1;
+    return Math.max(10, Math.round(base * mobileFactor * fpsScaleFactor));
   }
 
   function initParticle(p, randomY = false) {
@@ -671,7 +671,10 @@
       }
     });
 
-    window.addEventListener('mousemove', handleDelegatedMouseMove, { passive: true });
+    const isCoarsePointer = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    if (!isCoarsePointer) {
+      window.addEventListener('mousemove', handleDelegatedMouseMove, { passive: true });
+    }
     window.addEventListener('mousedown', (e) => {
       if (e.button === 0) spawnClickBurst(e.clientX, e.clientY);
       const pop = document.getElementById('fxStudioPopout');

@@ -313,9 +313,19 @@
       window.HyuFX.toggleStudio(false);
       return true;
     }
-    const chPop = document.getElementById('dcChannelPopoutCard');
+    const chPop = document.getElementById('discordChannelPopout');
     if (chPop && chPop.classList.contains('active') && typeof closeDiscordChannelPopout === 'function') {
       closeDiscordChannelPopout();
+      return true;
+    }
+    const mobileSb = document.getElementById('mainSidebar');
+    if (mobileSb && mobileSb.classList.contains('mobile-open') && typeof closeMobileSidebar === 'function') {
+      closeMobileSidebar();
+      return true;
+    }
+    const mobileRail = document.getElementById('channelRail');
+    if (mobileRail && mobileRail.classList.contains('mobile-open') && typeof closeChannelRailDrawer === 'function') {
+      closeChannelRailDrawer();
       return true;
     }
     if ((typeof activeLiveChannelName !== 'undefined' && activeLiveChannelName) || (typeof liveFeedMode !== 'undefined' && liveFeedMode)) {
@@ -415,6 +425,60 @@
     APK_RELEASES_URL
   };
 
+  function initMobileEdgeSwipes() {
+    let startX = 0;
+    let startY = 0;
+    let tracking = false;
+    let swipeMode = null; // 'open-left' | 'close-left' | 'close-right'
+
+    document.addEventListener('touchstart', (e) => {
+      if (window.innerWidth > 900 || !e.touches || e.touches.length !== 1) {
+        tracking = false;
+        return;
+      }
+      if (document.querySelector('.modal-overlay.active, .dc-popout.active')) {
+        tracking = false;
+        return;
+      }
+      const t = e.touches[0];
+      startX = t.clientX;
+      startY = t.clientY;
+      const sbOpen = document.getElementById('mainSidebar')?.classList.contains('mobile-open');
+      const railOpen = document.getElementById('channelRail')?.classList.contains('mobile-open');
+
+      if (sbOpen) {
+        swipeMode = 'close-left';
+        tracking = true;
+      } else if (railOpen) {
+        swipeMode = 'close-right';
+        tracking = true;
+      } else if (startX <= 26) {
+        swipeMode = 'open-left';
+        tracking = true;
+      } else {
+        tracking = false;
+      }
+    }, { passive: true });
+
+    document.addEventListener('touchend', (e) => {
+      if (!tracking || !e.changedTouches || !e.changedTouches.length) return;
+      tracking = false;
+      const t = e.changedTouches[0];
+      const dx = t.clientX - startX;
+      const dy = Math.abs(t.clientY - startY);
+      if (dy > 56) return;
+
+      if (swipeMode === 'open-left' && dx > 64 && typeof toggleMobileSidebar === 'function') {
+        const sb = document.getElementById('mainSidebar');
+        if (sb && !sb.classList.contains('mobile-open')) toggleMobileSidebar();
+      } else if (swipeMode === 'close-left' && dx < -54 && typeof closeMobileSidebar === 'function') {
+        closeMobileSidebar();
+      } else if (swipeMode === 'close-right' && dx > 54 && typeof closeChannelRailDrawer === 'function') {
+        closeChannelRailDrawer();
+      }
+    }, { passive: true });
+  }
+
   function initPwa() {
     if (isNativeAndroidApk()) {
       document.body.classList.add('is-native-android-app');
@@ -425,6 +489,7 @@
     updateInstallUiBadges();
     registerServiceWorker();
     handleShortcutQueryParams();
+    initMobileEdgeSwipes();
   }
 
   if (document.readyState === 'loading') {

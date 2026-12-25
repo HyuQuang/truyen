@@ -1510,6 +1510,58 @@ function syncGuildRailActive() {
 
   const railBtn = document.getElementById('btnTopbarMemberRail');
   if (railBtn) railBtn.classList.toggle('active', !channelRailCollapsed);
+  syncMobileAppChrome();
+}
+
+function syncMobileAppChrome() {
+  const mTitle = document.getElementById('mobileTopbarTitle');
+  const mBack = document.getElementById('btnMobileBack');
+  const railEl = document.getElementById('channelRail');
+  const railDrawerOpen = !!(railEl && railEl.classList.contains('mobile-open'));
+
+  const isHomeScreen = !activeLiveChannelName && !liveFeedMode && !showOnlyFav && currentRepo === 'home';
+  if (mBack) {
+    mBack.classList.toggle('is-hidden', isHomeScreen);
+    mBack.style.display = isHomeScreen ? 'none' : 'inline-flex';
+  }
+  if (mTitle) {
+    if (isHomeScreen) {
+      mTitle.textContent = 'HYU MULTIVERSE';
+    } else if (activeLiveChannelName) {
+      mTitle.textContent = activeLiveChannelName;
+    } else if (liveFeedMode) {
+      mTitle.textContent = 'Live Feed Kênh';
+    } else if (showOnlyFav) {
+      mTitle.textContent = 'Tủ Sách Yêu Thích';
+    } else if (currentRepo === 'story_hub') {
+      const scopedMeta = (storyHubRepoFilter && storyHubRepoFilter !== 'all' && repoMeta[storyHubRepoFilter]) ? repoMeta[storyHubRepoFilter] : null;
+      mTitle.textContent = scopedMeta ? `Truyện • ${scopedMeta.name}` : 'Kho Tổng Hợp Truyện';
+    } else {
+      const meta = repoMeta[currentRepo] || {};
+      mTitle.textContent = meta.name || currentRepo;
+    }
+  }
+
+  document.querySelectorAll('#mobileBottomBar .mobile-bottom-tab').forEach(el => el.classList.remove('active'));
+  let activeMTabId = 'mTab-home';
+  if (railDrawerOpen || activeLiveChannelName || liveFeedMode) {
+    activeMTabId = 'mTab-channels';
+  } else if (showOnlyFav) {
+    activeMTabId = 'mTab-favorites';
+  } else if (currentRepo === 'story_hub') {
+    activeMTabId = 'mTab-story_hub';
+  } else if (currentRepo !== 'home') {
+    activeMTabId = 'mTab-videos';
+  }
+  const activeTabEl = document.getElementById(activeMTabId);
+  if (activeTabEl) activeTabEl.classList.add('active');
+
+  const liveDot = document.getElementById('mTabChannelsLiveDot');
+  if (liveDot) {
+    const liveBadgeEl = document.getElementById('guildLiveCountBadge');
+    const hasLive = !!(liveBadgeEl && liveBadgeEl.style.display !== 'none' && parseInt(liveBadgeEl.textContent || '0', 10) > 0);
+    liveDot.style.display = hasLive ? 'block' : 'none';
+  }
 }
 
 function updateDiscordTopbar() {
@@ -1694,8 +1746,9 @@ function switchRepo(repoKey) {
     renderCurrentRepo();
   }
 
-  // Close mobile sidebar if open
+  // Close mobile drawers if open
   closeMobileSidebar();
+  if (typeof closeChannelRailDrawer === 'function') closeChannelRailDrawer();
   if (typeof renderChannelRail === 'function') {
     renderChannelRail();
     scheduleChannelRailHydration(false);
@@ -3693,8 +3746,9 @@ function toggleOnlyFavorites() {
   if (favBtn) favBtn.classList.toggle('active', showOnlyFav);
 
   renderCurrentRepo();
-  updateDiscordTopbar();
   closeMobileSidebar();
+  if (typeof closeChannelRailDrawer === 'function') closeChannelRailDrawer();
+  updateDiscordTopbar();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -7013,8 +7067,10 @@ function switchView(view) {
 function toggleMobileSidebar() {
   const sb = document.getElementById('mainSidebar');
   const ov = document.getElementById('sidebarOverlay');
-  sb.classList.toggle('mobile-open');
-  ov.classList.toggle('active');
+  const opening = !sb.classList.contains('mobile-open');
+  if (opening) closeChannelRailDrawer();
+  sb.classList.toggle('mobile-open', opening);
+  ov.classList.toggle('active', opening);
 }
 function closeMobileSidebar() {
   document.getElementById('mainSidebar').classList.remove('mobile-open');
@@ -7638,8 +7694,10 @@ function toggleChannelRail() {
   const bd = document.getElementById('channelRailBackdrop');
   if (window.innerWidth <= 1220) {
     const opening = !rail.classList.contains('mobile-open');
+    if (opening) closeMobileSidebar();
     rail.classList.toggle('mobile-open', opening);
     if (bd) bd.classList.toggle('active', opening);
+    if (typeof syncMobileAppChrome === 'function') syncMobileAppChrome();
     return;
   }
   channelRailCollapsed = !channelRailCollapsed;
@@ -7654,6 +7712,7 @@ function closeChannelRailDrawer() {
   const bd = document.getElementById('channelRailBackdrop');
   if (rail) rail.classList.remove('mobile-open');
   if (bd) bd.classList.remove('active');
+  if (typeof syncMobileAppChrome === 'function') syncMobileAppChrome();
 }
 
 function updateChannelRailLiveFooter(msg) {
@@ -9771,14 +9830,18 @@ function renderStoryHubSidebarSubNav(cachedFullCatalog = null) {
 function openStoryHubForRepo(repoKey = 'all') {
   const validScoped = Boolean(repoKey && repoKey !== 'all' && repoMeta[repoKey] && repoMeta[repoKey].type === 'video');
   storyHubRepoFilter = validScoped ? repoKey : 'all';
+  if (activeLiveChannelName || liveFeedMode) {
+    resetChannelLiveViewState();
+  }
   if (currentRepo !== 'story_hub' || showOnlyFav) {
     switchRepo('story_hub');
     return;
   }
   renderStoryHubPage(false);
   syncStoryHubSidebarActive();
-  updateDiscordTopbar();
   closeMobileSidebar();
+  if (typeof closeChannelRailDrawer === 'function') closeChannelRailDrawer();
+  updateDiscordTopbar();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
