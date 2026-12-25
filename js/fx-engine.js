@@ -8,9 +8,10 @@
    - Auto Pause on Hidden Tab + Auto FPS Guard + FX Studio Controls
    ========================================================================== */
 (function () {
-  const PREFS_KEY = 'hyu_fx_prefs_v2';
+  const PREFS_KEY = 'hyu_fx_prefs_v3';
+  const VALID_THEMES = new Set(['cinema-light', 'cinema-dark', 'midnight', 'light']);
   const DEFAULT_PREFS = {
-    theme: 'onyx',         // 'onyx' | 'ash' | 'midnight' | 'light'
+    theme: 'cinema-light', // 'cinema-light' | 'cinema-dark' | 'midnight' | 'light'
     particles: 'snow',     // 'snow' | 'sakura' | 'starlight' | 'rain' | 'off'
     density: 'low',        // 'low' | 'medium' | 'high'
     loaderStyle: 'arc',    // 'arc' | 'orbit' | 'dual' | 'bounce' (css-loader-pm)
@@ -26,6 +27,9 @@
     const saved = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null');
     if (saved && typeof saved === 'object') {
       prefs = { ...DEFAULT_PREFS, ...saved };
+      if (!VALID_THEMES.has(prefs.theme)) {
+        prefs.theme = DEFAULT_PREFS.theme;
+      }
     }
   } catch (e) {}
 
@@ -90,30 +94,32 @@
     p.phase = Math.random() * Math.PI * 2;
 
     if (mode === 'snow') {
-      p.r = 1.3 + p.depth * 2.4;
-      p.vy = 18 + p.depth * 34;
-      p.vx = (Math.random() - 0.5) * 14;
-      p.alpha = 0.25 + p.depth * 0.45;
+      p.r = 1.2 + p.depth * 2.1;
+      p.vy = 16 + p.depth * 30;
+      p.vx = (Math.random() - 0.5) * 12;
+      p.alpha = 0.24 + p.depth * 0.44;
+      p.crystal = Math.random() > 0.48;
     } else if (mode === 'sakura') {
-      p.r = 3.2 + p.depth * 3.8;
-      p.vy = 22 + p.depth * 30;
-      p.vx = -12 - p.depth * 18;
+      p.r = 3.0 + p.depth * 3.6;
+      p.vy = 20 + p.depth * 28;
+      p.vx = -11 - p.depth * 16;
       p.rot = Math.random() * Math.PI * 2;
-      p.vRot = (Math.random() - 0.5) * 2.4;
-      p.alpha = 0.4 + p.depth * 0.42;
-      p.hue = 338 + Math.random() * 18;
+      p.vRot = (Math.random() - 0.5) * 2.2;
+      p.alpha = 0.36 + p.depth * 0.40;
+      p.hue = 334 + Math.random() * 20;
     } else if (mode === 'starlight') {
       p.y = randomY ? Math.random() * vh : vh + 10 + Math.random() * 30;
-      p.r = 1.2 + p.depth * 2.1;
-      p.vy = -(10 + p.depth * 18);
-      p.vx = (Math.random() - 0.5) * 12;
-      p.alpha = 0.2 + p.depth * 0.55;
-      p.tint = Math.random() > 0.45 ? '121, 131, 245' : '240, 178, 50';
+      p.r = 1.15 + p.depth * 2.0;
+      p.vy = -(9 + p.depth * 16);
+      p.vx = (Math.random() - 0.5) * 11;
+      p.alpha = 0.22 + p.depth * 0.52;
+      p.tint = Math.random() > 0.46 ? '167, 139, 250' : '251, 191, 36';
+      p.lightTint = Math.random() > 0.45 ? '99, 102, 241' : '168, 85, 247';
     } else if (mode === 'rain') {
       p.r = 1.0;
-      p.len = 12 + p.depth * 16;
-      p.vy = 320 + p.depth * 260;
-      p.vx = -55 - p.depth * 35;
+      p.len = 12 + p.depth * 15;
+      p.vy = 310 + p.depth * 240;
+      p.vx = -50 - p.depth * 32;
       p.alpha = 0.14 + p.depth * 0.22;
     }
     return p;
@@ -139,14 +145,14 @@
     ring.life = 0;
     ring.maxLife = 0.38;
 
-    // 2. 8 micro-sparks harmonized to active Flexoki Studio theme
+    // 2. 8 micro-sparks harmonized to active Celestial Cinema / Flexoki theme
     const palettes = {
-      onyx: ['#3AA99F', '#DA702C', '#FFFCF0', '#4385BE'],
-      light: ['#205EA6', '#BC5215', '#24837B', '#AD8301'],
-      ash: ['#D0A215', '#3AA99F', '#FFFCF0', '#DA702C'],
-      midnight: ['#4385BE', '#3AA99F', '#DA702C', '#E1ECEB']
+      'cinema-light': ['#5B4CF0', '#8B5CF6', '#EC4899', '#10B981'],
+      'cinema-dark': ['#818CF8', '#C084FC', '#F472B6', '#38BDF8'],
+      midnight: ['#4385BE', '#3AA99F', '#DA702C', '#E1ECEB'],
+      light: ['#205EA6', '#BC5215', '#24837B', '#AD8301']
     };
-    const palette = palettes[prefs.theme] || palettes.onyx;
+    const palette = palettes[prefs.theme] || palettes['cinema-light'];
     const count = 8;
     let spawned = 0;
     for (let i = 0; i < CLICK_SPARK_POOL_SIZE && spawned < count; i++) {
@@ -245,10 +251,12 @@
     mouseVx *= 0.92;
     const breeze = Math.max(-45, Math.min(45, mouseVx * 1.4));
 
-    const isLight = prefs.theme === 'light';
-    const fxRgb = isLight
-      ? '32, 94, 166'
-      : (prefs.theme === 'ash' ? '208, 162, 21' : (prefs.theme === 'midnight' ? '67, 133, 190' : '58, 169, 159'));
+    const isCinemaLight = prefs.theme === 'cinema-light';
+    const isCinemaDark = prefs.theme === 'cinema-dark';
+    const isLight = isCinemaLight || prefs.theme === 'light';
+    const fxRgb = isCinemaLight
+      ? '91, 76, 240'
+      : (isCinemaDark ? '167, 139, 250' : (prefs.theme === 'midnight' ? '67, 133, 190' : '32, 94, 166'));
 
     // 1. Draw atmospheric background particles
     const mode = prefs.particles;
@@ -266,9 +274,19 @@
           }
           ctx.beginPath();
           ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-          ctx.fillStyle = isLight
-            ? `rgba(32, 94, 166, ${(p.alpha * 0.42).toFixed(2)})`
-            : `rgba(255, 252, 240, ${(p.alpha * 0.82).toFixed(2)})`;
+          if (isCinemaLight) {
+            ctx.fillStyle = p.crystal
+              ? `rgba(255, 255, 255, ${(p.alpha * 0.78).toFixed(2)})`
+              : `rgba(116, 128, 224, ${(p.alpha * 0.34).toFixed(2)})`;
+          } else if (isCinemaDark) {
+            ctx.fillStyle = p.crystal
+              ? `rgba(244, 244, 255, ${(p.alpha * 0.72).toFixed(2)})`
+              : `rgba(196, 181, 253, ${(p.alpha * 0.46).toFixed(2)})`;
+          } else if (isLight) {
+            ctx.fillStyle = `rgba(32, 94, 166, ${(p.alpha * 0.38).toFixed(2)})`;
+          } else {
+            ctx.fillStyle = `rgba(255, 252, 240, ${(p.alpha * 0.78).toFixed(2)})`;
+          }
           ctx.fill();
         } else if (mode === 'sakura') {
           p.x += (p.vx + Math.sin(p.phase) * 22 + breeze * p.depth * 0.6) * dt;
@@ -285,9 +303,11 @@
           ctx.scale(1, 0.55 + Math.abs(Math.cos(p.phase)) * 0.45);
           ctx.beginPath();
           ctx.ellipse(0, 0, p.r, p.r * 0.58, 0, 0, Math.PI * 2);
-          ctx.fillStyle = isLight
-            ? `hsla(${p.hue}, 72%, 62%, ${(p.alpha * 0.72).toFixed(2)})`
-            : `hsla(${p.hue}, 82%, 78%, ${p.alpha.toFixed(2)})`;
+          ctx.fillStyle = isCinemaLight
+            ? `hsla(${p.hue}, 78%, 74%, ${(p.alpha * 0.64).toFixed(2)})`
+            : (isLight
+              ? `hsla(${p.hue}, 70%, 64%, ${(p.alpha * 0.68).toFixed(2)})`
+              : `hsla(${p.hue}, 84%, 80%, ${(p.alpha * 0.86).toFixed(2)})`);
           ctx.fill();
           ctx.restore();
         } else if (mode === 'starlight') {
@@ -297,10 +317,16 @@
             initParticle(p, false);
             continue;
           }
-          const twinkle = 0.55 + 0.45 * Math.sin(p.phase * 2.2);
+          const twinkle = 0.52 + 0.48 * Math.sin(p.phase * 2.2);
           ctx.beginPath();
           ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(${isLight ? '188, 82, 21' : p.tint}, ${(p.alpha * twinkle).toFixed(2)})`;
+          if (isCinemaLight) {
+            ctx.fillStyle = `rgba(${p.lightTint || '99, 102, 241'}, ${(p.alpha * twinkle * 0.56).toFixed(2)})`;
+          } else if (isLight) {
+            ctx.fillStyle = `rgba(188, 82, 21, ${(p.alpha * twinkle * 0.65).toFixed(2)})`;
+          } else {
+            ctx.fillStyle = `rgba(${p.tint || '167, 139, 250'}, ${(p.alpha * twinkle * 0.88).toFixed(2)})`;
+          }
           ctx.fill();
         } else if (mode === 'rain') {
           p.x += (p.vx + breeze * 0.4) * dt;
@@ -313,9 +339,13 @@
           ctx.beginPath();
           ctx.moveTo(p.x, p.y);
           ctx.lineTo(p.x + p.vx * 0.032, p.y + p.len);
-          ctx.strokeStyle = isLight
-            ? `rgba(32, 94, 166, ${(p.alpha * 0.8).toFixed(2)})`
-            : `rgba(58, 169, 159, ${p.alpha.toFixed(2)})`;
+          ctx.strokeStyle = isCinemaLight
+            ? `rgba(99, 102, 241, ${(p.alpha * 0.48).toFixed(2)})`
+            : (isCinemaDark
+              ? `rgba(167, 139, 250, ${(p.alpha * 0.72).toFixed(2)})`
+              : (isLight
+                ? `rgba(32, 94, 166, ${(p.alpha * 0.68).toFixed(2)})`
+                : `rgba(58, 169, 159, ${p.alpha.toFixed(2)})`));
           ctx.lineWidth = 1;
           ctx.stroke();
         }
@@ -415,10 +445,14 @@
     const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
     const pct = Math.max(0, Math.min(1, y / maxScroll));
 
-    // 1. Scroll Progress Ribbon (compositor-only scaleX!)
+    // 1. Scroll Progress Ribbon (compositor-only scaleX!) + Floating Header elevation
     const ribbon = document.getElementById('scrollProgressRibbon');
     if (ribbon) {
       ribbon.style.transform = `scaleX(${pct.toFixed(4)})`;
+    }
+    const topbar = document.getElementById('dcTopbar');
+    if (topbar) {
+      topbar.classList.toggle('is-scrolled', y > 24);
     }
 
     if (!prefs.scrollMotion) return;
@@ -555,17 +589,47 @@
   }
 
   // ---- Apply Preferences to DOM & FX Studio UI ----
+  const THEME_META_COLORS = {
+    'cinema-light': '#EEF1FB',
+    'cinema-dark': '#0F0F11',
+    midnight: '#0A101D',
+    light: '#FCF9F2'
+  };
+
+  function syncQuickThemeIcons(activeTheme) {
+    const isLightMode = activeTheme === 'cinema-light' || activeTheme === 'light';
+    const glyph = isLightMode ? '🌙' : '☀️';
+    const label = isLightMode ? 'Chuyển sang Điện Ảnh Tối' : 'Chuyển sang Thấu Kính Sáng';
+    const deskIcon = document.getElementById('quickThemeIcon');
+    if (deskIcon) deskIcon.textContent = glyph;
+    const mobIcon = document.getElementById('mobileQuickThemeIcon');
+    if (mobIcon) mobIcon.textContent = glyph;
+    const deskBtn = document.getElementById('btnQuickThemeToggle');
+    if (deskBtn) {
+      deskBtn.title = label;
+      deskBtn.setAttribute('aria-pressed', String(!isLightMode));
+    }
+    const mobBtn = document.getElementById('btnMobileQuickTheme');
+    if (mobBtn) {
+      mobBtn.title = label;
+      mobBtn.setAttribute('aria-pressed', String(!isLightMode));
+    }
+  }
+
   function applyPrefsToDom() {
-    document.body.dataset.theme = prefs.theme || 'onyx';
+    const activeTheme = VALID_THEMES.has(prefs.theme) ? prefs.theme : 'cinema-light';
+    prefs.theme = activeTheme;
+    document.body.dataset.theme = activeTheme;
     document.body.dataset.loader = prefs.loaderStyle || 'arc';
     document.body.classList.toggle('fx-no-scroll', !prefs.scrollMotion);
     document.body.classList.toggle('fx-no-spotlight', !prefs.spotlight);
 
-    const themeColors = { onyx: '#100F0F', ash: '#1C1B1A', midnight: '#0A1018', light: '#FFFCF0' };
     const metaTheme = document.querySelector('meta[name="theme-color"]');
-    if (metaTheme) metaTheme.setAttribute('content', themeColors[prefs.theme] || '#100F0F');
+    if (metaTheme) metaTheme.setAttribute('content', THEME_META_COLORS[activeTheme] || '#EEF1FB');
+    syncQuickThemeIcons(activeTheme);
+
     if (window.HyuAndroidBridge && typeof window.HyuAndroidBridge.setSystemTheme === 'function') {
-      try { window.HyuAndroidBridge.setSystemTheme(prefs.theme || 'onyx'); } catch (e) {}
+      try { window.HyuAndroidBridge.setSystemTheme(activeTheme); } catch (e) {}
     }
     if (typeof window.updateMagicBottomDock === 'function') {
       requestAnimationFrame(() => window.updateMagicBottomDock(true));
@@ -581,6 +645,20 @@
     syncFxStudioUi();
   }
 
+  function toggleCinemaMode() {
+    const isLightMode = prefs.theme === 'cinema-light' || prefs.theme === 'light';
+    prefs.theme = isLightMode ? 'cinema-dark' : 'cinema-light';
+    savePrefs();
+    applyPrefsToDom();
+    if (typeof window.showToast === 'function') {
+      window.showToast(
+        prefs.theme === 'cinema-dark' ? 'Đã chuyển sang Điện Ảnh Tối' : 'Đã chuyển sang Thấu Kính Sáng',
+        prefs.theme === 'cinema-dark' ? '🌙' : '☀️'
+      );
+    }
+    return prefs.theme;
+  }
+
   function renderFxStudioPanel() {
     const pop = document.getElementById('fxStudioPopout');
     if (!pop) return;
@@ -591,12 +669,12 @@
       </div>
       <div class="fx-studio-body">
         <div>
-          <div class="fx-sec-label">Bảng Màu Flexoki Studio (Tối &amp; Giấy Kem)</div>
+          <div class="fx-sec-label">Bảng Màu Thấu Kính Điện Ảnh</div>
           <div class="fx-pill-grid cols-5">
-            <button type="button" class="fx-opt-btn" data-fx-theme="onyx" onclick="HyuFX.setPref('theme','onyx')">🌑 Obsidian</button>
-            <button type="button" class="fx-opt-btn" data-fx-theme="light" onclick="HyuFX.setPref('theme','light')">📜 Paper Light</button>
-            <button type="button" class="fx-opt-btn" data-fx-theme="ash" onclick="HyuFX.setPref('theme','ash')">🕯️ Warm Ash</button>
-            <button type="button" class="fx-opt-btn" data-fx-theme="midnight" onclick="HyuFX.setPref('theme','midnight')">🌌 Midnight</button>
+            <button type="button" class="fx-opt-btn" data-fx-theme="cinema-light" onclick="HyuFX.setPref('theme','cinema-light')">🌸 Thấu Kính Sáng</button>
+            <button type="button" class="fx-opt-btn" data-fx-theme="cinema-dark" onclick="HyuFX.setPref('theme','cinema-dark')">🌙 Điện Ảnh Tối</button>
+            <button type="button" class="fx-opt-btn" data-fx-theme="midnight" onclick="HyuFX.setPref('theme','midnight')">🌌 Đêm Xanh</button>
+            <button type="button" class="fx-opt-btn" data-fx-theme="light" onclick="HyuFX.setPref('theme','light')">📜 Giấy Kem</button>
           </div>
         </div>
 
@@ -748,10 +826,11 @@
       applyPrefsToDom();
     },
     setTheme(theme) {
-      prefs.theme = theme;
+      prefs.theme = VALID_THEMES.has(theme) ? theme : 'cinema-light';
       savePrefs();
       applyPrefsToDom();
     },
+    toggleCinemaMode,
     setLoaderStyle(style) {
       prefs.loaderStyle = style;
       savePrefs();

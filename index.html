@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="google-site-verification" content="k1G4Oebr7Gbg-mSMb8zPDIuuJq9xsP2c-7IV5dG_TnA" />
-<meta name="theme-color" content="#100F0F">
+<meta name="theme-color" content="#EEF1FB">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -15,32 +15,32 @@
 <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png?v=1">
 <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=1">
-<link rel="manifest" href="./site.webmanifest?v=3">
+<link rel="manifest" href="./site.webmanifest?v=4">
 <title>Hyu Multiverse - Hệ Thống Kho Giải Trí &amp; Truyện Tranh Đa Năng</title>
 
-<!-- Editorial & Studio Typography: Newsreader + Mona Sans + Be Vietnam Pro + Maple Mono + Departure Mono -->
+<!-- Celestial Frosted Cinema Typography: Lexend + Be Vietnam Pro + Maple Mono + Departure Mono -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=Mona+Sans:ital,wdth,wght@0,75..125,400..800;1,75..125,400..700&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=Lexend:wght@600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/maple-mono@latest/400.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/maple-mono@latest/600.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/departure-mono@latest/index.css">
 
-<!-- 7-Layer Modular Atelier Obsidian & Warm Paper Studio CSS -->
-<link rel="stylesheet" href="./css/tokens.css?v=20">
-<link rel="stylesheet" href="./css/layout.css?v=20">
-<link rel="stylesheet" href="./css/components.css?v=20">
-<link rel="stylesheet" href="./css/views.css?v=20">
-<link rel="stylesheet" href="./css/modals.css?v=20">
-<link rel="stylesheet" href="./css/mobile.css?v=20">
-<link rel="stylesheet" href="./css/motion-fx.css?v=20">
+<!-- 7-Layer Celestial Frosted Cinema CSS -->
+<link rel="stylesheet" href="./css/tokens.css?v=21">
+<link rel="stylesheet" href="./css/layout.css?v=21">
+<link rel="stylesheet" href="./css/components.css?v=21">
+<link rel="stylesheet" href="./css/views.css?v=21">
+<link rel="stylesheet" href="./css/modals.css?v=21">
+<link rel="stylesheet" href="./css/mobile.css?v=21">
+<link rel="stylesheet" href="./css/motion-fx.css?v=21">
 
 <!-- Firebase Realtime Database & Auth SDK (v9 compat) -->
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 </head>
-<body data-theme="onyx" data-loader="arc">
+<body data-theme="cinema-light" data-loader="arc">
 
 <!-- TOP SCROLL PROGRESS RIBBON & GPU MOTION LAYERS -->
 <div id="scrollProgressRibbon" aria-hidden="true"></div>
@@ -136,9 +136,10 @@
       </div>
       <div class="brand-text-col">
         <h2>HYU MULTIVERSE</h2>
-        <p>Atelier Media Archive</p>
+        <p>Celestial Frosted Cinema</p>
       </div>
     </div>
+    <button type="button" class="sidebar-close-btn" onclick="closeMobileSidebar()" title="Đóng menu" aria-label="Đóng menu">✕</button>
   </div>
 
   <div class="nav-scrollable">
@@ -312,6 +313,9 @@
       <button type="button" class="btn-mobile-menu" id="btnMobileInstallApp" onclick="openPwaInstallModal()" title="Cài đặt App / Tải APK Android" aria-label="Cài đặt App">
         <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 7v6m0 0l-2.5-2.5M12 13l2.5-2.5"/></svg>
       </button>
+      <button type="button" class="btn-mobile-menu" id="btnMobileQuickTheme" onclick="HyuFX.toggleCinemaMode()" title="Đổi Sáng Kính Mờ / Tối Điện Ảnh" aria-label="Đổi Sáng Tối">
+        <span id="mobileQuickThemeIcon">🌙</span>
+      </button>
       <button type="button" class="btn-mobile-menu" id="btnMobileFxStudio" onclick="HyuFX.toggleStudio()" title="Studio Giao Diện &amp; Hiệu Ứng" aria-label="Studio Hiệu Ứng">
         <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>
       </button>
@@ -321,35 +325,61 @@
     </div>
   </div>
 
-  <!-- Fixed Studio Topbar -->
-  <header class="dc-topbar" id="dcTopbar">
-    <div class="dc-topbar-left">
-      <span class="dc-topbar-hash" id="dcTopbarIcon">
-        <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 9h16M4 15h16M10 3L8 21M16 3l-2 18"/></svg>
-      </span>
-      <span class="dc-topbar-title" id="dcTopbarTitle">đại-sảnh-trang-chủ</span>
-      <span class="dc-topbar-divider"></span>
-      <span class="dc-topbar-topic" id="dcTopbarTopic">Cổng điều hướng vũ trụ giải trí &amp; quản lý kho nội dung</span>
-    </div>
-    <div class="dc-topbar-right">
-      <div class="dc-topbar-search-wrap" id="dcTopbarSearchWrap">
-        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M21 21l-4.35-4.35"/></svg>
-        <input type="text" id="dcTopbarSearchInput" class="dc-topbar-search" placeholder="Tìm nhanh trong kho..." oninput="handleTopbarSearch(this.value)">
+  <!-- Floating Frosted-Glass Pill Header -->
+  <header class="dc-topbar cinema-header" id="dcTopbar">
+    <div class="cinema-header-inner">
+      <div class="cinema-header-left">
+        <button type="button" class="cinema-icon-btn cinema-menu-btn" onclick="toggleMobileSidebar()" title="Mở danh sách kho &amp; công cụ" aria-label="Mở menu kho">
+          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <button type="button" class="cinema-brand" onclick="switchRepo('home')" title="Về Trang Chủ Hyu Multiverse">
+          <span class="cinema-brand-mark"><img src="./icon-512.png" alt="Hyu"></span>
+          <span class="cinema-brand-name">Hyu Multiverse</span>
+        </button>
+        <!-- Preserved hidden status nodes for updateDiscordTopbar() compatibility -->
+        <span class="sr-only" id="dcTopbarIcon">#</span>
+        <span class="sr-only" id="dcTopbarTitle">Đại Sảnh Trang Chủ</span>
+        <span class="sr-only" id="dcTopbarTopic">Cổng giải trí cá nhân</span>
       </div>
-      <button type="button" class="dc-top-icon-btn" onclick="openYouTubeHub()" title="Đồng Bộ YouTube &amp; Cloud" aria-label="Đồng Bộ YouTube">
-        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M23 4v6h-6M1 20v-6h6M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
-      </button>
-      <button type="button" class="dc-top-icon-btn" id="btnTopbarInstallApp" onclick="openPwaInstallModal()" title="Cài đặt App 1 chạm (PWA) hoặc Tải File .APK Android">
-        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 7v6m0 0l-2.5-2.5M12 13l2.5-2.5"/></svg>
-        <span>Cài App</span>
-      </button>
-      <button type="button" class="dc-top-icon-btn" id="btnTopbarFxStudio" onclick="HyuFX.toggleStudio()" title="Studio Giao Diện &amp; Hiệu Ứng">
-        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>
-        <span>Giao diện</span>
-      </button>
-      <button type="button" class="dc-top-icon-btn active" id="btnTopbarMemberRail" onclick="toggleChannelRail()" title="Hiện / Ẩn cột Kênh Live" aria-label="Bật tắt cột kênh Live">
-        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path stroke-linecap="round" stroke-linejoin="round" d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>
-      </button>
+
+      <nav class="cinema-nav" aria-label="Điều hướng chính">
+        <button type="button" class="cinema-nav-link active" id="cNav-home" onclick="switchRepo('home')">Trang chủ</button>
+        <div class="cinema-dropdown" id="cinemaReposDropdown">
+          <button type="button" class="cinema-nav-link" id="cNav-repos" onclick="toggleCinemaRepoDropdown(event)" aria-expanded="false">
+            Kho nội dung
+            <svg class="cinema-dropdown-chevron" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg>
+          </button>
+          <div class="cinema-dropdown-panel" id="cinemaRepoDropdownPanel"></div>
+        </div>
+        <button type="button" class="cinema-nav-link" id="cNav-stories" onclick="openStoryHubForRepo('all')">Kho truyện</button>
+        <button type="button" class="cinema-nav-link" id="cNav-favs" onclick="toggleOnlyFavorites()">Tủ sách</button>
+        <button type="button" class="cinema-nav-link" id="cNav-ai" onclick="openAiScannerModal()">AI Quét</button>
+      </nav>
+
+      <div class="cinema-header-actions">
+        <div class="dc-topbar-search-wrap" id="dcTopbarSearchWrap">
+          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M21 21l-4.35-4.35"/></svg>
+          <input type="text" id="dcTopbarSearchInput" class="dc-topbar-search" placeholder="Tìm video, truyện..." oninput="handleTopbarSearch(this.value)">
+        </div>
+        <button type="button" class="cinema-pill-btn" id="btnTopbarInstallApp" onclick="openPwaInstallModal()" title="Cài đặt App 1 chạm (PWA) hoặc Tải APK">
+          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
+          <span>Cài app</span>
+        </button>
+        <button type="button" class="cinema-pill-btn cinema-icon-btn" id="btnQuickThemeToggle" onclick="HyuFX.toggleCinemaMode()" title="Đổi Sáng Kính Mờ / Tối Điện Ảnh" aria-label="Đổi Sáng Tối">
+          <span id="quickThemeIcon">🌙</span>
+        </button>
+        <button type="button" class="cinema-pill-btn cinema-icon-btn" id="btnTopbarFxStudio" onclick="HyuFX.toggleStudio()" title="Studio Giao Diện &amp; Hiệu Ứng" aria-label="Studio Hiệu Ứng">
+          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>
+        </button>
+        <button type="button" class="cinema-pill-btn" id="btnTopbarMemberRail" onclick="toggleChannelRail()" title="Mở danh sách Kênh YouTube Live" aria-label="Mở cột kênh Live">
+          <span class="ch-live-pulse"></span>
+          <span>Kênh</span>
+        </button>
+        <button type="button" class="cinema-cta-btn" id="btnTopbarAccount" onclick="openYouTubeHub()" title="Đồng Bộ YouTube &amp; Tài Khoản Cloud">
+          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <span id="topbarAccountLabel">YouTube</span>
+        </button>
+      </div>
     </div>
   </header>
 
@@ -1108,12 +1138,12 @@ Ta Thu Nhận Đồ Đệ Đều Là Khí Vận Chi Tử..."></textarea>
   <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 15l7-7 7 7"/></svg>
 </button>
 
-<script src="./js/idb-store.js?v=1"></script>
-<script src="./js/story-extractor.js?v=3"></script>
-<script src="./js/ai-story-scanner.js?v=8"></script>
-<script src="./js/yt-bridge.js?v=3"></script>
-<script src="./js/app.js?v=20"></script>
-<script src="./js/fx-engine.js?v=6"></script>
-<script src="./js/pwa-manager.js?v=5"></script>
+<script src="./js/idb-store.js?v=21"></script>
+<script src="./js/story-extractor.js?v=21"></script>
+<script src="./js/ai-story-scanner.js?v=21"></script>
+<script src="./js/yt-bridge.js?v=21"></script>
+<script src="./js/app.js?v=21"></script>
+<script src="./js/fx-engine.js?v=21"></script>
+<script src="./js/pwa-manager.js?v=21"></script>
 </body>
 </html>

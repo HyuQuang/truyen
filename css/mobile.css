@@ -1,6 +1,6 @@
 /* ==========================================================================
-   HYU MULTIVERSE — ATELIER OBSIDIAN & WARM PAPER STUDIO
-   Layer 6: Responsive Breakpoints, Mobile App Chrome & Magic Curved-Notch Dock
+   HYU MULTIVERSE — CELESTIAL FROSTED CINEMA ("THẤU KÍNH ĐIỆN ẢNH")
+   Layer 6: Responsive Breakpoints, Floating Mobile Glass Chrome & Magic Dock
    ========================================================================== */
 
 @layer mobile {
@@ -10,140 +10,284 @@
   }
 
   /* ========================================================================
-     TABLET / MEDIUM DESKTOP (<= 1220px): Channel Rail becomes slide drawer
+     TABLET / MEDIUM DESKTOP (<= 1120px)
      ======================================================================== */
-  @media (max-width: 1220px) {
-    .main-viewport {
-      margin-right: 0;
-    }
-
-    .channel-rail {
-      transform: translate3d(100%, 0, 0);
-      pointer-events: none;
-      width: min(310px, 88vw);
-      box-shadow: var(--shadow-lg);
-    }
-    .channel-rail.mobile-open {
-      transform: translate3d(0, 0, 0);
-      pointer-events: auto;
-    }
-
-    .ch-rail-reopen-btn {
-      display: inline-flex;
-    }
-    .back-to-top {
-      right: 18px;
-      bottom: 72px;
-    }
-
+  @media (max-width: 1120px) {
     .portal-metrics-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .zenith-dash-card {
       grid-template-columns: 1fr;
     }
+    .cinema-hero-copy {
+      width: min(520px, 60%);
+    }
   }
 
   /* ========================================================================
-     MOBILE STUDIO SHELL (<= 900px): Native App Bar + Floating Magic Notch Dock
+     MOBILE CINEMA SHELL (<= 900px):
+     Floating Glass Pill Bar + Mobile Hero + 2-Col Topics + Magic Notch Dock
      ======================================================================== */
   @media (max-width: 900px) {
     html,
     body,
-    .main-viewport,
-    .content-container {
+    .main-viewport {
       overflow-x: clip;
     }
 
     .dc-guild-rail,
-    .dc-topbar,
+    header.dc-topbar,
+    header.dc-topbar.cinema-header,
     .ch-rail-reopen-btn {
-      display: none;
+      display: none !important;
     }
 
     .main-viewport {
-      margin-left: 0;
-      margin-right: 0;
-      padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+      margin: 0;
+      padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
     }
 
-    /* Slide-in Left Archive Sidebar Drawer */
-    .sidebar {
-      left: 0;
-      width: min(296px, 84vw);
-      z-index: calc(var(--z-dock) + 10);
-      transform: translate3d(-102%, 0, 0);
-      box-shadow: var(--shadow-lg);
-      transition: transform var(--dur-normal) var(--ease-out);
-      padding-top: env(safe-area-inset-top, 0px);
+    /* Slide-in Drawers tuned for Mobile Safe-Area */
+    .sidebar,
+    #mainSidebar,
+    .channel-rail,
+    #channelRail {
+      top: calc(8px + env(safe-area-inset-top, 0px));
+      bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+      width: min(304px, calc(100vw - 24px));
+      z-index: calc(var(--z-dock) + 14);
+      border-radius: 22px;
     }
-    .sidebar.mobile-open {
-      transform: translate3d(0, 0, 0);
-    }
-    .sidebar-overlay {
-      z-index: calc(var(--z-dock) + 8);
-    }
-    .channel-rail {
-      z-index: calc(var(--z-dock) + 12);
-      padding-top: env(safe-area-inset-top, 0px);
-    }
+    .sidebar-overlay,
     .ch-rail-backdrop {
       z-index: calc(var(--z-dock) + 10);
     }
 
-    /* Sticky Native-Feel Mobile Top App Bar */
+    /* Floating Frosted Mobile Pill Topbar (tutienhoi_mobile_1 style) */
     .mobile-nav-bar {
       position: sticky;
-      top: 0;
+      top: calc(8px + env(safe-area-inset-top, 0px));
       z-index: var(--z-topbar);
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      padding: calc(8px + env(safe-area-inset-top, 0px)) 12px 8px;
+      margin: calc(8px + env(safe-area-inset-top, 0px)) 12px 0;
+      padding: 7px 10px;
+      border-radius: 20px;
       background: var(--glass-bg);
-      backdrop-filter: var(--glass-blur);
       -webkit-backdrop-filter: var(--glass-blur);
-      border-bottom: 1px solid var(--border-subtle);
+      backdrop-filter: var(--glass-blur);
+      border: 1px solid var(--glass-stroke);
+      box-shadow: var(--shadow-md);
     }
     .mobile-nav-left,
     .mobile-nav-right {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 4px;
       flex-shrink: 0;
     }
     .btn-mobile-menu {
-      width: 36px;
-      height: 36px;
-      border-radius: var(--radius-sm);
-      background: var(--bg-surface);
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--glass-hi);
       border: 1px solid var(--border-subtle);
       color: var(--ink-primary);
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      font-size: 0.96rem;
-      transition: transform var(--dur-instant) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+      font-size: 0.92rem;
+      box-shadow: var(--shadow-sm);
+      transition: transform var(--dur-instant) var(--ease-out),
+                  background-color var(--dur-fast) var(--ease-out),
+                  color var(--dur-fast) var(--ease-out);
     }
     .btn-mobile-menu:active {
-      transform: scale(0.93);
+      transform: scale(0.92);
     }
-    /* Note: NO display: flex !important on #btnMobileBack so JS inline style.display='none' works cleanly */
+    /* No display:flex !important on #btnMobileBack so JS inline display='none' works cleanly */
     .mobile-topbar-title {
       flex: 1;
       min-width: 0;
       text-align: center;
       font-family: var(--font-display);
-      font-size: 1rem;
-      font-weight: 700;
+      font-size: 0.88rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
       color: var(--ink-strong);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
 
-    /* Floating Magic Curved-Notch Bottom Dock */
+    /* Content Container Padding */
+    .content-container {
+      width: calc(100% - 24px);
+      padding: 14px 0 28px;
+    }
+
+    /* Mobile Full-Bleed Cinema Hero (Slides seamlessly behind floating pill bar!) */
+    .cinema-hero {
+      width: 100vw;
+      height: clamp(460px, 74vh, 580px);
+      margin: calc(-78px - env(safe-area-inset-top, 0px)) 0 0 calc(50% - 50vw);
+    }
+    .cinema-hero-bg img {
+      object-position: center 20%;
+    }
+    .cinema-hero-bg::after {
+      background:
+        linear-gradient(
+          0deg,
+          rgb(var(--tp-bg-rgb)) 0%,
+          rgba(var(--tp-bg-rgb), 0.96) 14%,
+          rgba(var(--tp-bg-rgb), 0.78) 42%,
+          rgba(var(--tp-bg-rgb), 0.28) 68%,
+          rgba(var(--tp-bg-rgb), 0.42) 100%
+        );
+    }
+    .cinema-hero-inner {
+      width: 100%;
+      padding: 0 16px;
+    }
+    .cinema-hero-copy {
+      top: auto;
+      bottom: 84px;
+      left: 16px;
+      right: 16px;
+      width: auto;
+      gap: 9px;
+    }
+    .cinema-hero-eyebrow {
+      font-size: 0.76rem;
+    }
+    .cinema-hero-title {
+      font-size: clamp(22px, 6vw, 30px);
+      line-height: 1.22;
+    }
+    .cinema-hero-desc {
+      font-size: 0.83rem;
+      line-height: 1.48;
+      -webkit-line-clamp: 2;
+    }
+    .cinema-hero-actions {
+      gap: 10px;
+      margin-top: 2px;
+    }
+    .cinema-hero-play {
+      width: 50px;
+      height: 50px;
+    }
+    .cinema-hero-play svg {
+      width: 21px;
+      height: 21px;
+    }
+    .cinema-hero-capsule {
+      height: 44px;
+    }
+    .cinema-cap-btn {
+      min-width: 44px;
+      padding: 0 12px;
+    }
+
+    /* Compact Mobile Thumbnail Switcher Strip */
+    .cinema-hero-thumbs {
+      left: 16px;
+      right: 16px;
+      bottom: 22px;
+      justify-content: flex-start;
+      overflow-x: auto;
+      scrollbar-width: none;
+      gap: 6px;
+      padding: 4px 0;
+    }
+    .cinema-hero-thumbs::-webkit-scrollbar {
+      display: none;
+    }
+    .cinema-hero-thumb {
+      width: 58px;
+      height: 36px;
+      border-radius: 9px;
+      border-width: 1.5px;
+    }
+
+    /* Mobile Pastel Repo Cards below Hero Thumbs (tutienhoi_mobile_2 style) */
+    .cinema-topics {
+      margin-top: 8px;
+    }
+    .cinema-topics-head {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .cinema-topics-head h2 {
+      font-size: 19px;
+    }
+    .cinema-topics-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .cinema-topic-card {
+      min-height: 92px;
+      padding: 13px 14px;
+      border-radius: 17px;
+      gap: 4px;
+    }
+    .cinema-topic-icon {
+      font-size: 1.15rem;
+    }
+    .cinema-topic-name {
+      font-size: 14.5px;
+    }
+    .cinema-topic-sub {
+      font-size: 0.72rem;
+    }
+    .cinema-topic-tools {
+      opacity: 0.9;
+    }
+
+    /* Mobile Horizontal Carousels & Top 10 */
+    .cinema-shelf {
+      margin-top: 28px;
+    }
+    .cinema-shelf-head {
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .cinema-shelf-head h2 {
+      font-size: 18px;
+    }
+    .cinema-shelf-head p {
+      display: none;
+    }
+    .cinema-more-btn {
+      padding: 6px 12px;
+      font-size: 0.75rem;
+    }
+    .cinema-track-nav {
+      display: none;
+    }
+    .cinema-track {
+      grid-auto-columns: minmax(170px, 60vw);
+      gap: 12px;
+    }
+    .cinema-track.is-poster {
+      grid-auto-columns: minmax(136px, 41vw);
+    }
+    .cinema-track.is-top {
+      grid-auto-columns: minmax(178px, 62vw);
+      gap: 14px;
+    }
+    .cinema-top-rank {
+      font-size: 38px;
+    }
+    .cinema-media-art {
+      border-radius: 15px;
+    }
+
+    /* Floating Frosted Magic Curved-Notch Bottom Dock */
     #mobileBottomBar.magic-notch-dock {
       position: fixed;
       left: 12px;
@@ -154,7 +298,7 @@
       display: grid;
       grid-template-columns: repeat(5, minmax(0, 1fr));
       align-items: stretch;
-      filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.36));
+      filter: var(--dock-shadow);
       user-select: none;
     }
     .magic-dock-svg {
@@ -178,8 +322,8 @@
       width: 48px;
       height: 48px;
       border-radius: 50%;
-      background: linear-gradient(145deg, var(--accent-primary), var(--accent-warm));
-      box-shadow: 0 8px 22px var(--accent-primary-soft), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      background: var(--dock-orb-grad);
+      box-shadow: 0 10px 22px -4px rgba(91, 76, 240, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.42);
       pointer-events: none;
       z-index: 1;
       opacity: 0;
@@ -220,7 +364,7 @@
     }
     .mobile-bottom-tab.active .mobile-tab-icon {
       transform: translate3d(0, -18px, 0) scale(1.06);
-      color: var(--ink-on-accent);
+      color: #FFFFFF;
     }
     .mobile-bottom-tab.active .mobile-tab-label {
       color: var(--accent-primary);
@@ -237,19 +381,20 @@
       border: 1.5px solid var(--bg-surface);
     }
 
-    /* Content Padding & Component Adjustments */
-    .content-container {
-      padding: 14px 12px 28px;
-    }
-
+    /* Repo, Story Hub & Component Mobile Adjustments */
     .portal-hero-box {
       padding: 22px 18px;
-      border-radius: var(--radius-lg);
+      border-radius: 20px;
     }
     .repo-hero-banner,
     .story-hub-hero {
-      padding: 16px;
+      padding: 18px 16px;
       gap: 14px;
+      border-radius: 20px;
+    }
+    .control-hub {
+      padding: 14px;
+      border-radius: 18px;
     }
     .hub-top-row {
       flex-direction: column;
@@ -294,7 +439,7 @@
     .video-grid,
     .live-video-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 10px;
+      gap: 12px;
     }
     .live-video-grid {
       padding: 12px;
@@ -302,7 +447,7 @@
     .comic-grid,
     .comics-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 10px;
+      gap: 12px;
     }
     .portals-grid {
       grid-template-columns: minmax(0, 1fr);
@@ -314,7 +459,7 @@
       gap: 12px;
     }
     .story-group-card {
-      padding: 13px;
+      padding: 14px;
       min-width: 0;
       overflow: hidden;
     }
@@ -327,7 +472,7 @@
     .list-row {
       grid-template-columns: 32px 84px minmax(0, 1fr);
       gap: 9px;
-      padding: 8px 10px;
+      padding: 9px 10px;
     }
     .list-thumb { width: 84px; }
     .list-channel,
@@ -384,7 +529,7 @@
     .sync-modal-container {
       padding: 18px 16px calc(20px + env(safe-area-inset-bottom, 0px));
       max-height: 88dvh;
-      border-radius: var(--radius-xl) var(--radius-xl) var(--radius-md) var(--radius-md);
+      border-radius: 24px 24px 16px 16px;
     }
     .comic-modal-layout {
       grid-template-columns: 1fr;
@@ -401,7 +546,7 @@
       grid-template-columns: 1fr;
     }
 
-    /* Mobile Channel Popout Centered Sheet (never off-screen!) */
+    /* Mobile Channel Popout Centered Cleanly inside 390px Viewport */
     .dc-popout {
       top: 50%;
       left: 50%;
@@ -421,24 +566,30 @@
       top: auto;
       left: 10px;
       right: 10px;
-      bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+      bottom: calc(84px + env(safe-area-inset-bottom, 0px));
       width: auto;
       max-height: 70dvh;
     }
 
     .hyu-toast {
-      bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+      bottom: calc(86px + env(safe-area-inset-bottom, 0px));
     }
     .back-to-top {
       right: 14px;
-      bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+      bottom: calc(86px + env(safe-area-inset-bottom, 0px));
       width: 38px;
       height: 38px;
+    }
+
+    .site-footer {
+      padding: 16px;
+      margin-top: 36px;
+      border-radius: 18px;
     }
   }
 
   /* ========================================================================
-     NARROW PHONES (<= 480px): Ultra-clean 375px-390px Ergonomics
+     NARROW PHONES (<= 480px): Ultra-Clean 375px-390px Ergonomics
      ======================================================================== */
   @media (max-width: 480px) {
     .video-grid,
@@ -456,6 +607,9 @@
     }
     .yt-comment-search {
       width: 100%;
+    }
+    .cinema-hero-capsule .cinema-cap-btn span {
+      display: none;
     }
   }
 }

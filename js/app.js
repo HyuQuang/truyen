@@ -1150,6 +1150,7 @@ function renderSidebarRepos() {
     `;
   }).join('');
   if (typeof renderStoryHubSidebarSubNav === 'function') renderStoryHubSidebarSubNav();
+  if (typeof renderCinemaRepoDropdown === 'function') renderCinemaRepoDropdown();
 }
 
 function updateNavBadges() {
@@ -1181,154 +1182,859 @@ function updateNavBadges() {
   if (typeof updateStoryHubBadge === 'function') updateStoryHubBadge();
 }
 
-// ================== HOMEPAGE / DASHBOARD RENDERER ==================
+// ================== CINEMA HEADER REPO DROPDOWN & NAV SYNC ==================
+function renderCinemaRepoDropdown() {
+  const panel = document.getElementById('cinemaRepoDropdownPanel');
+  if (!panel) return;
+  const keys = getContentRepoKeys();
+  const itemsHtml = keys.map(key => {
+    const m = repoMeta[key];
+    if (!m) return '';
+    const count = getRepoData(key).length;
+    const unit = m.unit || (m.type === 'comic' ? 'truyện' : 'video');
+    const isActive = (!showOnlyFav && !activeLiveChannelName && !liveFeedMode && currentRepo === key);
+    return `
+      <button type="button" class="cinema-drop-item ${isActive ? 'active' : ''}" data-repo="${escapeAttr(key)}" onclick="closeCinemaRepoDropdown(); switchRepo(this.dataset.repo)">
+        <span class="cinema-drop-icon">${escapeHtml(m.icon || (m.type === 'comic' ? '📚' : '🎬'))}</span>
+        <span class="cinema-drop-info">
+          <span class="cinema-drop-name">${escapeHtml(m.name)}</span>
+          <span class="cinema-drop-sub">${escapeHtml(m.sub || (m.type === 'comic' ? 'Kho truyện tranh' : 'Kho video YouTube'))}</span>
+        </span>
+        <span class="cinema-drop-count">${count.toLocaleString('vi-VN')} ${escapeHtml(unit)}</span>
+      </button>
+    `;
+  }).join('');
+
+  panel.innerHTML = `
+    <div class="cinema-dropdown-head">
+      <span>Các kho nội dung (${keys.length})</span>
+      <span>Chọn kho để mở</span>
+    </div>
+    <div class="cinema-dropdown-grid">
+      ${itemsHtml || '<div style="grid-column:1/-1; padding:12px; font-size:0.8rem; color:var(--ink-muted); text-align:center;">Chưa có kho nào.</div>'}
+    </div>
+    <div class="cinema-dropdown-foot">
+      <button type="button" class="btn-action-hero highlight" style="flex:1; justify-content:center; padding:8px 14px; font-size:0.8rem;" onclick="closeCinemaRepoDropdown(); openRepoManagerModal()">
+        <span>＋</span> Tạo Kho Mới
+      </button>
+      <button type="button" class="btn-action-hero" style="padding:8px 12px; font-size:0.8rem;" onclick="closeCinemaRepoDropdown(); openDeleteReposModal()" title="Quản lý &amp; xóa kho">
+        <span>⚙️</span> Quản lý
+      </button>
+    </div>
+  `;
+}
+
+function closeCinemaRepoDropdown() {
+  const wrap = document.getElementById('cinemaReposDropdown');
+  const btn = document.getElementById('cNav-repos');
+  if (wrap) wrap.classList.remove('open');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+}
+
+function toggleCinemaRepoDropdown(event) {
+  if (event) event.stopPropagation();
+  const wrap = document.getElementById('cinemaReposDropdown');
+  const btn = document.getElementById('cNav-repos');
+  if (!wrap) return;
+  const opening = !wrap.classList.contains('open');
+  if (opening) {
+    renderCinemaRepoDropdown();
+  }
+  wrap.classList.toggle('open', opening);
+  if (btn) btn.setAttribute('aria-expanded', String(opening));
+}
+
+function syncCinemaNavActive() {
+  const isLive = Boolean(activeLiveChannelName || liveFeedMode);
+  const isTrueHome = Boolean(!isLive && !showOnlyFav && currentRepo === 'home');
+  const isStoryHub = Boolean(!isLive && !showOnlyFav && currentRepo === 'story_hub');
+  const isRepoView = Boolean(!isLive && !showOnlyFav && currentRepo !== 'home' && currentRepo !== 'story_hub');
+
+  document.body.classList.toggle('home-mode', isTrueHome);
+
+  const navHome = document.getElementById('cNav-home');
+  const navRepos = document.getElementById('cNav-repos');
+  const navStories = document.getElementById('cNav-stories');
+  const navFavs = document.getElementById('cNav-favs');
+  if (navHome) navHome.classList.toggle('active', isTrueHome);
+  if (navRepos) navRepos.classList.toggle('active', isRepoView);
+  if (navStories) navStories.classList.toggle('active', isStoryHub);
+  if (navFavs) navFavs.classList.toggle('active', Boolean(showOnlyFav));
+
+  const accLabel = document.getElementById('topbarAccountLabel');
+  if (accLabel) {
+    const bridgeReady = Boolean(window.HyuYtBridge && window.HyuYtBridge.isConfigured());
+    if (currentAuthUser) {
+      const rawName = String(currentAuthUser.displayName || '').trim();
+      const shortName = rawName ? rawName.split(/\s+/).slice(0, 2).join(' ').slice(0, 14) : '';
+      accLabel.textContent = shortName || 'YouTube ✓';
+    } else if (bridgeReady) {
+      accLabel.textContent = 'YouTube ✓';
+    } else {
+      accLabel.textContent = 'YouTube';
+    }
+  }
+}
+
+document.addEventListener('click', (e) => {
+  const wrap = document.getElementById('cinemaReposDropdown');
+  if (wrap && wrap.classList.contains('open') && !wrap.contains(e.target)) {
+    closeCinemaRepoDropdown();
+  }
+});
+
+// ================== CINEMA HOME HERO CAROUSEL & SHELF CONTROLS ==================
+window._cinemaHeroItems = [];
+window._cinemaHeroIndex = 0;
+window._cinemaHeroTimer = null;
+window._cinemaHeroPaused = false;
+window._cinemaPosterStories = [];
+
+function clearCinemaHeroTimer() {
+  if (window._cinemaHeroTimer) {
+    clearInterval(window._cinemaHeroTimer);
+    window._cinemaHeroTimer = null;
+  }
+}
+
+function startCinemaHeroTimer() {
+  clearCinemaHeroTimer();
+  const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (prefersReduced) return;
+  if (!Array.isArray(window._cinemaHeroItems) || window._cinemaHeroItems.length <= 1) return;
+
+  window._cinemaHeroTimer = setInterval(() => {
+    if (window._cinemaHeroPaused || document.hidden) return;
+    if (currentRepo !== 'home' || showOnlyFav || activeLiveChannelName || liveFeedMode) {
+      clearCinemaHeroTimer();
+      return;
+    }
+    if (!document.getElementById('cinemaHeroCarousel')) {
+      clearCinemaHeroTimer();
+      return;
+    }
+    const total = window._cinemaHeroItems.length;
+    if (total <= 1) return;
+    selectCinemaHeroSlide((window._cinemaHeroIndex + 1) % total, false);
+  }, 7000);
+}
+
+function selectCinemaHeroSlide(idx, resetTimer = true) {
+  const items = window._cinemaHeroItems || [];
+  if (items.length === 0) return;
+  const safeIdx = ((Number(idx) || 0) % items.length + items.length) % items.length;
+  window._cinemaHeroIndex = safeIdx;
+
+  const root = document.getElementById('cinemaHeroCarousel');
+  if (root) {
+    root.querySelectorAll('.cinema-hero-slide').forEach(el => {
+      const isMatch = Number(el.dataset.slideIdx) === safeIdx;
+      el.classList.toggle('is-active', isMatch);
+      el.setAttribute('aria-hidden', String(!isMatch));
+    });
+    root.querySelectorAll('.cinema-hero-thumb').forEach(el => {
+      const isMatch = Number(el.dataset.thumbIdx) === safeIdx;
+      el.classList.toggle('is-active', isMatch);
+      el.setAttribute('aria-pressed', String(isMatch));
+    });
+  }
+
+  const activeSlide = items[safeIdx];
+  if (activeSlide && activeSlide.backdropUrl && window.HyuFX && typeof window.HyuFX.setAmbientArtwork === 'function') {
+    window.HyuFX.setAmbientArtwork(activeSlide.backdropUrl);
+  }
+  if (resetTimer) startCinemaHeroTimer();
+}
+
+function playCinemaHeroSlide(idx) {
+  const items = window._cinemaHeroItems || [];
+  const targetIdx = typeof idx === 'number' ? idx : window._cinemaHeroIndex;
+  const slide = items[targetIdx];
+  if (!slide) return;
+  if (slide.kind === 'comic') {
+    openComicById(slide.id);
+    return;
+  }
+  if (slide.rawItem) {
+    openVideoModal({ ...slide.rawItem, _repoKey: slide.repoKey }, slide.rank || (targetIdx + 1));
+    if (slide.rawItem.vid_id && typeof toggleVideoPlayer === 'function') {
+      toggleVideoPlayer(0);
+    }
+  } else if (slide.vid_id) {
+    openStoryHubVideo(slide.vid_id, slide.repoKey);
+  }
+}
+
+function openCinemaHeroDetail(idx) {
+  const items = window._cinemaHeroItems || [];
+  const targetIdx = typeof idx === 'number' ? idx : window._cinemaHeroIndex;
+  const slide = items[targetIdx];
+  if (!slide) return;
+  if (slide.kind === 'comic') {
+    openComicById(slide.id);
+    return;
+  }
+  if (slide.rawItem) {
+    openVideoModal({ ...slide.rawItem, _repoKey: slide.repoKey }, slide.rank || (targetIdx + 1));
+  } else if (slide.vid_id) {
+    openStoryHubVideo(slide.vid_id, slide.repoKey);
+  }
+}
+
+function favCinemaHeroSlide(idx) {
+  const items = window._cinemaHeroItems || [];
+  const targetIdx = typeof idx === 'number' ? idx : window._cinemaHeroIndex;
+  const slide = items[targetIdx];
+  if (!slide) return;
+  const keepIdx = targetIdx;
+  if (slide.kind === 'comic') {
+    toggleFavComic(null, slide.id, slide.repoKey);
+  } else {
+    toggleFavVideo(null, slide.vid_id, slide.repoKey);
+  }
+  if (currentRepo === 'home' && !showOnlyFav) {
+    selectCinemaHeroSlide(keepIdx, false);
+  }
+}
+
+function openHeroChannel(idx) {
+  const items = window._cinemaHeroItems || [];
+  const targetIdx = typeof idx === 'number' ? idx : window._cinemaHeroIndex;
+  const slide = items[targetIdx];
+  if (!slide) return;
+  if (slide.kind === 'video' && slide.channel && typeof openFullChannelPageOnWeb === 'function') {
+    openFullChannelPageOnWeb(slide.channel);
+  } else if (slide.repoKey) {
+    switchRepo(slide.repoKey);
+  }
+}
+
+function openHeroStory(idx) {
+  const items = window._cinemaHeroItems || [];
+  const targetIdx = typeof idx === 'number' ? idx : window._cinemaHeroIndex;
+  const slide = items[targetIdx];
+  if (!slide) {
+    openStoryHubForRepo('all');
+    return;
+  }
+  if (slide.aiTitle) {
+    openStoryHubWithSearch(slide.aiTitle);
+  } else if (slide.kind === 'video' && slide.repoKey) {
+    openStoryHubForRepo(slide.repoKey);
+  } else {
+    openStoryHubForRepo('all');
+  }
+}
+
+function openStoryHubWithSearch(query) {
+  const cleanQ = String(query || '').trim();
+  storyHubRepoFilter = 'all';
+  storyHubSearch = cleanQ;
+  if (activeLiveChannelName || liveFeedMode) {
+    resetChannelLiveViewState();
+  }
+  if (currentRepo !== 'story_hub' || showOnlyFav) {
+    switchRepo('story_hub');
+  }
+  storyHubSearch = cleanQ;
+  const topInp = document.getElementById('dcTopbarSearchInput');
+  if (topInp) topInp.value = cleanQ;
+  const hubInp = document.getElementById('storyHubSearchInput');
+  if (hubInp) hubInp.value = cleanQ;
+  renderStoryHubPage(true);
+  updateDiscordTopbar();
+}
+
+function openCinemaStoryPoster(idx) {
+  const entry = (window._cinemaPosterStories || [])[Number(idx)];
+  if (!entry) return;
+  if (entry.kind === 'comic') {
+    openComicById(entry.id);
+  } else if (entry.storyTitle) {
+    openStoryHubWithSearch(entry.storyTitle);
+  } else {
+    openStoryHubForRepo('all');
+  }
+}
+
+function scrollCinemaTrack(btnEl, dir) {
+  const wrap = btnEl && btnEl.closest ? btnEl.closest('.cinema-track-wrap') : null;
+  const track = wrap ? wrap.querySelector('.cinema-track') : null;
+  if (!track) return;
+  const step = Math.max(260, Math.round(track.clientWidth * 0.78));
+  track.scrollBy({ left: (dir >= 0 ? 1 : -1) * step, behavior: 'smooth' });
+}
+
+function getSafeVideoThumbUrl(v, preferHigh = false) {
+  if (!v) return '';
+  const primary = preferHigh ? (v.thumb_high || v.thumb) : (v.thumb || v.thumb_high);
+  const safePrimary = safeHttpUrl(primary, '');
+  if (safePrimary) return safePrimary;
+  const vid = String(v.vid_id || '').trim();
+  if (/^[a-zA-Z0-9_-]{6,15}$/.test(vid)) {
+    return `https://img.youtube.com/vi/${vid}/${preferHigh ? 'maxresdefault' : 'hqdefault'}.jpg`;
+  }
+  return '';
+}
+
+// ================== HOMEPAGE / CELESTIAL FROSTED CINEMA SANCTUARY ==================
 function renderHomePage() {
   const displayArea = document.getElementById('contentDisplayArea');
   if (!displayArea) return;
 
+  clearCinemaHeroTimer();
   const repoKeys = getContentRepoKeys();
 
-  // Aggregate stats across all repositories
+  // 1. Aggregate stats & collect deduplicated cross-repo video pool
   let totalItems = 0;
   let totalSeconds = 0;
   let totalComics = 0;
   let totalVideos = 0;
+  let totalAiScannedVids = 0;
+  let totalAiVerifiedVids = 0;
   const repoCounts = {};
+  const repoProgressStats = [];
+  const dedupVideoMap = new Map();
+  const comicPool = [];
+  const videoRepoKeys = [];
 
   for (let key of repoKeys) {
+    const m = repoMeta[key];
+    if (!m) continue;
     const data = getRepoData(key);
     repoCounts[key] = data.length;
     totalItems += data.length;
-    if (repoMeta[key].type === 'comic') {
+
+    if (m.type === 'comic') {
       totalComics += data.length;
+      data.forEach(c => {
+        if (c && c.title) {
+          comicPool.push({ ...c, _repoKey: key, _repoName: m.name, _repoIcon: m.icon || '📚' });
+        }
+      });
     } else {
+      videoRepoKeys.push(key);
       totalVideos += data.length;
+      let scannedInRepo = 0;
+      let verifiedInRepo = 0;
+
       data.forEach(v => {
+        if (!v) return;
         totalSeconds += (v.seconds || 0);
+        const id = v.vid_id;
+        if (id && window.HyuAiScanner) {
+          if (window.HyuAiScanner.isVideoAlreadyScanned(id)) {
+            scannedInRepo++;
+            const ent = window.HyuAiScanner.getCachedResult ? window.HyuAiScanner.getCachedResult(id) : null;
+            if (ent && ent.verified && ent.title) verifiedInRepo++;
+          }
+        }
+        if (id) {
+          const prev = dedupVideoMap.get(id);
+          if (!prev || (v.seconds || 0) > (prev.seconds || 0)) {
+            dedupVideoMap.set(id, {
+              ...v,
+              _repoKey: key,
+              _repoName: m.name,
+              _repoIcon: m.icon || '🎬',
+              _repoAccent: m.accent || '#5B4CF0'
+            });
+          }
+        }
+      });
+
+      totalAiScannedVids += scannedInRepo;
+      totalAiVerifiedVids += verifiedInRepo;
+      const pct = data.length > 0 ? Math.min(100, Math.round((scannedInRepo / data.length) * 100)) : 0;
+      repoProgressStats.push({
+        key,
+        name: m.name,
+        icon: m.icon || '🎬',
+        accent: m.accent || '#5B4CF0',
+        count: data.length,
+        scanned: scannedInRepo,
+        pct
       });
     }
   }
 
   const totalHours = Math.round(totalSeconds / 3600);
   const totalHoursFormatted = totalHours.toLocaleString('vi-VN');
+  const allVideos = Array.from(dedupVideoMap.values()).sort((a, b) => (b.seconds || 0) - (a.seconds || 0));
 
-  // Spotlight items (Landmark heavyweights)
-  const manhuaData = getRepoData('manhua_review');
-  const comicData = getRepoData('truyen_tranh');
+  // Helper to fetch AI verified story entry for any video
+  const getAiEntry = (vidId) => {
+    if (!vidId || !window.HyuAiScanner || typeof window.HyuAiScanner.getCachedResult !== 'function') return null;
+    const ent = window.HyuAiScanner.getCachedResult(vidId);
+    return (ent && ent.verified && ent.title) ? ent : null;
+  };
 
-  const spotlight1 = manhuaData.find(v => v.vid_id === 't9S2RpcPPnY') || manhuaData[0] || {};
-  const spotlight2 = manhuaData.find(v => v.vid_id === 'UJ-0yTG4Cfo') || manhuaData[1] || {};
-  const spotlightComic = comicData.find(c => (c.title || '').toLowerCase().includes('ma hoàng')) || comicData[0] || {};
+  // 2. Build Hero Carousel slides (top 6 videos with valid thumbs; fallback to comic covers)
+  const heroSlides = [];
+  for (let i = 0; i < allVideos.length && heroSlides.length < 6; i++) {
+    const v = allVideos[i];
+    const backdropUrl = getSafeVideoThumbUrl(v, true);
+    const thumbUrl = getSafeVideoThumbUrl(v, false) || backdropUrl;
+    if (!backdropUrl) continue;
+    const aiEnt = getAiEntry(v.vid_id);
+    const genreList = [];
+    if (v.genre) genreList.push(v.genre);
+    if (v._repoName && !genreList.includes(v._repoName)) genreList.push(v._repoName);
+    if (aiEnt && aiEnt.aniList && aiEnt.aniList.statusLabel) genreList.push(aiEnt.aniList.statusLabel);
+    if ((v.seconds || 0) >= 30 * 3600) genreList.push('Siêu Dài 30H+');
+    const cleanDesc = String(v.desc || '').replace(/\s+/g, ' ').trim();
+    heroSlides.push({
+      kind: 'video',
+      rank: i + 1,
+      vid_id: v.vid_id,
+      repoKey: v._repoKey,
+      repoName: v._repoName,
+      title: v.title || 'Siêu phẩm nổi bật',
+      backdropUrl,
+      thumbUrl,
+      durationOrChap: v.duration || '00:00',
+      channelOrAuthor: v.channel || 'Kênh YouTube',
+      channel: v.channel || '',
+      aiTitle: aiEnt ? aiEnt.title : '',
+      genres: genreList.slice(0, 4),
+      desc: cleanDesc ? cleanDesc.slice(0, 190) + (cleanDesc.length > 190 ? '…' : '') : `Tác phẩm review nổi bật thuộc ${v._repoName} do kênh ${v.channel || 'YouTube'} thực hiện. Bấm phát để thưởng thức ngay chế độ Cinema Mode.`,
+      rawItem: v
+    });
+  }
 
-  // Gather up to 4 real spotlight artworks for the scroll-driven parallax stage
-  const firstVideoRepoKey = repoKeys.find(k => repoMeta[k] && repoMeta[k].type === 'video' && getRepoData(k).length > 0);
-  const firstVideoPool = firstVideoRepoKey ? getRepoData(firstVideoRepoKey) : manhuaData;
-  const parallaxArtUrls = [
-    spotlight1.thumb_high || spotlight1.thumb || (firstVideoPool[0] && (firstVideoPool[0].thumb_high || firstVideoPool[0].thumb)) || '',
-    spotlight2.thumb_high || spotlight2.thumb || (firstVideoPool[1] && (firstVideoPool[1].thumb_high || firstVideoPool[1].thumb)) || '',
-    spotlightComic.cover || (firstVideoPool[2] && (firstVideoPool[2].thumb_high || firstVideoPool[2].thumb)) || '',
-    (firstVideoPool[3] && (firstVideoPool[3].thumb_high || firstVideoPool[3].thumb)) || (firstVideoPool[0] && firstVideoPool[0].thumb) || ''
-  ].filter(Boolean);
+  if (heroSlides.length === 0) {
+    for (let i = 0; i < comicPool.length && heroSlides.length < 6; i++) {
+      const c = comicPool[i];
+      const coverUrl = safeHttpUrl(c.cover, '');
+      if (!coverUrl) continue;
+      heroSlides.push({
+        kind: 'comic',
+        rank: i + 1,
+        id: c.id,
+        repoKey: c._repoKey,
+        repoName: c._repoName,
+        title: c.title || 'Truyện tranh nổi bật',
+        backdropUrl: coverUrl,
+        thumbUrl: coverUrl,
+        durationOrChap: `${(c.chapters || 0).toLocaleString('vi-VN')} chap`,
+        channelOrAuthor: c.author || 'Truyện Tranh',
+        channel: '',
+        aiTitle: '',
+        genres: Array.isArray(c.genres) ? c.genres.slice(0, 4) : ['Manhua'],
+        desc: String(c.desc || 'Tác phẩm truyện tranh tuyển chọn trong Hyu Multiverse.').slice(0, 190),
+        rawItem: c
+      });
+    }
+  }
 
-  const parallaxSlots = [
-    { cls: 'slot-tl', speed: '0.18', rot: '-6deg' },
-    { cls: 'slot-tr', speed: '0.24', rot: '6deg' },
-    { cls: 'slot-bl', speed: '-0.14', rot: '4deg' },
-    { cls: 'slot-br', speed: '-0.20', rot: '-5deg' }
-  ];
-  const parallaxStageHtml = parallaxArtUrls.length > 0
-    ? `<div class="fx-parallax-stage" aria-hidden="true">${parallaxSlots.map((slot, idx) => {
-        const src = parallaxArtUrls[idx % parallaxArtUrls.length];
-        return `<div class="fx-parallax-card ${slot.cls}" data-parallax-speed="${slot.speed}" data-parallax-rot="${slot.rot}"><img src="${escapeAttr(src)}" alt="" loading="lazy"></div>`;
-      }).join('')}</div>`
-    : '';
+  window._cinemaHeroItems = heroSlides;
+  const activeIdx = (window._cinemaHeroIndex >= 0 && window._cinemaHeroIndex < heroSlides.length) ? window._cinemaHeroIndex : 0;
+  window._cinemaHeroIndex = activeIdx;
 
-  // Build dynamic MyDocs-style Layered Folder Portal cards for ALL builtin + custom repos
-  let totalAiScannedVids = 0;
-  let totalAiVerifiedVids = 0;
-  const repoProgressStats = [];
+  const heroSectionHtml = heroSlides.length > 0 ? `
+    <section class="cinema-hero" id="cinemaHeroCarousel" onmouseenter="window._cinemaHeroPaused=true" onmouseleave="window._cinemaHeroPaused=false">
+      ${heroSlides.map((slide, i) => {
+        const isAct = i === activeIdx;
+        const isFav = slide.kind === 'comic'
+          ? isItemFavorited(slide.id, slide.repoKey)
+          : isItemFavorited(slide.vid_id, slide.repoKey);
+        return `
+          <article class="cinema-hero-slide${isAct ? ' is-active' : ''}" data-slide-idx="${i}" aria-hidden="${!isAct}">
+            <div class="cinema-hero-bg">
+              <img src="${escapeAttr(slide.backdropUrl)}" alt="${escapeAttr(slide.title)}" loading="${i === 0 ? 'eager' : 'lazy'}">
+            </div>
+            <div class="cinema-hero-inner">
+              <div class="cinema-hero-copy">
+                <div class="cinema-hero-eyebrow">
+                  <strong>TOP ${i + 1}</strong>
+                  <span>|</span>
+                  <span>Nổi bật • ${escapeHtml(slide.repoName)}</span>
+                </div>
+                <h1 class="cinema-hero-title">${escapeHtml(slide.title)}</h1>
+                <div class="cinema-hero-pills">
+                  <span class="ch-pill ch-pill-emerald">⏱ ${escapeHtml(slide.durationOrChap)}</span>
+                  <span class="ch-pill ch-pill-amber">📺 ${escapeHtml(slide.channelOrAuthor)}</span>
+                  ${slide.aiTitle ? `<span class="ch-pill ch-pill-violet">✨ ${escapeHtml(slide.aiTitle)}</span>` : ''}
+                </div>
+                ${slide.genres.length > 0 ? `
+                  <div class="cinema-hero-genres">
+                    ${slide.genres.map(g => `<span class="cinema-hero-genre">${escapeHtml(g)}</span>`).join('')}
+                  </div>
+                ` : ''}
+                <p class="cinema-hero-desc">${escapeHtml(slide.desc)}</p>
+                <div class="cinema-hero-actions">
+                  <button type="button" class="cinema-hero-play" onclick="playCinemaHeroSlide(${i})" title="Xem ngay" aria-label="Phát ngay ${escapeAttr(slide.title)}">
+                    <svg viewBox="0 0 24 24"><path d="M8 5.14v14l11-7-11-7z"/></svg>
+                  </button>
+                  <div class="cinema-hero-capsule">
+                    <button type="button" class="cinema-cap-btn${isFav ? ' is-fav' : ''}" onclick="favCinemaHeroSlide(${i})" title="${isFav ? 'Bỏ khỏi Tủ Sách' : 'Lưu vào Tủ Sách'}" aria-label="Yêu thích">${isFav ? '❤️' : '🤍'}</button>
+                    <button type="button" class="cinema-cap-btn" onclick="openHeroChannel(${i})" title="Mở kênh ${escapeAttr(slide.channelOrAuthor)}" aria-label="Mở kênh">📺</button>
+                    <button type="button" class="cinema-cap-btn" onclick="openHeroStory(${i})" title="Mở Kho Truyện liên quan" aria-label="Kho Truyện">📖</button>
+                    <button type="button" class="cinema-cap-btn" onclick="openCinemaHeroDetail(${i})" title="Xem mô tả &amp; bình luận chi tiết" aria-label="Thông tin chi tiết">ℹ️</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('')}
+      <div class="cinema-hero-inner" style="pointer-events:none; z-index:4;">
+        <div class="cinema-hero-thumbs" style="pointer-events:auto;" role="tablist" aria-label="Chọn siêu phẩm nổi bật">
+          ${heroSlides.map((slide, i) => `
+            <button type="button" class="cinema-hero-thumb${i === activeIdx ? ' is-active' : ''}" data-thumb-idx="${i}" onclick="selectCinemaHeroSlide(${i})" title="${escapeAttr(slide.title)}" aria-label="Top ${i + 1}: ${escapeAttr(slide.title)}" aria-pressed="${i === activeIdx}">
+              <img src="${escapeAttr(slide.thumbUrl)}" alt="" loading="eager" decoding="async">
+              <span>${i + 1}</span>
+            </button>
+          `).join('')}
+        </div>
+      </div>
+    </section>
+  ` : `
+    <section class="cinema-hero is-empty" id="cinemaHeroCarousel">
+      <div class="cinema-hero-slide is-active" data-slide-idx="0" aria-hidden="false">
+        <div class="cinema-hero-bg"></div>
+        <div class="cinema-hero-inner">
+          <div class="cinema-hero-copy">
+            <div class="cinema-hero-eyebrow"><strong>HYU</strong><span>|</span><span>Celestial Frosted Cinema</span></div>
+            <h1 class="cinema-hero-title">Hyu Multiverse — Rạp Chiếu Cá Nhân</h1>
+            <p class="cinema-hero-desc">Đang nạp dữ liệu kho giải trí của bạn hoặc kết nối YouTube để tự động đồng bộ toàn bộ danh sách phát &amp; truyện tranh.</p>
+            <div class="cinema-hero-actions">
+              <button type="button" class="cinema-cta-btn" onclick="openYouTubeHub()">🔄 Đồng bộ YouTube ngay</button>
+              <button type="button" class="cinema-pill-btn" onclick="openRepoManagerModal()">＋ Tạo kho đầu tiên</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  `;
 
-  const portalCardsHtml = repoKeys.map(key => {
+  // 3. Build Story Hub catalog (for Kho Truyện AI count + AI-verified AniList cover posters)
+  let storyCatalog = [];
+  if (window.HyuAiScanner && typeof window.HyuAiScanner.buildAggregatedStoryCatalog === 'function' && typeof getAllVideoEntriesForStoryHub === 'function') {
+    try {
+      storyCatalog = window.HyuAiScanner.buildAggregatedStoryCatalog(getAllVideoEntriesForStoryHub(), ytVideoDetailCache) || [];
+    } catch (e) {
+      storyCatalog = [];
+    }
+  }
+
+  // 4. Section 2: Topics / Dimension Gateways (overlaps hero cleanly)
+  const topicCardsHtml = repoKeys.map((key, idx) => {
     const m = repoMeta[key];
-    const data = getRepoData(key);
+    if (!m) return '';
     const count = repoCounts[key] || 0;
     const unit = m.unit || (m.type === 'comic' ? 'truyện' : 'video');
-    const accent = m.accent || (m.type === 'comic' ? '#10b981' : '#5865f2');
-    const ytBadge = (m.type === 'video' && m.youtubePlaylistId)
-      ? `<span style="font-size:0.68rem; color:#fca5a5; background:rgba(239,68,68,0.14); border:1px solid rgba(239,68,68,0.3); padding:2px 7px; border-radius:99px; white-space:nowrap;">📺 YT</span>`
-      : '';
-
-    let pct = 0;
-    let progressLabel = '';
-    if (m.type === 'video') {
-      let scannedInRepo = 0;
-      let verifiedInRepo = 0;
-      if (window.HyuAiScanner) {
-        data.forEach(v => {
-          const id = v && v.vid_id;
-          if (!id) return;
-          if (window.HyuAiScanner.isVideoAlreadyScanned(id)) {
-            scannedInRepo++;
-            const ent = window.HyuAiScanner.getCachedResult ? window.HyuAiScanner.getCachedResult(id) : null;
-            if (ent && ent.verified && ent.title) verifiedInRepo++;
-          }
-        });
-      }
-      totalAiScannedVids += scannedInRepo;
-      totalAiVerifiedVids += verifiedInRepo;
-      pct = count > 0 ? Math.min(100, Math.round((scannedInRepo / count) * 100)) : 0;
-      progressLabel = `AI nhận diện ${scannedInRepo.toLocaleString('vi-VN')}/${count.toLocaleString('vi-VN')} (${pct}%)`;
-      repoProgressStats.push({ key, name: m.name, icon: m.icon || '🎬', accent, count, scanned: scannedInRepo, pct });
-    } else {
-      const doneCnt = data.filter(c => c && c.status === 'Đã hoàn thành').length;
-      pct = count > 0 ? Math.min(100, Math.round((doneCnt / count) * 100)) : 0;
-      progressLabel = `${count.toLocaleString('vi-VN')} bộ • ${doneCnt} hoàn thành`;
-    }
-
     return `
-      <div class="portal-card" style="--portal-accent:${escapeAttr(accent)};" onclick="switchRepo('${escapeAttr(key)}')">
-        <div>
-          <div class="portal-card-top">
-            <div class="portal-card-icon">${escapeHtml(m.icon || '🎬')}</div>
-            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
-              ${ytBadge}
-              <span class="portal-card-count">${count.toLocaleString('vi-VN')} ${escapeHtml(unit)}</span>
-            </div>
-          </div>
-          <h3 class="portal-card-name" style="margin-top:14px;">${escapeHtml(m.name)}</h3>
-          <p class="portal-card-desc">${escapeHtml(m.desc || m.sub || 'Kho lưu trữ nội dung cá nhân.')}</p>
-          <div class="portal-card-progress-wrap">
-            <div class="portal-card-progress-meta">
-              <span>${escapeHtml(progressLabel)}</span>
-              <strong>${pct}%</strong>
-            </div>
-            <div class="portal-card-progress-track">
-              <div class="portal-card-progress-fill" style="width:${pct}%;"></div>
-            </div>
-          </div>
+      <div class="cinema-topic-card tone-${idx % 8}" data-repo="${escapeAttr(key)}" onclick="switchRepo(this.dataset.repo)">
+        <div class="cinema-topic-tools">
+          <button type="button" class="cinema-topic-tool-btn" title="Cài đặt kho" aria-label="Cài đặt kho" data-repo="${escapeAttr(key)}" onclick="event.stopPropagation(); openRepoManagerModal(this.dataset.repo)">⚙️</button>
+          <button type="button" class="cinema-topic-tool-btn is-danger" title="Xóa kho" aria-label="Xóa kho" data-repo="${escapeAttr(key)}" onclick="event.stopPropagation(); confirmDeleteRepo(this.dataset.repo)">🗑️</button>
         </div>
-        <div class="portal-card-btn">
-          <span>Bước Vào Kho</span>
-          <div style="display:flex; align-items:center; gap:10px;">
-            <span title="Cài đặt kho" style="opacity:0.75; font-size:0.85rem;" onclick="event.stopPropagation(); openRepoManagerModal('${escapeAttr(key)}')">⚙️</span>
-            <span title="Xóa kho này" style="opacity:0.75; font-size:0.85rem;" onclick="event.stopPropagation(); confirmDeleteRepo('${escapeAttr(key)}')">🗑️</span>
-            <span>➔</span>
-          </div>
-        </div>
+        <div class="cinema-topic-icon">${escapeHtml(m.icon || (m.type === 'comic' ? '📚' : '🎬'))}</div>
+        <div class="cinema-topic-name">${escapeHtml(m.name)}</div>
+        <div class="cinema-topic-sub">${count.toLocaleString('vi-VN')} ${escapeHtml(unit)} ›</div>
       </div>
     `;
   }).join('');
 
-  // Zenith Circular Progress Ring Dashboard (Inspired by Reference #1, #2, #5, #6)
+  const topicsSectionHtml = `
+    <section class="cinema-topics" id="portalGatewaysSection">
+      <div class="cinema-topics-head">
+        <h2>Kho nội dung của bạn</h2>
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="cinema-more-btn" onclick="openRepoManagerModal()">＋ Thêm kho</button>
+          <button type="button" class="cinema-more-btn" style="color:var(--accent-danger);" onclick="openDeleteReposModal()">🗑️ Xóa kho</button>
+          <button type="button" class="cinema-more-btn" style="color:var(--accent-primary);" onclick="openYouTubeHub()">🔄 Đồng bộ YT</button>
+        </div>
+      </div>
+      <div class="cinema-topics-grid">
+        ${topicCardsHtml}
+        <div class="cinema-topic-card tone-${repoKeys.length % 8}" onclick="openStoryHubForRepo('all')">
+          <div class="cinema-topic-icon">📖</div>
+          <div class="cinema-topic-name">Kho Truyện AI</div>
+          <div class="cinema-topic-sub">${storyCatalog.length.toLocaleString('vi-VN')} bộ truyện ›</div>
+        </div>
+        <div class="cinema-topic-card is-more" onclick="openRepoManagerModal()">
+          <div class="cinema-topic-icon">＋</div>
+          <div class="cinema-topic-name">Tạo Kho Mới</div>
+          <div class="cinema-topic-sub">Khám phá ›</div>
+        </div>
+      </div>
+    </section>
+  `;
+
+  // 5. Section 3: Top 10 Slanted Streaming Showcase
+  const firstVideoRepoKey = videoRepoKeys.find(k => (repoCounts[k] || 0) > 0) || videoRepoKeys[0] || 'home';
+  const top10Videos = allVideos.slice(0, 10);
+  const top10SectionHtml = top10Videos.length > 0 ? `
+    <section class="cinema-shelf cinema-shelf--top">
+      <div class="cinema-shelf-head">
+        <div class="cinema-shelf-title-wrap">
+          <h2>Top 10 Siêu Phẩm Nổi Bật Nhất</h2>
+          <p>Tuyển chọn thời lượng đồ sộ nhất toàn hệ thống</p>
+        </div>
+        <button type="button" class="cinema-more-btn" data-repo="${escapeAttr(firstVideoRepoKey)}" onclick="switchRepo(this.dataset.repo)">Xem toàn bộ ›</button>
+      </div>
+      <div class="cinema-track-wrap">
+        <button type="button" class="cinema-track-nav prev" onclick="scrollCinemaTrack(this, -1)" aria-label="Cuộn trái">‹</button>
+        <div class="cinema-track is-top">
+          ${top10Videos.map((v, idx) => {
+            const thumbUrl = getSafeVideoThumbUrl(v, false);
+            const aiEnt = getAiEntry(v.vid_id);
+            const tagLabel = aiEnt ? aiEnt.title.slice(0, 18) : v._repoName.slice(0, 16);
+            const isEven = (idx + 1) % 2 === 0;
+            return `
+              <article class="cinema-top-card${isEven ? ' is-even' : ''}" data-vid="${escapeAttr(v.vid_id)}" data-repo="${escapeAttr(v._repoKey)}" onclick="openStoryHubVideo(this.dataset.vid, this.dataset.repo)">
+                <div class="cinema-top-frame">
+                  <div class="cinema-top-art">
+                    <img src="${escapeAttr(thumbUrl)}" alt="${escapeAttr(v.title)}" loading="lazy">
+                    <div class="cinema-corner-badge">
+                      <b class="is-dur">⏱ ${escapeHtml(v.duration || '00:00')}</b>
+                      <b class="${aiEnt ? 'is-violet' : 'is-emerald'}">${escapeHtml(tagLabel)}</b>
+                    </div>
+                  </div>
+                </div>
+                <div class="cinema-top-copy">
+                  <div class="cinema-top-rank">${idx + 1}</div>
+                  <div class="cinema-top-info">
+                    <h3>${escapeHtml(v.title)}</h3>
+                    <div class="cinema-top-meta">${escapeHtml(v.channel || 'Kênh mới')}</div>
+                  </div>
+                </div>
+              </article>
+            `;
+          }).join('')}
+        </div>
+        <button type="button" class="cinema-track-nav next" onclick="scrollCinemaTrack(this, 1)" aria-label="Cuộn phải">›</button>
+      </div>
+    </section>
+  ` : '';
+
+  // Helper to render clean borderless landscape media card
+  const renderLandscapeMediaCard = (v, rankBadgeText = '') => {
+    const thumbUrl = getSafeVideoThumbUrl(v, false);
+    const aiEnt = getAiEntry(v.vid_id);
+    const pillText = rankBadgeText || `${v._repoIcon} ${v._repoName}`;
+    return `
+      <article class="cinema-media-card" data-vid="${escapeAttr(v.vid_id)}" data-repo="${escapeAttr(v._repoKey)}" onclick="openStoryHubVideo(this.dataset.vid, this.dataset.repo)">
+        <div class="cinema-media-art">
+          <img src="${escapeAttr(thumbUrl)}" alt="${escapeAttr(v.title)}" loading="lazy">
+          <span class="cinema-top-pill">${escapeHtml(pillText)}</span>
+          <div class="cinema-media-play" aria-hidden="true">
+            <span class="cinema-media-play-orb">
+              <svg width="18" height="18" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5.14v14l11-7-11-7z"/></svg>
+            </span>
+          </div>
+          <div class="cinema-corner-badge">
+            <b class="is-dur">⏱ ${escapeHtml(v.duration || '00:00')}</b>
+            ${aiEnt ? '<b class="is-violet">AI ✓</b>' : ''}
+          </div>
+        </div>
+        <div class="cinema-media-info">
+          <h3 class="cinema-media-title">${escapeHtml(v.title)}</h3>
+          <div class="cinema-media-sub">${escapeHtml(v.genre || v.channel || 'Review')} • ${escapeHtml(v.duration || '')}</div>
+        </div>
+      </article>
+    `;
+  };
+
+  // 6. Section 4: Mới Cập Nhật & Cày Xuyên Đêm (12-16 diverse videos across repos)
+  const bingePool = [];
+  const bingeSeen = new Set();
+  const top10Ids = new Set(top10Videos.slice(0, 6).map(v => v.vid_id));
+  let round = 0;
+  while (bingePool.length < 16 && round < 20) {
+    let addedInRound = false;
+    for (const rKey of videoRepoKeys) {
+      const list = getRepoData(rKey);
+      const m = repoMeta[rKey];
+      const v = list[round];
+      if (v && v.vid_id && !bingeSeen.has(v.vid_id) && !top10Ids.has(v.vid_id)) {
+        bingeSeen.add(v.vid_id);
+        bingePool.push({ ...v, _repoKey: rKey, _repoName: m.name, _repoIcon: m.icon || '🎬' });
+        addedInRound = true;
+        if (bingePool.length >= 16) break;
+      }
+    }
+    if (!addedInRound) break;
+    round++;
+  }
+  if (bingePool.length < 12) {
+    for (const v of allVideos) {
+      if (bingePool.length >= 16) break;
+      if (!bingeSeen.has(v.vid_id)) {
+        bingeSeen.add(v.vid_id);
+        bingePool.push(v);
+      }
+    }
+  }
+
+  const bingeSectionHtml = bingePool.length > 0 ? `
+    <section class="cinema-shelf cinema-shelf--poster">
+      <div class="cinema-shelf-head">
+        <div class="cinema-shelf-title-wrap">
+          <h2>Mới Cập Nhật &amp; Cày Xuyên Đêm</h2>
+          <p>Phối trộn tuyển chọn từ tất cả các kho video của bạn</p>
+        </div>
+        <button type="button" class="cinema-more-btn" data-repo="${escapeAttr(firstVideoRepoKey)}" onclick="switchRepo(this.dataset.repo)">Xem toàn bộ ›</button>
+      </div>
+      <div class="cinema-track-wrap">
+        <button type="button" class="cinema-track-nav prev" onclick="scrollCinemaTrack(this, -1)" aria-label="Cuộn trái">‹</button>
+        <div class="cinema-track">
+          ${bingePool.map(v => renderLandscapeMediaCard(v)).join('')}
+        </div>
+        <button type="button" class="cinema-track-nav next" onclick="scrollCinemaTrack(this, 1)" aria-label="Cuộn phải">›</button>
+      </div>
+    </section>
+  ` : '';
+
+  // 7. Section 5: Tủ Truyện Tranh & Truyện AI Xác Thực (2:3 Portrait Poster Shelf, up to 14)
+  const posterEntries = [];
+  const posterTitleSeen = new Set();
+
+  for (const c of comicPool) {
+    if (posterEntries.length >= 10) break;
+    const coverUrl = safeHttpUrl(c.cover, '');
+    if (!coverUrl) continue;
+    const norm = String(c.title || '').trim().toLowerCase();
+    if (!norm || posterTitleSeen.has(norm)) continue;
+    posterTitleSeen.add(norm);
+    posterEntries.push({
+      kind: 'comic',
+      id: c.id,
+      title: c.title,
+      coverUrl,
+      pill: '📚 Truyện Tranh',
+      pillClass: '',
+      badge: `${(c.chapters || 0).toLocaleString('vi-VN')} chap`,
+      badgeClass: 'is-emerald',
+      sub: `${c.status || 'Đang ra'} • ⭐ ${c.rating || 9.8}`
+    });
+  }
+
+  for (const st of storyCatalog) {
+    if (posterEntries.length >= 14) break;
+    const alCover = st && st.aniList ? safeHttpUrl(st.aniList.coverUrl, '') : '';
+    if (!alCover) continue;
+    const norm = String(st.title || '').trim().toLowerCase();
+    if (!norm || posterTitleSeen.has(norm)) continue;
+    posterTitleSeen.add(norm);
+    const vidCnt = Array.isArray(st.videos) ? st.videos.length : (st.videoCount || 1);
+    posterEntries.push({
+      kind: 'ai_story',
+      storyTitle: st.title,
+      title: st.title,
+      coverUrl: alCover,
+      pill: '✨ AI Xác Thực',
+      pillClass: ' is-violet',
+      badge: `${vidCnt} video`,
+      badgeClass: 'is-violet',
+      sub: (st.aniList && st.aniList.statusLabel) ? st.aniList.statusLabel : 'Kho Truyện AI'
+    });
+  }
+
+  if (posterEntries.length < 14) {
+    for (const c of comicPool) {
+      if (posterEntries.length >= 14) break;
+      const coverUrl = safeHttpUrl(c.cover, '');
+      if (!coverUrl) continue;
+      const norm = String(c.title || '').trim().toLowerCase();
+      if (!norm || posterTitleSeen.has(norm)) continue;
+      posterTitleSeen.add(norm);
+      posterEntries.push({
+        kind: 'comic',
+        id: c.id,
+        title: c.title,
+        coverUrl,
+        pill: '📚 Truyện Tranh',
+        pillClass: '',
+        badge: `${(c.chapters || 0).toLocaleString('vi-VN')} chap`,
+        badgeClass: 'is-emerald',
+        sub: `${c.status || 'Đang ra'} • ⭐ ${c.rating || 9.8}`
+      });
+    }
+  }
+  window._cinemaPosterStories = posterEntries;
+
+  const firstComicRepoKey = repoKeys.find(k => repoMeta[k] && repoMeta[k].type === 'comic') || '';
+  const comicsSectionHtml = posterEntries.length > 0 ? `
+    <section class="cinema-shelf cinema-shelf--comics">
+      <div class="cinema-shelf-head">
+        <div class="cinema-shelf-title-wrap">
+          <h2>Tủ Truyện Tranh &amp; Truyện AI Xác Thực</h2>
+          <p>Bìa dọc AniList &amp; bộ truyện gốc trong kho cá nhân</p>
+        </div>
+        <button type="button" class="cinema-more-btn" data-repo="${escapeAttr(firstComicRepoKey)}" onclick="this.dataset.repo ? switchRepo(this.dataset.repo) : openStoryHubForRepo('all')">Xem toàn bộ ›</button>
+      </div>
+      <div class="cinema-track-wrap">
+        <button type="button" class="cinema-track-nav prev" onclick="scrollCinemaTrack(this, -1)" aria-label="Cuộn trái">‹</button>
+        <div class="cinema-track is-poster">
+          ${posterEntries.map((item, idx) => `
+            <article class="cinema-media-card is-poster" onclick="openCinemaStoryPoster(${idx})">
+              <div class="cinema-media-art">
+                <img src="${escapeAttr(item.coverUrl)}" alt="${escapeAttr(item.title)}" loading="lazy">
+                <span class="cinema-top-pill${item.pillClass}">${escapeHtml(item.pill)}</span>
+                <div class="cinema-corner-badge">
+                  <b class="${item.badgeClass}">${escapeHtml(item.badge)}</b>
+                </div>
+              </div>
+              <div class="cinema-media-info">
+                <h3 class="cinema-media-title">${escapeHtml(item.title)}</h3>
+                <div class="cinema-media-sub">${escapeHtml(item.sub)}</div>
+              </div>
+            </article>
+          `).join('')}
+        </div>
+        <button type="button" class="cinema-track-nav next" onclick="scrollCinemaTrack(this, 1)" aria-label="Cuộn phải">›</button>
+      </div>
+    </section>
+  ` : '';
+
+  // 8. Section 6: Up to 2 Per-Repo Highlight Shelves (user's top 2 largest video repos)
+  const topVideoRepos = videoRepoKeys
+    .filter(k => (repoCounts[k] || 0) > 0)
+    .sort((a, b) => (repoCounts[b] || 0) - (repoCounts[a] || 0))
+    .slice(0, 2);
+
+  const perRepoShelvesHtml = topVideoRepos.map(rKey => {
+    const m = repoMeta[rKey];
+    const items = getRepoData(rKey).slice(0, 12).map(v => ({
+      ...v,
+      _repoKey: rKey,
+      _repoName: m.name,
+      _repoIcon: m.icon || '🎬'
+    }));
+    if (items.length === 0) return '';
+    return `
+      <section class="cinema-shelf cinema-shelf--repo">
+        <div class="cinema-shelf-head">
+          <div class="cinema-shelf-title-wrap">
+            <h2>${escapeHtml(m.icon || '🎬')} ${escapeHtml(m.name)}</h2>
+            <p>${(repoCounts[rKey] || 0).toLocaleString('vi-VN')} ${escapeHtml(m.unit || 'video')} • ${escapeHtml(m.sub || 'Kho lưu trữ riêng')}</p>
+          </div>
+          <button type="button" class="cinema-more-btn" data-repo="${escapeAttr(rKey)}" onclick="switchRepo(this.dataset.repo)">Xem toàn bộ ›</button>
+        </div>
+        <div class="cinema-track-wrap">
+          <button type="button" class="cinema-track-nav prev" onclick="scrollCinemaTrack(this, -1)" aria-label="Cuộn trái">‹</button>
+          <div class="cinema-track">
+            ${items.map((v, i) => renderLandscapeMediaCard(v, `#${i + 1}`)).join('')}
+          </div>
+          <button type="button" class="cinema-track-nav next" onclick="scrollCinemaTrack(this, 1)" aria-label="Cuộn phải">›</button>
+        </div>
+      </section>
+    `;
+  }).join('');
+
+  // 9. Section 7: Compact Frosted-Glass Zenith Studio Summary (preserves #zenithDashboardCard & #zenithAiPctValue!)
   const overallAiPct = totalVideos > 0 ? Math.min(100, Math.round((totalAiScannedVids / totalVideos) * 100)) : 0;
-  const ringCircumference = 2 * Math.PI * 46; // r=46 => ~289.03
+  const ringCircumference = 2 * Math.PI * 46;
   const ringOffset = (ringCircumference * (1 - overallAiPct / 100)).toFixed(2);
   const topProgressRows = repoProgressStats
     .slice()
     .sort((a, b) => b.count - a.count)
     .slice(0, 4)
     .map(r => `
-      <button type="button" class="zenith-bar-row" onclick="openStoryHubForRepo('${escapeAttr(r.key)}')" title="Mở Kho Truyện riêng của ${escapeAttr(r.name)}">
+      <button type="button" class="zenith-bar-row" data-repo="${escapeAttr(r.key)}" onclick="openStoryHubForRepo(this.dataset.repo)" title="Mở Kho Truyện riêng của ${escapeAttr(r.name)}">
         <div class="zenith-bar-top">
           <span class="zenith-bar-name">${escapeHtml(r.icon)} ${escapeHtml(r.name)}</span>
           <span class="zenith-bar-pct">${r.pct}%</span>
@@ -1346,9 +2052,9 @@ function renderHomePage() {
           <svg class="zenith-ring-svg" viewBox="0 0 112 112" aria-hidden="true">
             <defs>
               <linearGradient id="zenithRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#5865f2"/>
-                <stop offset="55%" stop-color="#8f44fd"/>
-                <stop offset="100%" stop-color="#38bdf8"/>
+                <stop offset="0%" stop-color="#5B4CF0"/>
+                <stop offset="55%" stop-color="#A855F7"/>
+                <stop offset="100%" stop-color="#EC4899"/>
               </linearGradient>
             </defs>
             <circle class="zenith-ring-bg" cx="56" cy="56" r="46"></circle>
@@ -1360,9 +2066,9 @@ function renderHomePage() {
           </div>
         </div>
         <div class="zenith-ring-meta">
-          <div class="zenith-kicker">TIẾN ĐỘ PHÂN TÍCH HỆ THỐNG</div>
-          <h3>${totalAiScannedVids.toLocaleString('vi-VN')} / ${totalVideos.toLocaleString('vi-VN')} video đã quét</h3>
-          <p>Xác thực <strong>${totalAiVerifiedVids.toLocaleString('vi-VN')}</strong> tên truyện thật • <strong>${getTotalFavoritesCount()}</strong> mục yêu thích đã ghim</p>
+          <div class="zenith-kicker">ZENITH STUDIO SUMMARY</div>
+          <h3>${totalItems.toLocaleString('vi-VN')} tác phẩm • +${totalHoursFormatted}h • ${repoKeys.length} kho</h3>
+          <p>AI đã quét <strong>${totalAiScannedVids.toLocaleString('vi-VN')}/${totalVideos.toLocaleString('vi-VN')}</strong> video (<strong>${totalAiVerifiedVids.toLocaleString('vi-VN')}</strong> xác thực) • <strong>${getTotalFavoritesCount()}</strong> yêu thích</p>
           <div class="zenith-quick-dock">
             <button type="button" class="zenith-qa-btn" onclick="openYouTubeHub()" title="Đồng Bộ YouTube">
               <span class="zenith-qa-circle">📺</span>
@@ -1384,7 +2090,7 @@ function renderHomePage() {
         </div>
       </div>
       <div class="zenith-dash-right">
-        <div class="zenith-kicker" style="margin-bottom:8px;">TIẾN ĐỘ THEO KHO VIDEO (CHẠM ĐỂ MỞ KHO TRUYỆN RIÊNG)</div>
+        <div class="zenith-kicker" style="margin-bottom:8px;">TIẾN ĐỘ NHẬN DIỆN THEO KHO VIDEO</div>
         <div class="zenith-bars-list">
           ${topProgressRows || '<div style="font-size:0.8rem; color:var(--dc-text-muted);">Chưa có kho video nào.</div>'}
         </div>
@@ -1392,209 +2098,37 @@ function renderHomePage() {
     </section>
   `;
 
-  const ytStatusLabel = currentAuthUser ? 'YouTube Ready 📺' : (cloudPermissionError ? 'Local Mode 💾' : 'Online ☁️');
-  const ytStatusColor = currentAuthUser ? '#10b981' : (cloudPermissionError ? '#f59e0b' : '#10b981');
-
   displayArea.innerHTML = `
     <div class="home-portal-container">
-      <!-- HERO WELCOME BANNER -->
-      <div class="portal-hero-box">
-        ${parallaxStageHtml}
-        <div class="portal-hero-badge">HYU MULTIVERSE • PERSONAL MEDIA HUB</div>
-        <h1 class="portal-hero-title">HYU MULTIVERSE</h1>
-        <p class="portal-hero-desc">
-          Đại Kho Lưu Trữ Đa Vũ Trụ Cá Nhân Quy Mô Nhất. Nơi lưu trữ trọn vẹn hơn <strong>${totalItems.toLocaleString('vi-VN')}</strong> tác phẩm review truyện tranh siêu dài, clip highlight tuyển chọn và hệ thống truyện tranh bản gốc.
-        </p>
+      <!-- Hidden SVG Clip Paths for Slanted Top 10 Posters (never display:none!) -->
+      <svg class="cinema-clip-defs" width="0" height="0" style="position:absolute; width:0; height:0; overflow:hidden; pointer-events:none;" aria-hidden="true">
+        <defs>
+          <clipPath id="hyu-top-odd" clipPathUnits="objectBoundingBox">
+            <path d="M 0,0.12 Q 0,0.06 0.06,0.052 L 0.94,0.004 Q 1,0 1,0.06 L 1,0.94 Q 1,1 0.94,1 L 0.06,1 Q 0,1 0,0.94 Z"></path>
+          </clipPath>
+          <clipPath id="hyu-top-even" clipPathUnits="objectBoundingBox">
+            <path d="M 0,0.06 Q 0,0 0.06,0.004 L 0.94,0.052 Q 1,0.06 1,0.12 L 1,0.94 Q 1,1 0.94,1 L 0.06,1 Q 0,1 0,0.94 Z"></path>
+          </clipPath>
+        </defs>
+      </svg>
 
-        <!-- LIVE METRICS -->
-        <div class="portal-metrics-grid">
-          <div class="metric-card">
-            <div class="metric-value">${totalItems.toLocaleString('vi-VN')}</div>
-            <div class="metric-label">Tác Phẩm Lưu Trữ</div>
-          </div>
-          <div class="metric-card">
-            <div class="metric-value">+${totalHoursFormatted}h</div>
-            <div class="metric-label">Tổng Thời Lượng Phát</div>
-          </div>
-          <div class="metric-card">
-            <div class="metric-value">${repoKeys.length} Chiều</div>
-            <div class="metric-label">Kho Nội Dung Riêng</div>
-          </div>
-          <div class="metric-card" style="cursor:pointer;" onclick="openYouTubeHub()">
-            <div class="metric-value" style="color:${ytStatusColor};">${ytStatusLabel}</div>
-            <div class="metric-label">YouTube &amp; Cloud Sync</div>
-          </div>
-        </div>
-
-        <!-- ACTION BUTTONS -->
-        <div class="portal-hero-actions">
-          <button class="btn-portal-primary" onclick="openYouTubeHub()">
-            <span>📺</span> ${currentAuthUser ? 'Đồng Bộ Từ YouTube' : 'Đăng Nhập & Kéo Từ YouTube'}
-          </button>
-          <button class="btn-portal-secondary" onclick="openRepoManagerModal()">
-            <span>➕</span> Thêm Kho Mới
-          </button>
-          <button class="btn-portal-secondary" style="border-color:rgba(239,68,68,0.4); color:#fca5a5;" onclick="openDeleteReposModal()">
-            <span>🗑️</span> Xóa Kho
-          </button>
-          <button class="btn-portal-secondary" onclick="toggleOnlyFavorites()">
-            <span>❤️</span> Tủ Sách (${getTotalFavoritesCount()})
-          </button>
-        </div>
-      </div>
-
-      <!-- ZENITH CIRCULAR PROGRESS RING & QUICK ACTIONS DASHBOARD -->
+      ${heroSectionHtml}
+      ${topicsSectionHtml}
+      ${top10SectionHtml}
+      ${bingeSectionHtml}
+      ${comicsSectionHtml}
+      ${perRepoShelvesHtml}
       ${zenithDashboardHtml}
-
-      <!-- SECTION 1: DYNAMIC PORTAL DIMENSION GATEWAYS -->
-      <div class="portal-gateways-section" id="portalGatewaysSection">
-        <div class="portal-section-header">
-          <div>
-            <h2><span>🌌</span> Các Chiều Không Gian Lưu Trữ (Dimension Portals)</h2>
-            <p>Nhấp vào bất kỳ kho nào để bước vào hoặc tự tạo thêm kho lưu trữ không giới hạn</p>
-          </div>
-          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <span style="font-size:0.85rem; color:var(--text-muted); font-weight:700;">${repoKeys.length} KHO TÁCH BIỆT</span>
-            <button class="btn-action-hero highlight" style="padding:7px 14px; font-size:0.8rem;" onclick="openRepoManagerModal()">➕ Thêm Kho</button>
-            <button class="btn-action-hero btn-danger-hero" style="padding:7px 14px; font-size:0.8rem;" onclick="openDeleteReposModal()">🗑️ Xóa Kho</button>
-          </div>
-        </div>
-
-        <div class="portals-grid">
-          ${portalCardsHtml}
-          <div class="portal-card-add" onclick="openRepoManagerModal()">
-            <div class="portal-card-add-icon">➕</div>
-            <div style="font-family:'Plus Jakarta Sans',sans-serif; font-size:1.05rem; font-weight:800; color:var(--ink-primary);">Tạo Kho Lưu Trữ Mới</div>
-            <div style="font-size:0.82rem; color:var(--text-muted); max-width:220px;">Thêm kho Video YouTube (gắn thẳng Playlist) hoặc kho Truyện Tranh riêng của bạn</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- SECTION 2: LANDMARK SPOTLIGHT HEAVYWEIGHTS -->
-      <div class="portal-gateways-section">
-        <div class="portal-section-header">
-          <div>
-            <h2><span>🔥</span> Siêu Phẩm Trấn Kho Tiêu Biểu</h2>
-            <p>Những thiên truyện có thời lượng đồ sộ và sức ảnh hưởng lớn nhất trong hệ thống</p>
-          </div>
-          <div style="font-size:0.85rem; color:var(--text-muted); font-weight:700;">CHỌN LỌC ĐẶC BIỆT</div>
-        </div>
-
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:22px;">
-          <!-- Spotlight 1: Võ Luyện -->
-          <div class="card" onclick="openVideoById('${spotlight1.vid_id || 't9S2RpcPPnY'}', 1)">
-            <div class="thumb-wrap">
-              <img src="${spotlight1.thumb || 'https://img.youtube.com/vi/t9S2RpcPPnY/hqdefault.jpg'}" alt="Spotlight 1" loading="lazy">
-              <div class="thumb-gradient"></div>
-              <span class="rank-badge top-1">👑 TRẤN KHO TOP 1</span>
-              <span class="duration-pill epic">⏱ ${spotlight1.duration || '122:16:57'}</span>
-            </div>
-            <div class="card-body">
-              <div class="meta-top">
-                <span class="channel-badge">📺 ${escapeHtml(spotlight1.channel || 'Tài Nguyễn Review')}</span>
-                <span class="genre-badge">TU CHÂN GIỚI</span>
-              </div>
-              <h3 class="card-title">${escapeHtml(spotlight1.title || '120 Giờ | Võ Luyện Đỉnh Phong | 01-2257')}</h3>
-              <div class="card-footer">
-                <span class="detail-hint">▶ Xem Trực Tiếp Trên Web</span>
-                <span class="btn-read-now" style="color:var(--primary); border-color:var(--primary);">Mở Phim</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Spotlight 2: Lookism -->
-          <div class="card" onclick="openVideoById('${spotlight2.vid_id || 'UJ-0yTG4Cfo'}', 2)">
-            <div class="thumb-wrap">
-              <img src="${spotlight2.thumb || 'https://img.youtube.com/vi/UJ-0yTG4Cfo/hqdefault.jpg'}" alt="Spotlight 2" loading="lazy">
-              <div class="thumb-gradient"></div>
-              <span class="rank-badge top-2">🔥 SIÊU PHẨM 96H</span>
-              <span class="duration-pill epic">⏱ ${spotlight2.duration || '96:55:19'}</span>
-            </div>
-            <div class="card-body">
-              <div class="meta-top">
-                <span class="channel-badge">📺 ${escapeHtml(spotlight2.channel || 'Hhn Romcom')}</span>
-                <span class="genre-badge">ĐÔ THỊ HÀNH ĐỘNG</span>
-              </div>
-              <h3 class="card-title">${escapeHtml(spotlight2.title || 'SIÊU PHẨM 96H - LOOKISM | Hoán Đổi Diệu Kỳ')}</h3>
-              <div class="card-footer">
-                <span class="detail-hint">▶ Xem Trực Tiếp Trên Web</span>
-                <span class="btn-read-now" style="color:var(--primary); border-color:var(--primary);">Mở Phim</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Spotlight 3: Đại Quản Gia Ma Hoàng -->
-          <div class="card" onclick="openComicById('${spotlightComic.id || ''}')">
-            <div class="thumb-wrap" style="aspect-ratio:16/9;">
-              <img src="${spotlightComic.cover || 'https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx111867-yEODkH4jZlG9.jpg'}" alt="Spotlight Comic" loading="lazy">
-              <div class="thumb-gradient"></div>
-              <span class="rank-badge top-3">📚 ĐỆ NHẤT MA HOÀNG</span>
-              <span class="comic-chap-badge" style="bottom:10px; right:10px; left:auto;">📖 ${(spotlightComic.chapters || 3790).toLocaleString()} chap</span>
-            </div>
-            <div class="card-body">
-              <div class="meta-top">
-                <span class="channel-badge" style="color:#10b981; border-color:rgba(16,185,129,0.3);">⭐ Đánh Giá ${spotlightComic.rating || 9.9}</span>
-                <span class="genre-badge">TRỌNG SINH MA ĐẠO</span>
-              </div>
-              <h3 class="card-title">${escapeHtml(spotlightComic.title || 'Đại Quản Gia Là Ma Hoàng')}</h3>
-              <div class="card-footer">
-                <span class="detail-hint" style="color:#34d399;">📖 Xem Thông Tin & Đọc Truyện</span>
-                <span class="btn-read-now">Chi Tiết</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- SECTION 3: SYSTEM CAPABILITIES MATRIX -->
-      <div class="portal-gateways-section">
-        <div class="portal-section-header">
-          <div>
-            <h2><span>🛠️</span> Trung Tâm Tính Năng Hệ Thống (Dashboard Core)</h2>
-            <p>Các công cụ thông minh được tích hợp trực tiếp hỗ trợ trải nghiệm giải trí tối đa</p>
-          </div>
-        </div>
-
-        <div class="capabilities-grid">
-          <div class="capability-box" style="cursor:pointer;" onclick="openYouTubeHub()">
-            <div class="capability-icon-col">📺</div>
-            <div class="capability-info">
-              <h4>Kéo Thẳng Playlist Từ YouTube</h4>
-              <p>Đăng nhập Google 1 chạm để quét toàn bộ Playlist YouTube (cả riêng tư &amp; video đã thích) lấy đủ thời lượng &amp; tên kênh.</p>
-            </div>
-          </div>
-
-          <div class="capability-box" style="cursor:pointer;" onclick="openRepoManagerModal()">
-            <div class="capability-icon-col">➕</div>
-            <div class="capability-info">
-              <h4>Tạo Kho Lưu Trữ Không Giới Hạn</h4>
-              <p>Tự tạo thêm kho Video YouTube hoặc Truyện Tranh với icon, màu sắc và liên kết playlist riêng, đồng bộ mọi thiết bị.</p>
-            </div>
-          </div>
-
-          <div class="capability-box">
-            <div class="capability-icon-col">🎬</div>
-            <div class="capability-info">
-              <h4>Trình Chiếu Cinema Mode</h4>
-              <p>Xem video YouTube trực tiếp trên giao diện website không chuyển hướng, kèm tóm tắt nội dung và bộ lọc thời lượng tức thì.</p>
-            </div>
-          </div>
-
-          <div class="capability-box">
-            <div class="capability-icon-col">❤️</div>
-            <div class="capability-info">
-              <h4>Tủ Sách Phân Loại Đa Mục</h4>
-              <p>Hệ thống tự động nhận diện và gán tác phẩm vào các tủ riêng: Tu Tiên, Cao Võ, Mạt Thế, Ngự Thú, hoặc tự tạo mục mới.</p>
-            </div>
-          </div>
-        </div>
-      </div>
     </div>
   `;
 
+  startCinemaHeroTimer();
+
   if (window.HyuFX) {
     window.HyuFX.observeNewCards(displayArea);
-    if (parallaxArtUrls[0]) window.HyuFX.setAmbientArtwork(parallaxArtUrls[0]);
+    if (heroSlides[activeIdx] && heroSlides[activeIdx].backdropUrl) {
+      window.HyuFX.setAmbientArtwork(heroSlides[activeIdx].backdropUrl);
+    }
   }
   updateDiscordTopbar();
 }
@@ -1635,8 +2169,10 @@ function syncGuildRailActive() {
     if (el) el.classList.add('active');
   }
 
+  const railEl = document.getElementById('channelRail');
+  const railOpen = Boolean(railEl && (railEl.classList.contains('drawer-open') || railEl.classList.contains('mobile-open')));
   const railBtn = document.getElementById('btnTopbarMemberRail');
-  if (railBtn) railBtn.classList.toggle('active', !channelRailCollapsed);
+  if (railBtn) railBtn.classList.toggle('active', railOpen);
   syncMobileAppChrome();
 }
 
@@ -1969,6 +2505,7 @@ function updateDiscordTopbar() {
   if (searchInp && searchInp.value !== activeSearchVal) {
     searchInp.value = activeSearchVal || '';
   }
+  if (typeof syncCinemaNavActive === 'function') syncCinemaNavActive();
   syncGuildRailActive();
 }
 
@@ -2119,8 +2656,11 @@ function switchRepo(repoKey) {
   }
   if (window.__storyHubRenderObserver) { window.__storyHubRenderObserver.disconnect(); window.__storyHubRenderObserver = null; }
   if (window.__groupedStoryObserver) { window.__groupedStoryObserver.disconnect(); window.__groupedStoryObserver = null; }
+  if (repoKey !== 'home' && typeof clearCinemaHeroTimer === 'function') clearCinemaHeroTimer();
+  if (typeof closeCinemaRepoDropdown === 'function') closeCinemaRepoDropdown();
   currentRepo = repoKey;
   localStorage.setItem('hyu_active_repo', repoKey);
+  document.body.classList.toggle('home-mode', currentRepo === 'home');
 
   // Update sidebar active classes
   document.querySelectorAll('.sidebar .nav-item').forEach(el => el.classList.remove('active'));
@@ -5004,6 +5544,7 @@ function updateSidebarAccountCard() {
       }
     }
   }
+  if (typeof syncCinemaNavActive === 'function') syncCinemaNavActive();
 }
 
 function renderYouTubeAuthUI() {
@@ -7563,19 +8104,27 @@ function switchView(view) {
   renderCurrentRepo();
 }
 
-// Mobile sidebar
+// Slide-over Sidebar Drawer (Desktop & Mobile)
 function toggleMobileSidebar() {
   const sb = document.getElementById('mainSidebar');
   const ov = document.getElementById('sidebarOverlay');
-  const opening = !sb.classList.contains('mobile-open');
-  if (opening) closeChannelRailDrawer();
+  if (!sb) return;
+  const opening = !(sb.classList.contains('open') || sb.classList.contains('mobile-open'));
+  if (opening) {
+    closeChannelRailDrawer();
+    if (typeof closeCinemaRepoDropdown === 'function') closeCinemaRepoDropdown();
+  }
+  sb.classList.toggle('open', opening);
   sb.classList.toggle('mobile-open', opening);
-  ov.classList.toggle('active', opening);
+  if (ov) ov.classList.toggle('active', opening);
 }
 function closeMobileSidebar() {
   const sb = document.getElementById('mainSidebar');
   const ov = document.getElementById('sidebarOverlay');
-  if (sb) sb.classList.remove('mobile-open');
+  if (sb) {
+    sb.classList.remove('open');
+    sb.classList.remove('mobile-open');
+  }
   if (ov) ov.classList.remove('active');
 }
 
@@ -7692,6 +8241,7 @@ document.addEventListener('keydown', (e) => {
       if (typeof window.HyuFX.closeStudio === 'function') window.HyuFX.closeStudio();
       else if (typeof window.HyuFX.toggleStudio === 'function') window.HyuFX.toggleStudio(false);
     }
+    if (typeof closeCinemaRepoDropdown === 'function') closeCinemaRepoDropdown();
     closeMobileSidebar();
     closeChannelRailDrawer();
     if (typeof closeDiscordChannelPopout === 'function') closeDiscordChannelPopout();
@@ -7712,7 +8262,7 @@ try {
 let channelRailScope = localStorage.getItem('hyu_ch_rail_scope') || 'repo'; // 'repo' | 'all'
 let channelRailSearchQuery = '';
 let channelRailRenderLimit = 120;
-let channelRailCollapsed = localStorage.getItem('hyu_ch_rail_collapsed') === 'true';
+let channelRailCollapsed = true; // Starts closed by default for full-bleed 1440px cinema canvas
 let liveAutoRefreshEnabled = localStorage.getItem('hyu_live_auto_refresh') !== 'false';
 
 let activeLiveChannelName = '';
@@ -8244,26 +8794,34 @@ function filterChannelRail(val) {
 function toggleChannelRail() {
   const rail = document.getElementById('channelRail');
   const bd = document.getElementById('channelRailBackdrop');
-  if (window.innerWidth <= 1220) {
-    const opening = !rail.classList.contains('mobile-open');
-    if (opening) closeMobileSidebar();
-    rail.classList.toggle('mobile-open', opening);
-    if (bd) bd.classList.toggle('active', opening);
-    if (typeof syncMobileAppChrome === 'function') syncMobileAppChrome();
-    return;
+  if (!rail) return;
+  const opening = !(rail.classList.contains('drawer-open') || rail.classList.contains('mobile-open'));
+  if (opening) {
+    closeMobileSidebar();
+    if (typeof closeCinemaRepoDropdown === 'function') closeCinemaRepoDropdown();
   }
-  channelRailCollapsed = !channelRailCollapsed;
+  rail.classList.toggle('drawer-open', opening);
+  rail.classList.toggle('mobile-open', opening);
+  if (bd) bd.classList.toggle('active', opening);
+  channelRailCollapsed = !opening;
   document.body.classList.toggle('channel-rail-collapsed', channelRailCollapsed);
   const railBtn = document.getElementById('btnTopbarMemberRail');
-  if (railBtn) railBtn.classList.toggle('active', !channelRailCollapsed);
-  try { localStorage.setItem('hyu_ch_rail_collapsed', String(channelRailCollapsed)); } catch (e) {}
+  if (railBtn) railBtn.classList.toggle('active', opening);
+  if (typeof syncMobileAppChrome === 'function') syncMobileAppChrome();
 }
 
 function closeChannelRailDrawer() {
   const rail = document.getElementById('channelRail');
   const bd = document.getElementById('channelRailBackdrop');
-  if (rail) rail.classList.remove('mobile-open');
+  if (rail) {
+    rail.classList.remove('drawer-open');
+    rail.classList.remove('mobile-open');
+  }
   if (bd) bd.classList.remove('active');
+  channelRailCollapsed = true;
+  document.body.classList.add('channel-rail-collapsed');
+  const railBtn = document.getElementById('btnTopbarMemberRail');
+  if (railBtn) railBtn.classList.remove('active');
   if (typeof syncMobileAppChrome === 'function') syncMobileAppChrome();
 }
 
@@ -10073,11 +10631,15 @@ function renderLiveFeedPanel() {
 }
 
 function initChannelRailLiveEngine() {
-  if (channelRailCollapsed && window.innerWidth > 1220) {
-    document.body.classList.add('channel-rail-collapsed');
+  channelRailCollapsed = true;
+  document.body.classList.add('channel-rail-collapsed');
+  const rail = document.getElementById('channelRail');
+  if (rail) {
+    rail.classList.remove('drawer-open');
+    rail.classList.remove('mobile-open');
   }
   const railBtn = document.getElementById('btnTopbarMemberRail');
-  if (railBtn) railBtn.classList.toggle('active', !channelRailCollapsed);
+  if (railBtn) railBtn.classList.remove('active');
   updateChannelRailLiveFooter(liveAutoRefreshEnabled ? '🟢 Sẵn sàng Live YouTube' : '⏸️ Tự quét Live: TẮT');
   renderChannelRail();
   scheduleChannelRailHydration(false);
@@ -11981,3 +12543,37 @@ initFirebaseAuthListener();
 initAutoSyncEngine();
 initChannelRailLiveEngine();
 ensureDefaultReposLoaded(true);
+
+// Wrap native Android / Mobile back handler once pwa-manager.js loads so Cinema dropdown & drawers close cleanly
+(function bindCinemaNativeBackBridge() {
+  const wrap = () => {
+    const orig = window.hyuHandleNativeBack;
+    if (typeof orig !== 'function' || orig._hyuCinemaWrapped) return;
+    const wrapped = function cinemaAwareNativeBack() {
+      const dd = document.getElementById('cinemaReposDropdown');
+      if (dd && dd.classList.contains('open')) {
+        closeCinemaRepoDropdown();
+        return true;
+      }
+      const rail = document.getElementById('channelRail');
+      if (rail && (rail.classList.contains('drawer-open') || rail.classList.contains('mobile-open'))) {
+        closeChannelRailDrawer();
+        return true;
+      }
+      const sb = document.getElementById('mainSidebar');
+      if (sb && (sb.classList.contains('open') || sb.classList.contains('mobile-open'))) {
+        closeMobileSidebar();
+        return true;
+      }
+      return orig();
+    };
+    wrapped._hyuCinemaWrapped = true;
+    window.hyuHandleNativeBack = wrapped;
+    if (window.HyuPWA) window.HyuPWA.handleNativeBack = wrapped;
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => setTimeout(wrap, 0), { once: true });
+  } else {
+    setTimeout(wrap, 0);
+  }
+})();

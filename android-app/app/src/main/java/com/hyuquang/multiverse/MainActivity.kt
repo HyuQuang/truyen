@@ -70,7 +70,8 @@ class MainActivity : AppCompatActivity() {
         val inkPrimaryColor: Int,
         val inkMutedColor: Int,
         val progressColor: Int,
-        val isLight: Boolean
+        val isLight: Boolean,
+        val useCinemaGradientProgress: Boolean = false
     )
 
     private lateinit var rootContainer: FrameLayout
@@ -96,12 +97,17 @@ class MainActivity : AppCompatActivity() {
     private var lastBackPressMs: Long = 0L
     private var mainFrameLoadFailed = false
     private var splashFadeInProgress = false
-    private var currentThemeSpec: ThemeSpec = resolveThemeSpec("onyx")
+    // Initialize splash chrome in Velvet Dark ("cinema-dark", #0F0F11) to avoid a jarring
+    // blinding white flash during nighttime launches. Once the web document commits,
+    // syncInitialThemeFromWeb() and HyuAndroidBridge.setSystemTheme() immediately adapt
+    // status/navigation bars and light/dark system icons to "cinema-light" (#EEF1FB) or
+    // whichever active theme the user selected.
+    private var currentThemeSpec: ThemeSpec = resolveThemeSpec("cinema-dark")
 
     inner class HyuAndroidBridge {
         @JavascriptInterface
         fun setSystemTheme(theme: String?) {
-            val normalized = theme?.trim()?.lowercase() ?: "onyx"
+            val normalized = theme?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: "cinema-light"
             runOnUiThread {
                 val currentUrl = webView.url
                 if (!isFinishing && !isDestroyed &&
@@ -142,7 +148,8 @@ class MainActivity : AppCompatActivity() {
         oauthWebViewContainer = findViewById(R.id.oauthWebViewContainer)
         fullscreenContainer = findViewById(R.id.fullscreenContainer)
 
-        applySystemTheme("onyx")
+        // Keep launch splash in Velvet Dark (#0F0F11) until web commits and syncs active theme
+        applySystemTheme("cinema-dark")
 
         findViewById<Button>(R.id.btnRetryOffline).setOnClickListener {
             retryFromOffline()
@@ -159,21 +166,46 @@ class MainActivity : AppCompatActivity() {
         if (restored == null) {
             webView.loadUrl(APP_HOME_URL)
         } else if (webView.progress == 100) {
+            syncInitialThemeFromWeb(webView)
             fadeOutSplash()
         }
     }
 
+    private fun cinemaLightThemeSpec(): ThemeSpec = ThemeSpec(
+        key = "cinema-light",
+        canvasColor = Color.parseColor("#EEF1FB"),
+        surfaceColor = Color.parseColor("#FFFFFF"),
+        borderColor = Color.parseColor("#E2E5F2"),
+        inkPrimaryColor = Color.parseColor("#1A1F3C"),
+        inkMutedColor = Color.parseColor("#646B8C"),
+        progressColor = Color.parseColor("#5B4CF0"),
+        isLight = true,
+        useCinemaGradientProgress = true
+    )
+
     private fun resolveThemeSpec(themeKey: String): ThemeSpec {
-        return when (themeKey) {
-            "light", "paper", "flexoki-light" -> ThemeSpec(
-                key = "light",
-                canvasColor = Color.parseColor("#FFFCF0"),
-                surfaceColor = Color.parseColor("#F2F0E5"),
-                borderColor = Color.parseColor("#DAD8CE"),
-                inkPrimaryColor = Color.parseColor("#100F0F"),
-                inkMutedColor = Color.parseColor("#6F6E69"),
-                progressColor = Color.parseColor("#205EA6"),
-                isLight = true
+        return when (themeKey.trim().lowercase()) {
+            "cinema-light", "frosted-light" -> cinemaLightThemeSpec()
+            "cinema-dark", "onyx", "velvet-dark", "dark" -> ThemeSpec(
+                key = "cinema-dark",
+                canvasColor = Color.parseColor("#0F0F11"),
+                surfaceColor = Color.parseColor("#1B1B20"),
+                borderColor = Color.parseColor("#2C2C35"),
+                inkPrimaryColor = Color.parseColor("#EDEDEF"),
+                inkMutedColor = Color.parseColor("#9898A6"),
+                progressColor = Color.parseColor("#8F80FF"),
+                isLight = false,
+                useCinemaGradientProgress = true
+            )
+            "midnight" -> ThemeSpec(
+                key = "midnight",
+                canvasColor = Color.parseColor("#0A101D"),
+                surfaceColor = Color.parseColor("#11192B"),
+                borderColor = Color.parseColor("#212E47"),
+                inkPrimaryColor = Color.parseColor("#EDEDEF"),
+                inkMutedColor = Color.parseColor("#9898A6"),
+                progressColor = Color.parseColor("#8F80FF"),
+                isLight = false
             )
             "ash" -> ThemeSpec(
                 key = "ash",
@@ -185,26 +217,18 @@ class MainActivity : AppCompatActivity() {
                 progressColor = Color.parseColor("#D0A215"),
                 isLight = false
             )
-            "midnight" -> ThemeSpec(
-                key = "midnight",
-                canvasColor = Color.parseColor("#0A1018"),
-                surfaceColor = Color.parseColor("#111A26"),
-                borderColor = Color.parseColor("#223044"),
-                inkPrimaryColor = Color.parseColor("#E6E4D9"),
-                inkMutedColor = Color.parseColor("#9F9D96"),
-                progressColor = Color.parseColor("#3AA99F"),
-                isLight = false
+            "light", "paper", "flexoki-light" -> ThemeSpec(
+                key = "light",
+                canvasColor = Color.parseColor("#FCF9F2"),
+                surfaceColor = Color.parseColor("#F3EFE4"),
+                borderColor = Color.parseColor("#E0DACB"),
+                inkPrimaryColor = Color.parseColor("#1A1F3C"),
+                inkMutedColor = Color.parseColor("#6F6E69"),
+                progressColor = Color.parseColor("#5B4CF0"),
+                isLight = true
             )
-            else -> ThemeSpec(
-                key = "onyx",
-                canvasColor = Color.parseColor("#100F0F"),
-                surfaceColor = Color.parseColor("#1C1B1A"),
-                borderColor = Color.parseColor("#2E2D2B"),
-                inkPrimaryColor = Color.parseColor("#E6E4D9"),
-                inkMutedColor = Color.parseColor("#9F9D96"),
-                progressColor = Color.parseColor("#3AA99F"),
-                isLight = false
-            )
+            // Default fallback aligns with Celestial Frosted Cinema Light (#EEF1FB)
+            else -> cinemaLightThemeSpec()
         }
     }
 
@@ -228,7 +252,13 @@ class MainActivity : AppCompatActivity() {
 
         rootContainer.setBackgroundColor(spec.canvasColor)
         webView.setBackgroundColor(spec.canvasColor)
-        topProgressBar.progressTintList = ColorStateList.valueOf(spec.progressColor)
+        // Let bg_top_progress.xml render its native #5B4CF0 -> #EC5F9B gradient on cinema themes;
+        // apply solid theme-calibrated tint on legacy/variant palettes.
+        topProgressBar.progressTintList = if (spec.useCinemaGradientProgress) {
+            null
+        } else {
+            ColorStateList.valueOf(spec.progressColor)
+        }
 
         applyOAuthChromeTheme(spec)
     }
@@ -383,12 +413,15 @@ class MainActivity : AppCompatActivity() {
 
     private fun syncInitialThemeFromWeb(view: WebView?) {
         view?.evaluateJavascript(
-            "(function(){ return (document.body && document.body.dataset && document.body.dataset.theme) || ''; })()"
+            "(function(){ return (document.body && document.body.dataset && document.body.dataset.theme) || (document.documentElement && document.documentElement.dataset && document.documentElement.dataset.theme) || ''; })()"
         ) { raw ->
             if (isFinishing || isDestroyed) return@evaluateJavascript
             val theme = raw?.trim()?.trim('"')?.lowercase().orEmpty()
-            if (theme.isNotEmpty() && theme != "null" && theme != currentThemeSpec.key) {
-                applySystemTheme(theme)
+            if (theme.isNotEmpty() && theme != "null") {
+                val resolved = resolveThemeSpec(theme)
+                if (resolved != currentThemeSpec) {
+                    applySystemTheme(theme)
+                }
             }
         }
     }

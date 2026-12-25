@@ -1,55 +1,20 @@
 /* ==========================================================================
-   HYU MULTIVERSE — ATELIER OBSIDIAN & WARM PAPER STUDIO
-   Layer 1: Design Tokens, 4 Calibrated Flexoki Themes, Reset & Pattern Craft
+   HYU MULTIVERSE — CELESTIAL FROSTED CINEMA ("THẤU KÍNH ĐIỆN ẢNH")
+   Layer 1: Design Tokens, 4 Calibrated Cinema Themes, Ambient Mesh & Reset
    ========================================================================== */
 
 @layer tokens, layout, components, views, modals, mobile, fx;
 
 @layer tokens {
   :root {
-    /* ---------- Flexoki Core Base Ramp (kepano/flexoki) ---------- */
-    --fx-paper: #FFFCF0;
-    --fx-base-50: #F2F0E5;
-    --fx-base-100: #E6E4D9;
-    --fx-base-150: #DAD8CE;
-    --fx-base-200: #CECDC3;
-    --fx-base-300: #B7B5AC;
-    --fx-base-400: #9F9D96;
-    --fx-base-500: #878580;
-    --fx-base-600: #6F6E69;
-    --fx-base-700: #575653;
-    --fx-base-800: #403E3C;
-    --fx-base-850: #343331;
-    --fx-base-900: #282726;
-    --fx-base-950: #1C1B1A;
-    --fx-black: #100F0F;
-
-    /* Flexoki Accents (400 Dark / 600 Light) */
-    --fx-cyan-400: #3AA99F;
-    --fx-cyan-600: #24837B;
-    --fx-orange-400: #DA702C;
-    --fx-orange-600: #BC5215;
-    --fx-blue-400: #4385BE;
-    --fx-blue-600: #205EA6;
-    --fx-yellow-400: #D0A215;
-    --fx-yellow-600: #AD8301;
-    --fx-green-400: #879A39;
-    --fx-green-600: #66800B;
-    --fx-red-400: #D14D41;
-    --fx-red-600: #AF3029;
-    --fx-purple-400: #8B7EC8;
-    --fx-purple-600: #5E409D;
-    --fx-magenta-400: #CE5D97;
-    --fx-magenta-600: #A02F6F;
-
-    /* ---------- Editorial & Studio Typography Pairing ---------- */
-    --font-display: 'Newsreader', 'Be Vietnam Pro', Georgia, serif;
-    --font-sans: 'Mona Sans', 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-    --font-mono: 'Maple Mono', 'Be Vietnam Pro', ui-monospace, SFMono-Regular, Menlo, monospace;
-    --font-pixel: 'Be Vietnam Pro', 'Mona Sans', sans-serif;
+    /* ---------- Vietnamese-First Cinema Typography Pairing ---------- */
+    --font-display: 'Lexend', 'Be Vietnam Pro', system-ui, sans-serif;
+    --font-sans: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    --font-mono: 'Maple Mono', ui-monospace, monospace;
+    --font-pixel: 'Be Vietnam Pro', system-ui, sans-serif;
     --font-ascii-pixel: 'Departure Mono', 'Maple Mono', monospace;
 
-    /* ---------- Motion Tokens (GPU-only contract) ---------- */
+    /* ---------- GPU-Only Motion Tokens ---------- */
     --dur-instant: 80ms;
     --dur-fast: 160ms;
     --dur-normal: 280ms;
@@ -58,84 +23,293 @@
     --ease-sharp: cubic-bezier(0.4, 0, 0.2, 1);
     --ease-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
 
-    /* ---------- Radii, Spacing & Shell Geometry ---------- */
-    --radius-xs: 6px;
-    --radius-sm: 8px;
-    --radius-md: 12px;
-    --radius-lg: 16px;
-    --radius-xl: 20px;
+    /* ---------- Radii, Gutters & Cinema Shell Geometry ---------- */
+    --radius-xs: 8px;
+    --radius-sm: 12px;
+    --radius-md: 16px;
+    --radius-lg: 20px;
+    --radius-xl: 24px;
     --radius-pill: 999px;
 
-    --guild-w: 66px;
-    --sidebar-w: 256px;
-    --rail-w: 274px;
-    --topbar-h: 52px;
+    --tp-gutter: clamp(16px, 3vw, 44px);
+    --tp-max: 1440px;
+    --topbar-h: 64px;
+    --guild-w: 0px;
+    --sidebar-w: 300px;
+    --rail-w: 320px;
 
     /* ---------- Z-Index Scale ---------- */
     --z-backdrop: 0;
-    --z-pattern: 1;
+    --z-pattern: 0;
     --z-content: 10;
-    --z-topbar: 40;
-    --z-fx-canvas: 45;
-    --z-sidebar: 60;
-    --z-rail: 65;
-    --z-guild: 70;
+    --z-fx-canvas: 35;
+    --z-topbar: 60;
     --z-dock: 95;
-    --z-popout: 130;
-    --z-modal: 160;
+    --z-rail: 115;
+    --z-sidebar: 120;
+    --z-popout: 135;
+    --z-modal: 165;
     --z-toast: 220;
     --z-grain: 240;
 
-    /* ---------- Default Semantic Tokens (Onyx — Flexoki Obsidian Studio) ---------- */
-    --bg-canvas: #100F0F;
-    --bg-rail: #151413;
-    --bg-sidebar: #151413;
-    --bg-surface: #1C1B1A;
-    --bg-elevated: #242321;
-    --bg-hover: #2B2927;
-    --bg-active: rgba(58, 169, 159, 0.14);
-    --bg-input: #141312;
+    /* ---------- DEFAULT THEME: CELESTIAL FROSTED CINEMA LIGHT (cinema-light) ---------- */
+    --tp-bg-rgb: 238, 241, 251;
+    --bg-canvas: #EEF1FB;
+    --bg-rail: rgba(255, 255, 255, 0.84);
+    --bg-sidebar: rgba(255, 255, 255, 0.84);
+    --bg-surface: #FFFFFF;
+    --bg-elevated: #F5F7FE;
+    --bg-input: rgba(255, 255, 255, 0.78);
+    --bg-hover: rgba(91, 76, 240, 0.06);
+    --bg-active: rgba(91, 76, 240, 0.11);
 
-    --ink-primary: #E6E4D9;
-    --ink-strong: #FFFCF0;
-    --ink-secondary: #9F9D96;
-    --ink-muted: #6F6E69;
-    --ink-on-accent: #100F0F;
+    --glass-bg: rgba(255, 255, 255, 0.64);
+    --glass-hi: rgba(255, 255, 255, 0.88);
+    --glass-stroke: rgba(255, 255, 255, 0.86);
+    --glass-blur: blur(18px) saturate(170%);
 
-    --border-subtle: rgba(230, 228, 217, 0.08);
-    --border-strong: rgba(230, 228, 217, 0.16);
-    --inner-highlight: inset 0 1px 0 rgba(255, 252, 240, 0.06);
+    --ink-strong: #1A1F3C;
+    --ink-primary: #1A1F3C;
+    --ink-secondary: #4A5072;
+    --ink-muted: #646B8C;
+    --ink-on-accent: #FFFFFF;
 
-    --accent-primary: #3AA99F;
-    --accent-primary-soft: rgba(58, 169, 159, 0.15);
-    --accent-primary-border: rgba(58, 169, 159, 0.36);
-    --accent-warm: #DA702C;
-    --accent-warm-soft: rgba(218, 112, 44, 0.15);
-    --accent-info: #4385BE;
-    --accent-info-soft: rgba(67, 133, 190, 0.15);
-    --accent-success: #879A39;
-    --accent-success-soft: rgba(135, 154, 57, 0.16);
-    --accent-danger: #D14D41;
-    --accent-danger-soft: rgba(209, 77, 65, 0.16);
-    --accent-warning: #D0A215;
+    --border-subtle: rgba(26, 31, 60, 0.09);
+    --border-strong: rgba(26, 31, 60, 0.16);
+    --inner-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.92);
 
-    --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.32);
-    --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.44);
-    --shadow-lg: 0 24px 56px rgba(0, 0, 0, 0.62);
-    --glass-bg: rgba(21, 20, 19, 0.84);
-    --glass-blur: blur(16px);
+    --tp-grad: linear-gradient(115deg, #5B4CF0 0%, #8F5CF7 48%, #EC5F9B 100%);
+    --accent-primary: #5B4CF0;
+    --accent-hover: #4A3BD6;
+    --accent-pink: #EC5F9B;
+    --accent-amber: #C2610C;
+    --accent-emerald: #14A368;
+    --accent-danger: #E11D48;
+    --accent-soft: rgba(91, 76, 240, 0.11);
 
-    /* Pattern Craft & Atmospheric Tokens */
-    --grid-line: rgba(255, 252, 240, 0.042);
-    --horizon-glow-a: rgba(58, 169, 159, 0.13);
-    --horizon-glow-b: rgba(218, 112, 44, 0.08);
-    --spotlight-color: rgba(58, 169, 159, 0.16);
-    --grain-opacity: 0.028;
-    --dock-fill: rgba(24, 23, 22, 0.94);
-    --dock-stroke: rgba(230, 228, 217, 0.13);
+    --accent-primary-soft: rgba(91, 76, 240, 0.11);
+    --accent-primary-border: rgba(91, 76, 240, 0.30);
+    --accent-warm: #C2610C;
+    --accent-warm-soft: rgba(194, 97, 12, 0.11);
+    --accent-info: #2563EB;
+    --accent-info-soft: rgba(37, 99, 235, 0.11);
+    --accent-success: #14A368;
+    --accent-success-soft: rgba(20, 163, 104, 0.12);
+    --accent-danger-soft: rgba(225, 29, 72, 0.11);
+    --accent-warning: #C2610C;
+
+    --shadow-sm: 0 6px 18px -8px rgba(44, 52, 120, 0.18);
+    --shadow-md: 0 18px 45px -20px rgba(44, 52, 120, 0.30), 0 2px 6px rgba(44, 52, 120, 0.05);
+    --shadow-lg: 0 26px 60px -22px rgba(44, 52, 120, 0.44), 0 4px 10px rgba(44, 52, 120, 0.08);
+    --top-drop-shadow: drop-shadow(0 14px 18px rgba(44, 52, 120, 0.22));
+
+    --spotlight-color: rgba(91, 76, 240, 0.14);
+    --grain-opacity: 0.016;
+    --dock-fill: rgba(255, 255, 255, 0.88);
+    --dock-stroke: rgba(91, 76, 240, 0.14);
+    --dock-orb-grad: linear-gradient(135deg, #5B4CF0 0%, #8F5CF7 52%, #EC5F9B 100%);
+    --dock-shadow: drop-shadow(0 14px 28px rgba(44, 52, 120, 0.24));
+    --veil-bg: rgba(26, 31, 60, 0.38);
+
+    color-scheme: light;
   }
 
-  /* Backward-compatible aliases scoped to `body` so every data-theme re-evaluates them dynamically */
+  /* Explicit Cinema Light theme hook */
+  body[data-theme="cinema-light"] {
+    color-scheme: light;
+  }
+
+  /* ========================================================================
+     THEME 2: VELVET DARK CINEMA (cinema-dark & legacy onyx alias)
+     ======================================================================== */
+  body[data-theme="cinema-dark"],
+  body[data-theme="onyx"] {
+    color-scheme: dark;
+    --tp-bg-rgb: 15, 15, 17;
+    --bg-canvas: #0F0F11;
+    --bg-rail: rgba(22, 22, 28, 0.86);
+    --bg-sidebar: rgba(22, 22, 28, 0.86);
+    --bg-surface: #1B1B20;
+    --bg-elevated: #23232B;
+    --bg-input: rgba(30, 30, 38, 0.84);
+    --bg-hover: rgba(255, 255, 255, 0.07);
+    --bg-active: rgba(143, 128, 255, 0.16);
+
+    --glass-bg: rgba(24, 24, 30, 0.72);
+    --glass-hi: rgba(34, 34, 42, 0.88);
+    --glass-stroke: rgba(255, 255, 255, 0.11);
+
+    --ink-strong: #FFFFFF;
+    --ink-primary: #EDEDEF;
+    --ink-secondary: #C4C4C9;
+    --ink-muted: #9898A6;
+    --ink-on-accent: #FFFFFF;
+
+    --border-subtle: rgba(255, 255, 255, 0.09);
+    --border-strong: rgba(255, 255, 255, 0.16);
+    --inner-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+
+    --tp-grad: linear-gradient(115deg, #7C6BFF 0%, #A76BFF 48%, #F472B6 100%);
+    --accent-primary: #8F80FF;
+    --accent-hover: #A699FF;
+    --accent-pink: #F472B6;
+    --accent-amber: #F5B942;
+    --accent-emerald: #22C55E;
+    --accent-danger: #FB7185;
+    --accent-soft: rgba(143, 128, 255, 0.16);
+
+    --accent-primary-soft: rgba(143, 128, 255, 0.16);
+    --accent-primary-border: rgba(143, 128, 255, 0.36);
+    --accent-warm: #F5B942;
+    --accent-warm-soft: rgba(245, 185, 66, 0.16);
+    --accent-info: #60A5FA;
+    --accent-info-soft: rgba(96, 165, 250, 0.16);
+    --accent-success: #22C55E;
+    --accent-success-soft: rgba(34, 197, 94, 0.16);
+    --accent-danger-soft: rgba(251, 113, 133, 0.16);
+    --accent-warning: #F5B942;
+
+    --shadow-sm: 0 6px 18px -6px rgba(0, 0, 0, 0.55);
+    --shadow-md: 0 18px 45px -20px rgba(0, 0, 0, 0.75), 0 2px 6px rgba(0, 0, 0, 0.30);
+    --shadow-lg: 0 28px 65px -20px rgba(0, 0, 0, 0.88);
+    --top-drop-shadow: drop-shadow(0 16px 22px rgba(0, 0, 0, 0.65));
+
+    --spotlight-color: rgba(143, 128, 255, 0.18);
+    --grain-opacity: 0.026;
+    --dock-fill: rgba(24, 24, 30, 0.92);
+    --dock-stroke: rgba(255, 255, 255, 0.12);
+    --dock-orb-grad: linear-gradient(135deg, #8F80FF 0%, #B37BFF 50%, #F472B6 100%);
+    --dock-shadow: drop-shadow(0 16px 28px rgba(0, 0, 0, 0.65));
+    --veil-bg: rgba(5, 5, 8, 0.68);
+  }
+
+  /* ========================================================================
+     THEME 3: DEEP STARLIGHT MIDNIGHT (midnight)
+     ======================================================================== */
+  body[data-theme="midnight"] {
+    color-scheme: dark;
+    --tp-bg-rgb: 10, 16, 29;
+    --bg-canvas: #0A101D;
+    --bg-rail: rgba(14, 23, 41, 0.88);
+    --bg-sidebar: rgba(14, 23, 41, 0.88);
+    --bg-surface: #111C31;
+    --bg-elevated: #182744;
+    --bg-input: rgba(18, 30, 52, 0.86);
+    --bg-hover: rgba(125, 179, 255, 0.09);
+    --bg-active: rgba(96, 165, 250, 0.18);
+
+    --glass-bg: rgba(15, 24, 42, 0.74);
+    --glass-hi: rgba(22, 35, 60, 0.90);
+    --glass-stroke: rgba(148, 185, 255, 0.15);
+
+    --ink-strong: #F8FAFC;
+    --ink-primary: #E5EEF9;
+    --ink-secondary: #A9BDD8;
+    --ink-muted: #7690B2;
+    --ink-on-accent: #FFFFFF;
+
+    --border-subtle: rgba(148, 185, 255, 0.11);
+    --border-strong: rgba(148, 185, 255, 0.22);
+    --inner-highlight: inset 0 1px 0 rgba(219, 234, 254, 0.08);
+
+    --tp-grad: linear-gradient(115deg, #3B82F6 0%, #6366F1 50%, #38BDF8 100%);
+    --accent-primary: #60A5FA;
+    --accent-hover: #93C5FD;
+    --accent-pink: #F472B6;
+    --accent-amber: #FBBF24;
+    --accent-emerald: #34D399;
+    --accent-danger: #FB7185;
+    --accent-soft: rgba(96, 165, 250, 0.16);
+
+    --accent-primary-soft: rgba(96, 165, 250, 0.17);
+    --accent-primary-border: rgba(96, 165, 250, 0.38);
+    --accent-warm: #FBBF24;
+    --accent-warm-soft: rgba(251, 191, 36, 0.16);
+    --accent-info: #38BDF8;
+    --accent-info-soft: rgba(56, 189, 248, 0.16);
+    --accent-success: #34D399;
+    --accent-success-soft: rgba(52, 211, 153, 0.16);
+    --accent-danger-soft: rgba(251, 113, 133, 0.16);
+    --accent-warning: #FBBF24;
+
+    --shadow-sm: 0 6px 18px -6px rgba(2, 6, 18, 0.6);
+    --shadow-md: 0 18px 45px -20px rgba(2, 6, 18, 0.8), 0 2px 6px rgba(2, 6, 18, 0.35);
+    --shadow-lg: 0 28px 65px -20px rgba(2, 6, 18, 0.92);
+    --top-drop-shadow: drop-shadow(0 16px 22px rgba(2, 6, 18, 0.7));
+
+    --spotlight-color: rgba(96, 165, 250, 0.20);
+    --grain-opacity: 0.024;
+    --dock-fill: rgba(15, 24, 42, 0.92);
+    --dock-stroke: rgba(148, 185, 255, 0.16);
+    --dock-orb-grad: linear-gradient(135deg, #3B82F6 0%, #6366F1 55%, #38BDF8 100%);
+    --dock-shadow: drop-shadow(0 16px 28px rgba(2, 6, 18, 0.72));
+    --veil-bg: rgba(4, 8, 18, 0.72);
+  }
+
+  /* ========================================================================
+     THEME 4: WARM CREAM PAPER (light)
+     ======================================================================== */
+  body[data-theme="light"] {
+    color-scheme: light;
+    --tp-bg-rgb: 252, 249, 242;
+    --bg-canvas: #FCF9F2;
+    --bg-rail: rgba(255, 253, 247, 0.88);
+    --bg-sidebar: rgba(255, 253, 247, 0.88);
+    --bg-surface: #FFFFFF;
+    --bg-elevated: #F5F1E6;
+    --bg-input: rgba(255, 255, 255, 0.84);
+    --bg-hover: rgba(180, 83, 9, 0.07);
+    --bg-active: rgba(180, 83, 9, 0.12);
+
+    --glass-bg: rgba(255, 252, 245, 0.74);
+    --glass-hi: rgba(255, 254, 250, 0.92);
+    --glass-stroke: rgba(120, 96, 68, 0.16);
+
+    --ink-strong: #1C1917;
+    --ink-primary: #292524;
+    --ink-secondary: #57534E;
+    --ink-muted: #78716C;
+    --ink-on-accent: #FFFFFF;
+
+    --border-subtle: rgba(28, 25, 23, 0.09);
+    --border-strong: rgba(28, 25, 23, 0.18);
+    --inner-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.94);
+
+    --tp-grad: linear-gradient(115deg, #B45309 0%, #D97706 48%, #E11D48 100%);
+    --accent-primary: #B45309;
+    --accent-hover: #92400E;
+    --accent-pink: #E11D48;
+    --accent-amber: #B45309;
+    --accent-emerald: #15803D;
+    --accent-danger: #BE123C;
+    --accent-soft: rgba(180, 83, 9, 0.11);
+
+    --accent-primary-soft: rgba(180, 83, 9, 0.11);
+    --accent-primary-border: rgba(180, 83, 9, 0.30);
+    --accent-warm: #C2410C;
+    --accent-warm-soft: rgba(194, 65, 12, 0.11);
+    --accent-info: #1D4ED8;
+    --accent-info-soft: rgba(29, 78, 216, 0.11);
+    --accent-success: #15803D;
+    --accent-success-soft: rgba(21, 128, 61, 0.12);
+    --accent-danger-soft: rgba(190, 18, 60, 0.11);
+    --accent-warning: #B45309;
+
+    --shadow-sm: 0 6px 18px -8px rgba(68, 48, 24, 0.14);
+    --shadow-md: 0 18px 42px -20px rgba(68, 48, 24, 0.22), 0 2px 6px rgba(68, 48, 24, 0.05);
+    --shadow-lg: 0 26px 56px -22px rgba(68, 48, 24, 0.32), 0 4px 10px rgba(68, 48, 24, 0.07);
+    --top-drop-shadow: drop-shadow(0 14px 18px rgba(68, 48, 24, 0.20));
+
+    --spotlight-color: rgba(180, 83, 9, 0.13);
+    --grain-opacity: 0.022;
+    --dock-fill: rgba(255, 253, 248, 0.92);
+    --dock-stroke: rgba(120, 96, 68, 0.16);
+    --dock-orb-grad: linear-gradient(135deg, #B45309 0%, #D97706 55%, #E11D48 100%);
+    --dock-shadow: drop-shadow(0 14px 26px rgba(68, 48, 24, 0.20));
+    --veil-bg: rgba(28, 25, 23, 0.42);
+  }
+
+  /* Backward-compatible semantic aliases dynamically re-evaluated on `body` */
   body {
     --primary: var(--accent-primary);
     --text-primary: var(--ink-primary);
@@ -145,6 +319,7 @@
     --dc-bg: var(--bg-canvas);
     --dc-bg-stage: var(--bg-canvas);
     --dc-bg-card: var(--bg-surface);
+    --dc-bg-hover: var(--bg-hover);
     --dc-surface: var(--bg-surface);
     --dc-border: var(--border-subtle);
     --dc-text-sub: var(--ink-secondary);
@@ -153,147 +328,7 @@
   }
 
   /* ========================================================================
-     THEME 2: ARCHIVAL PAPER LIGHT (Flexoki Paper + Cobalt Ink)
-     ======================================================================== */
-  body[data-theme="light"] {
-    --bg-canvas: #FFFCF0;
-    --bg-rail: #F2F0E5;
-    --bg-sidebar: #F2F0E5;
-    --bg-surface: #FFFFFF;
-    --bg-elevated: #FFFFFF;
-    --bg-hover: #E6E4D9;
-    --bg-active: rgba(32, 94, 166, 0.11);
-    --bg-input: #F2F0E5;
-
-    --ink-primary: #100F0F;
-    --ink-strong: #100F0F;
-    --ink-secondary: #575653;
-    --ink-muted: #878580;
-    --ink-on-accent: #FFFCF0;
-
-    --border-subtle: rgba(16, 15, 15, 0.09);
-    --border-strong: rgba(16, 15, 15, 0.18);
-    --inner-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.9);
-
-    --accent-primary: #205EA6;
-    --accent-primary-soft: rgba(32, 94, 166, 0.11);
-    --accent-primary-border: rgba(32, 94, 166, 0.34);
-    --accent-warm: #BC5215;
-    --accent-warm-soft: rgba(188, 82, 21, 0.12);
-    --accent-info: #24837B;
-    --accent-info-soft: rgba(36, 131, 123, 0.12);
-    --accent-success: #66800B;
-    --accent-success-soft: rgba(102, 128, 11, 0.13);
-    --accent-danger: #AF3029;
-    --accent-danger-soft: rgba(175, 48, 41, 0.12);
-    --accent-warning: #AD8301;
-
-    --shadow-sm: 0 2px 8px rgba(16, 15, 15, 0.06);
-    --shadow-md: 0 10px 26px rgba(16, 15, 15, 0.09);
-    --shadow-lg: 0 24px 52px rgba(16, 15, 15, 0.16);
-    --glass-bg: rgba(255, 252, 240, 0.86);
-
-    --grid-line: rgba(16, 15, 15, 0.055);
-    --horizon-glow-a: rgba(32, 94, 166, 0.08);
-    --horizon-glow-b: rgba(188, 82, 21, 0.06);
-    --spotlight-color: rgba(32, 94, 166, 0.11);
-    --grain-opacity: 0.022;
-    --dock-fill: rgba(255, 252, 240, 0.94);
-    --dock-stroke: rgba(16, 15, 15, 0.13);
-  }
-
-  /* ========================================================================
-     THEME 3: WARM ASH EDITORIAL (Flexoki Base-950 + Ochre & Cyan)
-     ======================================================================== */
-  body[data-theme="ash"] {
-    --bg-canvas: #1C1B1A;
-    --bg-rail: #232220;
-    --bg-sidebar: #232220;
-    --bg-surface: #282726;
-    --bg-elevated: #343331;
-    --bg-hover: #3B3936;
-    --bg-active: rgba(208, 162, 21, 0.15);
-    --bg-input: #201F1E;
-
-    --ink-primary: #F2F0E5;
-    --ink-strong: #FFFCF0;
-    --ink-secondary: #B7B5AC;
-    --ink-muted: #878580;
-    --ink-on-accent: #100F0F;
-
-    --border-subtle: rgba(242, 240, 229, 0.09);
-    --border-strong: rgba(242, 240, 229, 0.18);
-    --inner-highlight: inset 0 1px 0 rgba(255, 252, 240, 0.07);
-
-    --accent-primary: #D0A215;
-    --accent-primary-soft: rgba(208, 162, 21, 0.15);
-    --accent-primary-border: rgba(208, 162, 21, 0.38);
-    --accent-warm: #3AA99F;
-    --accent-warm-soft: rgba(58, 169, 159, 0.15);
-    --accent-info: #4385BE;
-    --accent-info-soft: rgba(67, 133, 190, 0.15);
-    --accent-success: #879A39;
-    --accent-success-soft: rgba(135, 154, 57, 0.16);
-    --accent-danger: #D14D41;
-    --accent-danger-soft: rgba(209, 77, 65, 0.16);
-    --accent-warning: #DA702C;
-
-    --glass-bg: rgba(35, 34, 32, 0.86);
-    --grid-line: rgba(242, 240, 229, 0.045);
-    --horizon-glow-a: rgba(208, 162, 21, 0.12);
-    --horizon-glow-b: rgba(58, 169, 159, 0.09);
-    --spotlight-color: rgba(208, 162, 21, 0.16);
-    --dock-fill: rgba(38, 37, 35, 0.94);
-    --dock-stroke: rgba(242, 240, 229, 0.14);
-  }
-
-  /* ========================================================================
-     THEME 4: DEEP COBALT MIDNIGHT CINEMA
-     ======================================================================== */
-  body[data-theme="midnight"] {
-    --bg-canvas: #0A1018;
-    --bg-rail: #0F1824;
-    --bg-sidebar: #0F1824;
-    --bg-surface: #132030;
-    --bg-elevated: #1A2B40;
-    --bg-hover: #20344D;
-    --bg-active: rgba(67, 133, 190, 0.18);
-    --bg-input: #0C141E;
-
-    --ink-primary: #E1ECEB;
-    --ink-strong: #F4F9F9;
-    --ink-secondary: #9BB0C2;
-    --ink-muted: #647B90;
-    --ink-on-accent: #0A1018;
-
-    --border-subtle: rgba(225, 236, 235, 0.09);
-    --border-strong: rgba(225, 236, 235, 0.18);
-    --inner-highlight: inset 0 1px 0 rgba(225, 236, 235, 0.07);
-
-    --accent-primary: #4385BE;
-    --accent-primary-soft: rgba(67, 133, 190, 0.18);
-    --accent-primary-border: rgba(67, 133, 190, 0.42);
-    --accent-warm: #DA702C;
-    --accent-warm-soft: rgba(218, 112, 44, 0.15);
-    --accent-info: #3AA99F;
-    --accent-info-soft: rgba(58, 169, 159, 0.15);
-    --accent-success: #879A39;
-    --accent-success-soft: rgba(135, 154, 57, 0.16);
-    --accent-danger: #D14D41;
-    --accent-danger-soft: rgba(209, 77, 65, 0.16);
-    --accent-warning: #D0A215;
-
-    --glass-bg: rgba(15, 24, 36, 0.86);
-    --grid-line: rgba(198, 221, 232, 0.045);
-    --horizon-glow-a: rgba(67, 133, 190, 0.18);
-    --horizon-glow-b: rgba(58, 169, 159, 0.09);
-    --spotlight-color: rgba(67, 133, 190, 0.2);
-    --dock-fill: rgba(16, 26, 39, 0.94);
-    --dock-stroke: rgba(198, 221, 232, 0.15);
-  }
-
-  /* ========================================================================
-     CLEAN RESET, BASE TYPOGRAPHY & PATTERN CRAFT ATMOSPHERE
+     CLEAN RESET, BASE TYPOGRAPHY & AMBIENT PASTEL/AURORA MESH
      ======================================================================== */
   *, *::before, *::after {
     box-sizing: border-box;
@@ -306,45 +341,68 @@
     -webkit-text-size-adjust: 100%;
     overflow-x: clip;
     scroll-behavior: smooth;
-    color-scheme: dark;
-  }
-
-  body[data-theme="light"] {
-    color-scheme: light;
   }
 
   body {
     font-family: var(--font-sans);
     background-color: var(--bg-canvas);
-    background-image:
-      radial-gradient(ellipse 80% 48% at 50% -14%, var(--horizon-glow-a), transparent 70%),
-      radial-gradient(ellipse 52% 38% at 88% 8%, var(--horizon-glow-b), transparent 65%);
-    background-attachment: fixed;
     color: var(--ink-primary);
     line-height: 1.55;
     min-height: 100vh;
     overflow-x: clip;
+    position: relative;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    transition: background-color var(--dur-normal) var(--ease-out), color var(--dur-fast) var(--ease-out);
+    transition: background-color var(--dur-normal) var(--ease-out),
+                color var(--dur-fast) var(--ease-out);
   }
 
-  /* Pattern Craft Layer 1: Radial-masked 36px precision blueprint grid */
+  /* Fixed Celestial Pastel Ambient Mesh (cinema-light default) */
   body::before {
     content: "";
     position: fixed;
     inset: 0;
     z-index: var(--z-pattern);
     pointer-events: none;
-    background-image:
-      linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
-      linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
-    background-size: 36px 36px;
-    mask-image: radial-gradient(ellipse 78% 62% at 50% 0%, #000 52%, transparent 100%);
-    -webkit-mask-image: radial-gradient(ellipse 78% 62% at 50% 0%, #000 52%, transparent 100%);
+    background:
+      radial-gradient(900px 520px at 6% -8%, #d8d1ff 0%, transparent 62%),
+      radial-gradient(760px 480px at 100% 4%, #cde8ff 0%, transparent 58%),
+      radial-gradient(820px 560px at 72% 104%, #ffdbe8 0%, transparent 60%),
+      radial-gradient(620px 420px at 0% 100%, #d4f5ea 0%, transparent 60%),
+      #eef1fb;
+    transition: opacity var(--dur-normal) var(--ease-out);
   }
 
-  /* Pattern Craft Layer 2: 3% Archival SVG fractalNoise film grain */
+  /* Velvet Dark Cinema Atmospheric Aurora Wash */
+  body[data-theme="cinema-dark"]::before,
+  body[data-theme="onyx"]::before {
+    background:
+      radial-gradient(900px 540px at 8% -10%, rgba(124, 107, 255, 0.17) 0%, transparent 62%),
+      radial-gradient(780px 500px at 96% 4%, rgba(99, 102, 241, 0.15) 0%, transparent 60%),
+      radial-gradient(840px 560px at 74% 104%, rgba(244, 114, 182, 0.14) 0%, transparent 62%),
+      radial-gradient(640px 440px at 0% 98%, rgba(56, 189, 248, 0.10) 0%, transparent 60%),
+      #0F0F11;
+  }
+
+  /* Deep Starlight Midnight Nebula Wash */
+  body[data-theme="midnight"]::before {
+    background:
+      radial-gradient(900px 540px at 10% -10%, rgba(59, 130, 246, 0.22) 0%, transparent 64%),
+      radial-gradient(760px 480px at 96% 6%, rgba(56, 189, 248, 0.16) 0%, transparent 60%),
+      radial-gradient(820px 560px at 75% 105%, rgba(99, 102, 241, 0.18) 0%, transparent 62%),
+      #0A101D;
+  }
+
+  /* Warm Archival Cream Paper Wash */
+  body[data-theme="light"]::before {
+    background:
+      radial-gradient(860px 500px at 8% -8%, rgba(254, 215, 170, 0.52) 0%, transparent 62%),
+      radial-gradient(760px 480px at 96% 6%, rgba(254, 240, 138, 0.36) 0%, transparent 60%),
+      radial-gradient(780px 520px at 76% 104%, rgba(254, 205, 211, 0.34) 0%, transparent 60%),
+      #FCF9F2;
+  }
+
+  /* Subtle Archival Optical Film Grain */
   body::after {
     content: "";
     position: fixed;
@@ -385,13 +443,26 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* Accessible Screen-Reader Only Utility (hides legacy topbar status nodes cleanly) */
+  .sr-only {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+  }
+
   /* Crisp WCAG Keyboard Focus Ring */
   :focus-visible {
     outline: 2px solid var(--accent-primary);
     outline-offset: 2px;
   }
 
-  /* Custom Studio Scrollbars */
+  /* Frosted Scrollbars */
   ::-webkit-scrollbar {
     width: 7px;
     height: 7px;

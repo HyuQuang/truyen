@@ -1,6 +1,7 @@
 /* ==========================================================================
-   HYU MULTIVERSE — ATELIER OBSIDIAN & WARM PAPER STUDIO
-   Layer 7: GPU-Only Motion FX, Ambient Backdrop, Spotlight & Reduced Motion
+   HYU MULTIVERSE — CELESTIAL FROSTED CINEMA ("THẤU KÍNH ĐIỆN ẢNH")
+   Layer 7: GPU-Only Motion FX, Ambient Backdrop, Light-Contrast Safeguards
+            & Accessibility Reduced Motion
    ========================================================================== */
 
 @layer fx {
@@ -10,14 +11,14 @@
     top: 0;
     left: 0;
     width: 100%;
-    height: 2px;
+    height: 2.5px;
     z-index: 210;
     pointer-events: none;
-    background: linear-gradient(90deg, var(--accent-primary) 0%, var(--accent-warm) 100%);
+    background: var(--tp-grad);
     transform-origin: left center;
     transform: scaleX(0);
     will-change: transform;
-    opacity: 0.92;
+    opacity: 0.94;
   }
 
   /* 2. Full-Viewport GPU Atmospheric Canvas */
@@ -49,17 +50,20 @@
     inset: -6%;
     background-size: cover;
     background-position: center;
-    filter: blur(26px) saturate(1.1);
+    filter: blur(28px) saturate(1.15);
     opacity: 0;
     transform: scale(1.04);
     transition: opacity 0.85s ease;
     will-change: opacity;
   }
+  /* Subtle wash on light themes so pastel frosted glass remains luminous */
   .ambient-art-layer.visible {
-    opacity: 0.12;
+    opacity: 0.055;
   }
-  body[data-theme="light"] .ambient-art-layer.visible {
-    opacity: 0.06;
+  body[data-theme="cinema-dark"] .ambient-art-layer.visible,
+  body[data-theme="onyx"] .ambient-art-layer.visible,
+  body[data-theme="midnight"] .ambient-art-layer.visible {
+    opacity: 0.13;
   }
 
   .ambient-vignette {
@@ -68,7 +72,7 @@
     background: radial-gradient(ellipse 80% 60% at 50% 10%, transparent 0%, var(--bg-canvas) 78%);
   }
 
-  /* 4. Multi-Depth Parallax Showcase Cards inside Home Hero */
+  /* 4. Multi-Depth Parallax Showcase Cards inside Legacy Portal Hero */
   .fx-parallax-stage {
     position: absolute;
     inset: 0;
@@ -80,16 +84,18 @@
     position: absolute;
     width: 158px;
     height: 94px;
-    border-radius: var(--radius-sm);
+    border-radius: 12px;
     overflow: hidden;
-    border: 1px solid var(--border-strong);
+    border: 1px solid var(--glass-stroke);
     box-shadow: var(--shadow-md);
-    opacity: 0.22;
+    opacity: 0.18;
     will-change: transform;
     transition: opacity var(--dur-normal) var(--ease-out);
   }
-  body[data-theme="light"] .fx-parallax-card {
-    opacity: 0.16;
+  body[data-theme="cinema-dark"] .fx-parallax-card,
+  body[data-theme="onyx"] .fx-parallax-card,
+  body[data-theme="midnight"] .fx-parallax-card {
+    opacity: 0.24;
   }
   .fx-parallax-card img {
     width: 100%;
@@ -99,11 +105,11 @@
   }
   .fx-parallax-card.slot-tl { top: 18px; left: 18px; transform: rotate(-6deg); }
   .fx-parallax-card.slot-tr { top: 18px; right: 18px; transform: rotate(6deg); }
-  .fx-parallax-card.slot-bl { bottom: 18px; left: 32px; transform: rotate(4deg); opacity: 0.16; }
-  .fx-parallax-card.slot-br { bottom: 18px; right: 32px; transform: rotate(-5deg); opacity: 0.16; }
+  .fx-parallax-card.slot-bl { bottom: 18px; left: 32px; transform: rotate(4deg); opacity: 0.14; }
+  .fx-parallax-card.slot-br { bottom: 18px; right: 32px; transform: rotate(-5deg); opacity: 0.14; }
 
   @media (max-width: 600px) {
-    .fx-parallax-card { width: 102px; height: 60px; opacity: 0.11; }
+    .fx-parallax-card { width: 102px; height: 60px; opacity: 0.1; }
     .fx-parallax-card.slot-tl { top: 8px; left: 8px; }
     .fx-parallax-card.slot-tr { top: 8px; right: 8px; }
     .fx-parallax-card.slot-bl { bottom: 8px; left: 8px; opacity: 0.08; }
@@ -159,31 +165,66 @@
     opacity: 1;
   }
 
-  /* 7. Light Paper Contrast Safeguard for JS-Injected Dark-Inline Headings */
+  /* 7. Light-Theme Contrast Safeguards (cinema-light DEFAULT + light Warm Paper)
+        Prevents any JS-injected dark-mode inline text colors from losing contrast */
+  body:not([data-theme]) .sync-modal-container [style*="color:#fff"],
+  body:not([data-theme]) .sync-modal-container [style*="color: #fff"],
+  body:not([data-theme]) .sync-modal-container [style*="color:#ffffff"],
+  body:not([data-theme]) .bulk-delete-bar [style*="color:#fff"],
+  body:not([data-theme]) .bulk-delete-bar [style*="color: #fff"],
+  body[data-theme="cinema-light"] .sync-modal-container [style*="color:#fff"],
+  body[data-theme="cinema-light"] .sync-modal-container [style*="color: #fff"],
+  body[data-theme="cinema-light"] .sync-modal-container [style*="color:#ffffff"],
+  body[data-theme="cinema-light"] .bulk-delete-bar [style*="color:#fff"],
+  body[data-theme="cinema-light"] .bulk-delete-bar [style*="color: #fff"],
   body[data-theme="light"] .sync-modal-container [style*="color:#fff"],
   body[data-theme="light"] .sync-modal-container [style*="color: #fff"],
-  body[data-theme="light"] .yt-unsynced-banner [style*="color:#fde68a"],
-  body[data-theme="light"] .yt-bridge-queue-card [style*="color:#fde68a"],
+  body[data-theme="light"] .sync-modal-container [style*="color:#ffffff"],
   body[data-theme="light"] .bulk-delete-bar [style*="color:#fff"],
-  body[data-theme="light"] .bulk-delete-bar [style*="color:#fca5a5"] {
+  body[data-theme="light"] .bulk-delete-bar [style*="color: #fff"] {
     color: var(--ink-strong) !important;
   }
+
+  body:not([data-theme]) .yt-unsynced-banner [style*="color:#fde68a"],
+  body:not([data-theme]) .yt-bridge-queue-card [style*="color:#fde68a"],
+  body[data-theme="cinema-light"] .yt-unsynced-banner [style*="color:#fde68a"],
+  body[data-theme="cinema-light"] .yt-bridge-queue-card [style*="color:#fde68a"],
   body[data-theme="light"] .yt-unsynced-banner [style*="color:#fde68a"],
   body[data-theme="light"] .yt-bridge-queue-card [style*="color:#fde68a"] {
-    color: var(--accent-warm) !important;
+    color: var(--accent-amber) !important;
   }
+
+  body:not([data-theme]) .bulk-delete-bar [style*="color:#fca5a5"],
+  body[data-theme="cinema-light"] .bulk-delete-bar [style*="color:#fca5a5"],
   body[data-theme="light"] .bulk-delete-bar [style*="color:#fca5a5"] {
     color: var(--accent-danger) !important;
   }
 
+  body:not([data-theme]) .sync-modal-container [style*="color:#cbd5e1"],
+  body:not([data-theme]) .sync-modal-container [style*="color:#94a3b8"],
+  body[data-theme="cinema-light"] .sync-modal-container [style*="color:#cbd5e1"],
+  body[data-theme="cinema-light"] .sync-modal-container [style*="color:#94a3b8"],
+  body[data-theme="light"] .sync-modal-container [style*="color:#cbd5e1"],
+  body[data-theme="light"] .sync-modal-container [style*="color:#94a3b8"] {
+    color: var(--ink-secondary) !important;
+  }
+
   /* 8. Accessibility: OS Reduced Motion Preference */
   @media (prefers-reduced-motion: reduce) {
-    body::before,
-    body::after,
     #hyuFxCanvas,
     #scrollProgressRibbon,
     .fx-parallax-stage {
       display: none;
+    }
+    .cinema-hero-bg img,
+    .cinema-hero-slide.is-active .cinema-hero-bg img {
+      transform: none;
+      transition: none;
+    }
+    .cinema-hero-copy,
+    .cinema-hero-slide.is-active .cinema-hero-copy {
+      transform: none;
+      transition: opacity 0.15s ease;
     }
     .fx-reveal-pending,
     .fx-revealed {
@@ -192,9 +233,9 @@
       transition: none;
     }
     *, *::before, *::after {
-      animation-duration: 0.01ms;
-      animation-iteration-count: 1;
-      scroll-behavior: auto;
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
     }
   }
 }
