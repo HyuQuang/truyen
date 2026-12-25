@@ -1,8 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="dc_bg">#121214</color>
-    <color name="dc_card">#1E1F22</color>
-    <color name="dc_blurple">#5865F2</color>
-    <color name="dc_text">#F2F3F5</color>
-    <color name="dc_muted">#949BA4</color>
+    <!-- Atelier Obsidian & Warm Paper Studio (Flexoki Calibrated Tokens) -->
+    <color name="hyu_canvas">#100F0F</color>
+    <color name="hyu_surface">#1C1B1A</color>
+    <color name="hyu_surface_elevated">#242321</color>
+    <color name="hyu_surface_inset">#141312</color>
+    <color name="hyu_border">#2E2D2B</color>
+    <color name="hyu_midnight_canvas">#0A1018</color>
+
+    <!-- Semantic Accents -->
+    <color name="hyu_accent_cyan">#3AA99F</color>
+    <color name="hyu_accent_cyan_wash">#1A3AA99F</color>
+    <color name="hyu_accent_amber">#DA702C</color>
+    <color name="hyu_accent_amber_wash">#1FDA702C</color>
+    <color name="hyu_accent_amber_border">#44DA702C</color>
+    <color name="hyu_accent_ash_gold">#D0A215</color>
+    <color name="hyu_accent_light_blue">#205EA6</color>
+
+    <!-- Ink & Paper Surfaces -->
+    <color name="hyu_ink_primary">#E6E4D9</color>
+    <color name="hyu_ink_muted">#9F9D96</color>
+    <color name="hyu_paper_light">#FFFCF0</color>
+    <color name="hyu_paper_surface">#F2F0E5</color>
+    <color name="hyu_paper_border">#DAD8CE</color>
+    <color name="hyu_ink_light">#100F0F</color>
+    <color name="hyu_ink_light_muted">#6F6E69</color>
+
+    <!-- Interactive Ripple Highlights -->
+    <color name="hyu_ripple_on_cyan">#33100F0F</color>
+    <color name="hyu_ripple_on_surface">#26E6E4D9</color>
 </resources>

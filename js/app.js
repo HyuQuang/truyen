@@ -13,6 +13,13 @@ function escapeAttr(str) {
   return escapeHtml(str);
 }
 
+function safeHttpUrl(url, fallback = '#') {
+  if (typeof url !== 'string') return fallback;
+  const trimmed = url.trim();
+  if (!trimmed) return fallback;
+  return /^https?:\/\//i.test(trimmed) ? trimmed : fallback;
+}
+
 // ================== FIREBASE CLOUD REALTIME DATABASE & AUTH ==================
 const firebaseConfig = {
   apiKey: "AIzaSyBT3C2_djLg4IniGaIH7pEjF70DJld0buw",
@@ -619,7 +626,7 @@ function migrateLegacyFavoritesToPerRepo(sourceSet = favorites, additive = false
     }
   });
   try { localStorage.setItem('hyu_repo_favorites_map', JSON.stringify(repoFavorites)); } catch(e) {}
-  if (migratedAny && typeof cloudDb !== 'undefined' && cloudDb && currentUser) {
+  if (migratedAny && typeof cloudDb !== 'undefined' && cloudDb && currentAuthUser) {
     cloudDb.ref('meta/repoFavorites').set(repoFavorites).catch(() => {});
   }
 }
@@ -906,10 +913,10 @@ function renderFavCategoriesPanel() {
   allCats.forEach(c => {
     const count = catCounts[c.id] || 0;
     const isCustom = customs.some(cust => cust.id === c.id);
-    const delBtn = isCustom ? `<span class="fav-tab-del" title="Xóa danh mục này" onclick="deleteCustomFavCategory(event, '${c.id}')">✕</span>` : '';
+    const delBtn = isCustom ? `<span class="fav-tab-del" title="Xóa danh mục này" data-cat-id="${escapeAttr(c.id)}" onclick="deleteCustomFavCategory(event, this.dataset.catId)">✕</span>` : '';
     tabsHtml += `
-      <button class="fav-tab-btn ${currentFavCategory === c.id ? 'active' : ''}" onclick="setFavCategory('${c.id}')">
-        <span>${c.icon} ${c.name}</span>
+      <button class="fav-tab-btn ${currentFavCategory === c.id ? 'active' : ''}" data-cat-id="${escapeAttr(c.id)}" onclick="setFavCategory(this.dataset.catId)">
+        <span>${escapeHtml(c.icon)} ${escapeHtml(c.name)}</span>
         <span class="fav-tab-count">${count}</span>
         ${delBtn}
       </button>
@@ -1036,7 +1043,7 @@ function populateFavCatSelect(selectEl, currentCatId) {
   if (!selectEl) return;
   const allCats = getAllFavCategories();
   selectEl.innerHTML = allCats.map(c => `
-    <option value="${c.id}" ${c.id === currentCatId ? 'selected' : ''}>${c.icon} ${c.name}</option>
+    <option value="${escapeAttr(c.id)}" ${c.id === currentCatId ? 'selected' : ''}>${escapeHtml(c.icon)} ${escapeHtml(c.name)}</option>
   `).join('');
 }
 
@@ -1457,7 +1464,7 @@ function renderHomePage() {
           ${portalCardsHtml}
           <div class="portal-card-add" onclick="openRepoManagerModal()">
             <div class="portal-card-add-icon">➕</div>
-            <div style="font-family:'Plus Jakarta Sans',sans-serif; font-size:1.05rem; font-weight:800; color:#fff;">Tạo Kho Lưu Trữ Mới</div>
+            <div style="font-family:'Plus Jakarta Sans',sans-serif; font-size:1.05rem; font-weight:800; color:var(--ink-primary);">Tạo Kho Lưu Trữ Mới</div>
             <div style="font-size:0.82rem; color:var(--text-muted); max-width:220px;">Thêm kho Video YouTube (gắn thẳng Playlist) hoặc kho Truyện Tranh riêng của bạn</div>
           </div>
         </div>
@@ -1633,6 +1640,63 @@ function syncGuildRailActive() {
   syncMobileAppChrome();
 }
 
+function getActiveLiveChannelsCount() {
+  const liveChannelNames = new Set();
+  try {
+    if (typeof channelDirCache === 'object' && channelDirCache) {
+      for (const chName of Object.keys(channelDirCache)) {
+        if (channelDirCache[chName] && channelDirCache[chName].isLive) {
+          liveChannelNames.add(chName);
+        }
+      }
+    }
+  } catch (e) {}
+  try {
+    if (typeof liveFeedItemsMap !== 'undefined' && liveFeedItemsMap && typeof liveFeedItemsMap.forEach === 'function') {
+      liveFeedItemsMap.forEach((item) => {
+        if (item && item.isLiveNow) {
+          const chKey = item.channel || '';
+          const cached = (typeof channelDirCache === 'object' && channelDirCache && chKey) ? channelDirCache[chKey] : null;
+          if (!cached || cached.isLive !== false) {
+            liveChannelNames.add(chKey || item.vid_id);
+          }
+        }
+      });
+    }
+  } catch (e) {}
+  return liveChannelNames.size;
+}
+
+function syncLiveChannelBadges(explicitCount = null) {
+  const computed = getActiveLiveChannelsCount();
+  const liveCount = (typeof explicitCount === 'number' && Number.isFinite(explicitCount))
+    ? Math.max(0, explicitCount, computed)
+    : computed;
+
+  const liveBadgeEl = document.getElementById('guildLiveCountBadge');
+  if (liveBadgeEl) {
+    liveBadgeEl.textContent = liveCount > 99 ? '99+' : String(liveCount);
+    liveBadgeEl.style.display = liveCount > 0 ? 'flex' : 'none';
+  }
+
+  const guildLiveItem = document.getElementById('guild-live');
+  if (guildLiveItem) {
+    guildLiveItem.classList.toggle('has-live', liveCount > 0);
+  }
+
+  const railPulse = document.getElementById('channelRailLivePulse');
+  if (railPulse) {
+    railPulse.classList.toggle('is-live', liveCount > 0);
+  }
+
+  const liveDot = document.getElementById('mTabChannelsLiveDot');
+  if (liveDot) {
+    liveDot.style.display = liveCount > 0 ? 'block' : 'none';
+  }
+  return liveCount;
+}
+window.syncLiveChannelBadges = syncLiveChannelBadges;
+
 function syncMobileAppChrome() {
   const mTitle = document.getElementById('mobileTopbarTitle');
   const mBack = document.getElementById('btnMobileBack');
@@ -1676,18 +1740,23 @@ function syncMobileAppChrome() {
   const activeTabEl = document.getElementById(activeMTabId);
   if (activeTabEl) activeTabEl.classList.add('active');
 
-  const liveDot = document.getElementById('mTabChannelsLiveDot');
-  if (liveDot) {
-    const liveBadgeEl = document.getElementById('guildLiveCountBadge');
-    const hasLive = !!(liveBadgeEl && liveBadgeEl.style.display !== 'none' && parseInt(liveBadgeEl.textContent || '0', 10) > 0);
-    liveDot.style.display = hasLive ? 'block' : 'none';
-  }
+  syncLiveChannelBadges();
   updateMagicBottomDock(false);
 }
 
 // ================== ANIMATED MAGIC CURVED-NOTCH BOTTOM DOCK ENGINE ==================
 let magicDockCurCx = null;
 let magicDockRafId = null;
+let magicDockResizeObserver = null;
+let magicDockOrientationTimer = null;
+
+function isMagicDockReducedMotion() {
+  try {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return true;
+  } catch (e) {}
+  return document.documentElement.classList.contains('hyu-reduced-motion') ||
+    (document.body && document.body.classList.contains('hyu-reduced-motion'));
+}
 
 function renderMagicDockGeometry(cx) {
   const bar = document.getElementById('mobileBottomBar');
@@ -1697,57 +1766,72 @@ function renderMagicDockGeometry(cx) {
   if (!bar || !svg || !pathEl || !orb) return;
   const W = bar.clientWidth;
   const H = bar.clientHeight || 62;
-  if (W <= 0) return;
+  if (!Number.isFinite(W) || W <= 0 || !Number.isFinite(H) || H <= 0 || !Number.isFinite(cx)) return;
 
+  const safeCx = W > 48 ? Math.max(24, Math.min(W - 24, cx)) : (W / 2);
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  const R = 20;
-  const NW = 34;
-  const D = 30;
-  const xL = Math.max(10, cx - NW);
-  const xR = Math.min(W - 10, cx + NW);
+  const R = Math.min(20, H / 2, W / 4);
+  const NW = Math.min(34, Math.max(12, W / 6));
+  const D = Math.min(30, Math.max(10, H - 6));
+  const xL = Math.max(10, safeCx - NW);
+  const xR = Math.min(W - 10, safeCx + NW);
   const rTL = Math.min(R, Math.max(8, xL));
   const rTR = Math.min(R, Math.max(8, W - xR));
+  const cOffA = Math.min(21, NW * 0.62);
+  const cOffB = Math.min(23, NW * 0.68);
 
   const d = [
     `M ${rTL.toFixed(1)},0`,
     `L ${xL.toFixed(1)},0`,
-    `C ${(cx - 21).toFixed(1)},0 ${(cx - 23).toFixed(1)},${D} ${cx.toFixed(1)},${D}`,
-    `C ${(cx + 23).toFixed(1)},${D} ${(cx + 21).toFixed(1)},0 ${xR.toFixed(1)},0`,
+    `C ${(safeCx - cOffA).toFixed(1)},0 ${(safeCx - cOffB).toFixed(1)},${D.toFixed(1)} ${safeCx.toFixed(1)},${D.toFixed(1)}`,
+    `C ${(safeCx + cOffB).toFixed(1)},${D.toFixed(1)} ${(safeCx + cOffA).toFixed(1)},0 ${xR.toFixed(1)},0`,
     `L ${(W - rTR).toFixed(1)},0`,
-    `A ${rTR.toFixed(1)},${rTR.toFixed(1)} 0 0 1 ${W},${rTR.toFixed(1)}`,
-    `L ${W},${H - R}`,
-    `A ${R},${R} 0 0 1 ${W - R},${H}`,
-    `L ${R},${H}`,
-    `A ${R},${R} 0 0 1 0,${H - R}`,
+    `A ${rTR.toFixed(1)},${rTR.toFixed(1)} 0 0 1 ${W.toFixed(1)},${rTR.toFixed(1)}`,
+    `L ${W.toFixed(1)},${(H - R).toFixed(1)}`,
+    `A ${R.toFixed(1)},${R.toFixed(1)} 0 0 1 ${(W - R).toFixed(1)},${H.toFixed(1)}`,
+    `L ${R.toFixed(1)},${H.toFixed(1)}`,
+    `A ${R.toFixed(1)},${R.toFixed(1)} 0 0 1 0,${(H - R).toFixed(1)}`,
     `L 0,${rTL.toFixed(1)}`,
     `A ${rTL.toFixed(1)},${rTL.toFixed(1)} 0 0 1 ${rTL.toFixed(1)},0`,
     'Z'
   ].join(' ');
 
   pathEl.setAttribute('d', d);
-  orb.style.transform = `translate3d(${(cx - 24).toFixed(1)}px, -19px, 0)`;
+  orb.style.transform = `translate3d(${(safeCx - 24).toFixed(1)}px, -19px, 0)`;
   orb.style.opacity = '1';
 }
 
 function updateMagicBottomDock(instant = false) {
   const bar = document.getElementById('mobileBottomBar');
-  if (!bar || bar.clientWidth <= 0) return;
+  if (!bar) return;
+  const barRect = bar.getBoundingClientRect();
+  const W = bar.clientWidth || barRect.width;
+  const H = bar.clientHeight || barRect.height;
+  if (!Number.isFinite(W) || W <= 0 || !Number.isFinite(H) || H <= 0) {
+    if (magicDockRafId) {
+      cancelAnimationFrame(magicDockRafId);
+      magicDockRafId = null;
+    }
+    magicDockCurCx = null;
+    return;
+  }
+
   const activeTab = bar.querySelector('.mobile-bottom-tab.active') || bar.querySelector('.mobile-bottom-tab');
   if (!activeTab) return;
 
-  const barRect = bar.getBoundingClientRect();
   const tabRect = activeTab.getBoundingClientRect();
-  let targetCx = tabRect.width > 0
+  let targetCx = (tabRect.width > 0 && Number.isFinite(tabRect.left) && Number.isFinite(barRect.left))
     ? (tabRect.left - barRect.left + tabRect.width / 2)
-    : (bar.clientWidth / 10);
-  targetCx = Math.max(24, Math.min(bar.clientWidth - 24, targetCx));
+    : (W / 10);
+  if (!Number.isFinite(targetCx)) return;
+  targetCx = W > 48 ? Math.max(24, Math.min(W - 24, targetCx)) : (W / 2);
 
   if (magicDockRafId) {
     cancelAnimationFrame(magicDockRafId);
     magicDockRafId = null;
   }
 
-  if (instant || magicDockCurCx === null || Math.abs(targetCx - magicDockCurCx) < 0.5) {
+  if (instant || isMagicDockReducedMotion() || magicDockCurCx === null || !Number.isFinite(magicDockCurCx) || Math.abs(targetCx - magicDockCurCx) < 0.5) {
     magicDockCurCx = targetCx;
     renderMagicDockGeometry(targetCx);
     return;
@@ -1759,6 +1843,12 @@ function updateMagicBottomDock(instant = false) {
   const t0 = performance.now();
 
   const step = (now) => {
+    const liveBar = document.getElementById('mobileBottomBar');
+    if (!liveBar || liveBar.clientWidth <= 0) {
+      magicDockRafId = null;
+      magicDockCurCx = null;
+      return;
+    }
     const p = Math.min(1, (now - t0) / duration);
     // Soft spring overshoot (easeOutBack)
     const c1 = 1.18;
@@ -1776,9 +1866,47 @@ function updateMagicBottomDock(instant = false) {
   magicDockRafId = requestAnimationFrame(step);
 }
 
+function initMagicDockObservers() {
+  const bar = document.getElementById('mobileBottomBar');
+  if (bar && typeof ResizeObserver === 'function' && !magicDockResizeObserver) {
+    try {
+      magicDockResizeObserver = new ResizeObserver((entries) => {
+        for (const entry of entries) {
+          const w = entry.contentRect ? entry.contentRect.width : bar.clientWidth;
+          if (w > 0) {
+            updateMagicBottomDock(true);
+          } else {
+            if (magicDockRafId) {
+              cancelAnimationFrame(magicDockRafId);
+              magicDockRafId = null;
+            }
+            magicDockCurCx = null;
+          }
+        }
+      });
+      magicDockResizeObserver.observe(bar);
+    } catch (e) {}
+  }
+}
+
 window.addEventListener('resize', () => {
   updateMagicBottomDock(true);
 }, { passive: true });
+
+window.addEventListener('orientationchange', () => {
+  requestAnimationFrame(() => updateMagicBottomDock(true));
+  if (magicDockOrientationTimer) clearTimeout(magicDockOrientationTimer);
+  magicDockOrientationTimer = setTimeout(() => {
+    magicDockOrientationTimer = null;
+    updateMagicBottomDock(true);
+  }, 140);
+}, { passive: true });
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initMagicDockObservers, { once: true });
+} else {
+  initMagicDockObservers();
+}
 
 // Pure-CSS Kinetic Loader Helper (inspired by mPooja-15/css-loader-pm)
 function hyuLoaderHtml(variant = '', label = '') {
@@ -1894,7 +2022,7 @@ function openMobileRepoPicker(highlightType = 'video') {
   };
 
   body.innerHTML = `
-    <div style="font-family:'Plus Jakarta Sans',sans-serif; font-size:1.12rem; font-weight:800; color:#fff; margin-bottom:4px; padding-right:28px;">
+    <div style="font-family:'Plus Jakarta Sans',sans-serif; font-size:1.12rem; font-weight:800; color:var(--ink-primary); margin-bottom:4px; padding-right:28px;">
       📂 Chọn Nhanh Kho Nội Dung
     </div>
     <div style="font-size:0.78rem; color:var(--dc-text-muted); margin-bottom:12px;">
@@ -2362,7 +2490,7 @@ function renderCurrentRepo() {
     const curCatObj = allCats.find(c => c.id === currentFavCategory);
     const catName = curCatObj ? `${curCatObj.icon} ${curCatObj.name}` : 'Tất Cả';
     const scopeName = activeFavScope === 'all' ? 'Toàn bộ các kho' : effectiveMeta.name;
-    resultInfo.innerHTML = `Đang hiển thị <strong>${filtered.length}</strong> mục yêu thích ${currentFavCategory !== 'all' ? `thuộc mục <strong>${catName}</strong> ` : ''}(<strong>${escapeHtml(scopeName)}</strong>)`;
+    resultInfo.innerHTML = `Đang hiển thị <strong>${filtered.length}</strong> mục yêu thích ${currentFavCategory !== 'all' ? `thuộc mục <strong>${escapeHtml(catName)}</strong> ` : ''}(<strong>${escapeHtml(scopeName)}</strong>)`;
   } else if (showOnlyUnsyncedYt) {
     resultInfo.innerHTML = `⚠️ Đang hiển thị <strong>${filtered.length}</strong> video <strong>chưa có trên YouTube Playlist</strong> (trong tổng ${data.length} video của kho)`;
   } else if (aiScanFilterMode === 'unscanned') {
@@ -2379,7 +2507,7 @@ function renderCurrentRepo() {
       const hasSnap = Boolean(pid && window.HyuYtBridge && window.HyuYtBridge.hasPlaylistSnapshot(currentRepo, pid));
       displayArea.innerHTML = `
         <div style="text-align:center; padding:60px 20px; color:var(--text-muted);">
-          <h3 style="color:#fff; font-size:1.2rem; margin-bottom:8px;">${hasSnap ? '✅ Toàn bộ video trong kho này đều đã có trên YouTube Playlist!' : 'Chưa ghi nhận video nào bị thiếu trên YouTube!'}</h3>
+          <h3 style="color:var(--ink-primary); font-size:1.2rem; margin-bottom:8px;">${hasSnap ? '✅ Toàn bộ video trong kho này đều đã có trên YouTube Playlist!' : 'Chưa ghi nhận video nào bị thiếu trên YouTube!'}</h3>
           <p style="margin-bottom:14px;">${hasSnap ? 'Bạn có thể bấm "🔍 Đối chiếu YouTube" phía trên để kiểm tra lại bất cứ lúc nào.' : 'Bấm nút bên dưới để quét đối chiếu toàn bộ kho web với Playlist YouTube ngay (mất ~1 giây).'}</p>
           <button type="button" class="btn-action-hero highlight" style="padding:9px 18px;" onclick="verifyRepoAgainstYouTubePlaylist('${escapeAttr(currentRepo)}')">🔍 Đối Chiếu Với YouTube Ngay</button>
         </div>
@@ -2388,7 +2516,7 @@ function renderCurrentRepo() {
     }
     displayArea.innerHTML = `
       <div style="text-align:center; padding:70px 20px; color:var(--text-muted);">
-        <h3 style="color:#fff; font-size:1.3rem; margin-bottom:8px;">${showOnlyFav ? 'Chưa có tác phẩm nào trong mục này!' : 'Không tìm thấy kết quả nào phù hợp!'}</h3>
+        <h3 style="color:var(--ink-primary); font-size:1.3rem; margin-bottom:8px;">${showOnlyFav ? 'Chưa có tác phẩm nào trong mục này!' : 'Không tìm thấy kết quả nào phù hợp!'}</h3>
         <p>${showOnlyFav ? 'Hãy đổi mục cho truyện yêu thích của bạn hoặc bấm "🌟 Tất Cả" để xem toàn bộ nhé.' : 'Hãy thử thay đổi từ khóa tìm kiếm hoặc chọn lại bộ lọc thể loại khác nhé.'}</p>
       </div>
     `;
@@ -2399,11 +2527,11 @@ function renderCurrentRepo() {
   function buildFavCatBadgeHtml(itemId, item) {
     const catId = getFavItemCategory(itemId, item);
     const catObj = allCats.find(c => c.id === catId) || { name: 'Mục Khác', icon: '📁' };
-    const optionsHtml = allCats.map(c => `<option value="${c.id}" ${c.id === catId ? 'selected' : ''}>${c.icon} ${c.name}</option>`).join('');
+    const optionsHtml = allCats.map(c => `<option value="${escapeAttr(c.id)}" ${c.id === catId ? 'selected' : ''}>${escapeHtml(c.icon)} ${escapeHtml(c.name)}</option>`).join('');
     return `
       <div class="fav-cat-tag-wrap" title="Nhấp để đổi mục yêu thích" onclick="event.stopPropagation()">
-        <span class="fav-cat-badge">${catObj.icon} ${catObj.name} ▾</span>
-        <select class="fav-cat-select" onchange="changeFavItemCategory(event, '${itemId}', this.value)">
+        <span class="fav-cat-badge">${escapeHtml(catObj.icon)} ${escapeHtml(catObj.name)} ▾</span>
+        <select class="fav-cat-select" data-item-id="${escapeAttr(itemId)}" onchange="changeFavItemCategory(event, this.dataset.itemId, this.value)">
           ${optionsHtml}
         </select>
       </div>
@@ -2455,9 +2583,11 @@ function renderCurrentRepo() {
       if (bulkDeleteMode) toggleSelectForDelete(v.vid_id);
       else openVideoModal({ ...v, _repoKey: targetRepoKey }, origRank);
     };
+    const safeThumb = safeHttpUrl(v.thumb, 'https://via.placeholder.com/320x180/1e293b/ffffff?text=Video');
+    const safeLink = safeHttpUrl(v.link, '#');
     card.innerHTML = `
       <div class="thumb-wrap">
-        <img src="${v.thumb}" alt="Thumbnail" loading="lazy" decoding="async" onerror="this.src='https://via.placeholder.com/320x180/1e293b/ffffff?text=Video'">
+        <img src="${escapeAttr(safeThumb)}" alt="Thumbnail" loading="lazy" decoding="async" onerror="this.src='https://via.placeholder.com/320x180/1e293b/ffffff?text=Video'">
         <div class="thumb-gradient"></div>
         ${bulkDeleteMode
           ? `<div class="bulk-check-badge">${isSelectedDel ? '✓' : ''}</div>`
@@ -2469,7 +2599,7 @@ function renderCurrentRepo() {
         </button>
         ${aiBadgeHtml}
         ${isUnsyncedYt ? `<span class="yt-unsynced-pill" title="Video đã lưu trong kho web nhưng chưa có trong Playlist YouTube">⚠️ Chưa lên YT</span>` : ''}
-        <span class="duration-pill ${isEpic}">⏱ ${v.duration}</span>
+        <span class="duration-pill ${isEpic}">⏱ ${escapeHtml(v.duration || '')}</span>
       </div>
       <div class="card-body">
         <div class="meta-top">
@@ -2482,7 +2612,7 @@ function renderCurrentRepo() {
           <span class="detail-hint">${bulkDeleteMode ? (isSelectedDel ? '✅ Đã chọn để xóa' : '☐ Bấm để chọn xóa') : 'ℹ️ Xem tóm tắt'}</span>
           <div style="display:flex; align-items:center; gap:5px;">
             ${isUnsyncedYt ? `<button type="button" class="yt-push-mini-btn" title="Đẩy video này lên Playlist YouTube ngay" onclick="pushSingleUnsyncedVideoToYouTube(event, '${escapeAttr(v.vid_id)}', '${escapeAttr(targetRepoKey)}')">📤 Đẩy YT</button>` : ''}
-            <a href="${v.link}" target="_blank" class="yt-button" onclick="event.stopPropagation()">▶ YouTube</a>
+            <a href="${escapeAttr(safeLink)}" target="_blank" rel="noopener noreferrer" class="yt-button" onclick="event.stopPropagation()">▶ YouTube</a>
           </div>
         </div>
       </div>
@@ -2503,10 +2633,12 @@ function renderCurrentRepo() {
       else openComicModal({ ...c, _repoKey: targetRepoKey });
     };
     const genresHtml = (c.genres || []).slice(0, 3).map(g => `<span class="comic-genre-tag">${escapeHtml(g)}</span>`).join('');
+    const safeCover = safeHttpUrl(c.cover, 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=400&q=80');
+    const safeReadUrl = safeHttpUrl(c.read_url, '#');
 
     card.innerHTML = `
       <div class="comic-poster-box">
-        <img class="comic-poster-img" src="${c.cover}" alt="${escapeAttr(c.title)}" loading="lazy" onerror="this.src='https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=400&q=80'">
+        <img class="comic-poster-img" src="${escapeAttr(safeCover)}" alt="${escapeAttr(c.title)}" loading="lazy" onerror="this.src='https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=400&q=80'">
         <div class="comic-gradient"></div>
         ${bulkDeleteMode
           ? `<div class="bulk-check-badge">${isSelectedDel ? '✓' : ''}</div>`
@@ -2521,7 +2653,7 @@ function renderCurrentRepo() {
       </div>
       <div class="comic-body">
         <div class="comic-meta-row">
-          <span class="comic-rating">⭐ ${c.rating || 9.8}</span>
+          <span class="comic-rating">⭐ ${escapeHtml(c.rating || 9.8)}</span>
           <span>👁️ ${escapeHtml(c.views || '10M')}</span>
         </div>
         ${isFav ? buildFavCatBadgeHtml(c.id, c) : ''}
@@ -2529,7 +2661,7 @@ function renderCurrentRepo() {
         <div class="comic-genres-pills">${genresHtml}</div>
         <div class="comic-footer">
           <span style="font-size:0.75rem; color:var(--text-muted);">${bulkDeleteMode ? (isSelectedDel ? '✅ Đã chọn xóa' : '☐ Bấm chọn') : escapeHtml(c.author || 'Tác giả')}</span>
-          <a href="${c.read_url || '#'}" target="_blank" class="btn-read-now" onclick="event.stopPropagation()">Đọc ngay</a>
+          <a href="${escapeAttr(safeReadUrl)}" target="_blank" rel="noopener noreferrer" class="btn-read-now" onclick="event.stopPropagation()">Đọc ngay</a>
         </div>
       </div>
     `;
@@ -2551,9 +2683,11 @@ function renderCurrentRepo() {
       if (bulkDeleteMode) toggleSelectForDelete(v.vid_id);
       else openVideoModal({ ...v, _repoKey: targetRepoKey }, origRank);
     };
+    const safeThumb = safeHttpUrl(v.thumb, 'https://via.placeholder.com/320x180/1e293b/ffffff?text=Video');
+    const safeLink = safeHttpUrl(v.link, '#');
     item.innerHTML = `
       <div class="list-rank">${bulkDeleteMode ? (isSelectedDel ? '✅' : '☐') : ('#' + origRank)}</div>
-      <div class="list-thumb"><img src="${v.thumb}" alt="Thumbnail" loading="lazy"></div>
+      <div class="list-thumb"><img src="${escapeAttr(safeThumb)}" alt="Thumbnail" loading="lazy"></div>
       <div class="list-title">
         ${escapeHtml(v.title)}
         ${buildAiScannedBadgeHtml(v.vid_id, true, false)}
@@ -2561,10 +2695,10 @@ function renderCurrentRepo() {
         ${isFav ? buildFavCatBadgeHtml(v.vid_id, v) : ''}
       </div>
       <div class="list-channel">📺 ${escapeHtml(v.channel || 'Kênh mới')}</div>
-      <div class="list-time">⏱ ${v.duration}</div>
+      <div class="list-time">⏱ ${escapeHtml(v.duration || '')}</div>
       <div class="list-btn-col" style="display:flex; gap:6px; align-items:center;">
         ${isUnsyncedYt ? `<button type="button" class="yt-push-mini-btn" title="Đẩy video này lên Playlist YouTube ngay" onclick="pushSingleUnsyncedVideoToYouTube(event, '${escapeAttr(v.vid_id)}', '${escapeAttr(targetRepoKey)}')">📤 Đẩy YT</button>` : ''}
-        <a href="${v.link}" target="_blank" class="yt-button" onclick="event.stopPropagation()">▶ Xem</a>
+        <a href="${escapeAttr(safeLink)}" target="_blank" rel="noopener noreferrer" class="yt-button" onclick="event.stopPropagation()">▶ Xem</a>
         <button class="list-del-btn" title="Xóa video này" onclick="deleteSingleItem(event, '${escapeAttr(v.vid_id)}', '${escapeAttr(targetRepoKey)}')">🗑️</button>
       </div>
     `;
@@ -3139,6 +3273,8 @@ function openVideoModal(video, rank) {
 
   const modalScrollBox = document.querySelector('#modalVideoOverlay .modal-container');
   if (modalScrollBox) modalScrollBox.scrollTop = 0;
+  const modalBodyBox = document.querySelector('#modalVideoOverlay .modal-video-body');
+  if (modalBodyBox) modalBodyBox.scrollTop = 0;
 
   // Immediate fast story card render (re-runs with full YT desc & comments + AniList once loaded!)
   refreshModalStoryCard(!video.vid_id);
@@ -3177,6 +3313,8 @@ function jumpVideoPlayerTo(seconds) {
   toggleVideoPlayer(seconds);
   const container = document.querySelector('#modalVideoOverlay .modal-container');
   if (container) container.scrollTo({ top: 0, behavior: 'smooth' });
+  const bodyBox = document.querySelector('#modalVideoOverlay .modal-video-body');
+  if (bodyBox) bodyBox.scrollTo({ top: 0, behavior: 'smooth' });
   showToast(`⏩ Đã tua tới mốc ${formatDurationSec(seconds)}`, '⏱️');
 }
 
@@ -3333,8 +3471,8 @@ function renderVideoAuthPromptBox(reasonCode, customMsg) {
   banner.style.display = 'block';
   banner.innerHTML = `
     <div class="yt-apikey-card">
-      <div style="font-weight:800; color:#fff; font-size:0.88rem; margin-bottom:6px;">${titleText}</div>
-      ${customMsg ? `<div style="font-size:0.78rem; color:#fcd34d; margin-bottom:8px;">ℹ️ ${escapeHtml(customMsg)}</div>` : ''}
+      <div style="font-weight:800; color:var(--ink-primary); font-size:0.88rem; margin-bottom:6px;">${titleText}</div>
+      ${customMsg ? `<div style="font-size:0.78rem; color:var(--accent-warning, #d0a215); margin-bottom:8px;">ℹ️ ${escapeHtml(customMsg)}</div>` : ''}
       <div style="font-size:0.8rem; color:var(--text-secondary); line-height:1.55;">
         <strong>Cách 1 (Khuyên dùng — Vĩnh viễn 0 lần đăng nhập):</strong> Vào
         <a href="https://console.cloud.google.com/apis/credentials?project=huy-truyen" target="_blank" rel="noopener" class="yt-rich-link">Google Cloud Credentials (huy-truyen)</a>
@@ -3344,7 +3482,7 @@ function renderVideoAuthPromptBox(reasonCode, customMsg) {
         <input type="text" id="modalYtApiKeyInput" class="yt-apikey-input" placeholder="Dán YouTube API Key (AIzaSy...) vào đây..." value="${escapeAttr(ytPublicApiKey)}">
         <button type="button" class="btn-action-hero highlight" style="padding:8px 14px; font-size:0.8rem;" onclick="saveAndVerifyYtPublicApiKey('modalYtApiKeyInput')">💾 Lưu &amp; Tải Ngay</button>
       </div>
-      <div style="margin-top:10px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.08); display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+      <div style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border-subtle); display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
         <span style="font-size:0.78rem; color:var(--text-muted);">Hoặc dùng tạm tài khoản Google (sẽ hỏi lại sau ~1 tiếng):</span>
         <button type="button" class="btn-action-hero" style="padding:6px 12px; font-size:0.78rem;" onclick="connectGoogleForVideoModal(${needScope ? 'true' : 'false'})">
           🔐 ${needScope ? 'Cấp quyền đọc bình luận Google' : 'Đăng nhập Google tạm thời'}
@@ -3818,14 +3956,24 @@ function renderCommentsList() {
   renderCommentsFooter();
 }
 
+function getActiveVideoModalScrollRoot(overlay) {
+  if (!overlay) return null;
+  const modalBox = overlay.querySelector('.modal-container');
+  const modalBody = overlay.querySelector('.modal-video-body');
+  if (modalBody && modalBody.scrollHeight > modalBody.clientHeight + 2) {
+    return modalBody;
+  }
+  return modalBox || modalBody || null;
+}
+
 function maybeTriggerModalCommentsInfiniteScroll() {
   const overlay = document.getElementById('modalVideoOverlay');
   if (!overlay || !overlay.classList.contains('active')) return;
   if (!currentVideoObj || !currentVideoObj.vid_id || isLoadingComments || !currentCommentNextPageToken) return;
-  const modalBox = overlay.querySelector('.modal-container');
+  const scrollRoot = getActiveVideoModalScrollRoot(overlay);
   const sentinel = document.getElementById('modalCommentsInfiniteSentinel');
-  if (!modalBox || !sentinel) return;
-  const cRect = modalBox.getBoundingClientRect();
+  if (!scrollRoot || !sentinel) return;
+  const cRect = scrollRoot.getBoundingClientRect();
   const sRect = sentinel.getBoundingClientRect();
   if (sRect.top <= cRect.bottom + 380) {
     loadMoreVideoComments();
@@ -3837,14 +3985,16 @@ function setupModalCommentsInfiniteScroll() {
   const overlay = document.getElementById('modalVideoOverlay');
   if (!overlay || !overlay.classList.contains('active')) return;
   const modalBox = overlay.querySelector('.modal-container');
+  const modalBody = overlay.querySelector('.modal-video-body');
+  const scrollRoot = getActiveVideoModalScrollRoot(overlay);
   const sentinel = document.getElementById('modalCommentsInfiniteSentinel');
-  if (!modalBox) return;
+  if (!scrollRoot) return;
 
   if (!modalCommentsScrollBound) {
     modalCommentsScrollBound = true;
-    modalBox.addEventListener('scroll', () => {
-      maybeTriggerModalCommentsInfiniteScroll();
-    }, { passive: true });
+    const onScroll = () => maybeTriggerModalCommentsInfiniteScroll();
+    if (modalBox) modalBox.addEventListener('scroll', onScroll, { passive: true });
+    if (modalBody) modalBody.addEventListener('scroll', onScroll, { passive: true });
   }
 
   if (!sentinel || !currentCommentNextPageToken) return;
@@ -3854,7 +4004,7 @@ function setupModalCommentsInfiniteScroll() {
       if (entries.some(e => e.isIntersecting)) {
         loadMoreVideoComments();
       }
-    }, { root: modalBox, rootMargin: '380px 0px', threshold: 0.01 });
+    }, { root: scrollRoot, rootMargin: '380px 0px', threshold: 0.01 });
     modalCommentsInfiniteObserver.observe(sentinel);
   }
 }
@@ -3913,7 +4063,7 @@ function toggleFavoriteVideoCurrent() {
 let currentComicObj = null;
 function openComicModal(comic) {
   currentComicObj = comic;
-  document.getElementById('comicModalCover').src = comic.cover;
+  document.getElementById('comicModalCover').src = safeHttpUrl(comic.cover, 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=400&q=80');
   document.getElementById('comicModalStatus').innerText = comic.status || 'Đang tiến hành';
   document.getElementById('comicModalChaps').innerText = '📖 ' + (comic.chapters || 0).toLocaleString() + ' chap';
   document.getElementById('comicModalRating').innerText = '⭐ ' + (comic.rating || 9.8);
@@ -3921,10 +4071,10 @@ function openComicModal(comic) {
   document.getElementById('comicModalAuthor').innerText = comic.author || 'Đang cập nhật';
   document.getElementById('comicModalUpdate').innerText = comic.last_update || 'Gần đây';
   document.getElementById('comicModalDesc').innerText = comic.desc || 'Tóm tắt cốt truyện đang được cập nhật.';
-  document.getElementById('comicModalReadLink').href = comic.read_url || '#';
+  document.getElementById('comicModalReadLink').href = safeHttpUrl(comic.read_url, '#');
 
   const genresContainer = document.getElementById('comicModalGenres');
-  genresContainer.innerHTML = (comic.genres || []).map(g => `<span class="comic-genre-tag" style="padding:4px 8px; font-size:0.75rem;">${g}</span>`).join('');
+  genresContainer.innerHTML = (comic.genres || []).map(g => `<span class="comic-genre-tag" style="padding:4px 8px; font-size:0.75rem;">${escapeHtml(g)}</span>`).join('');
 
   // Favorite & Category in Comic Modal (per-repository!)
   const comicRepoKey = comic._repoKey || currentRepo;
@@ -4123,7 +4273,7 @@ function toggleFavFilter(btn) {
 let editingRepoKey = null;
 let selectedRepoType = 'video';
 let selectedRepoIcon = '🎬';
-let selectedRepoColor = '#38bdf8';
+let selectedRepoColor = '#3AA99F';
 
 function openRepoManagerModal(editKey = null) {
   if (editKey === 'home') editKey = null;
@@ -4165,7 +4315,7 @@ function openRepoManagerModal(editKey = null) {
     }
 
     selectedRepoIcon = m.icon || (m.type === 'comic' ? '📚' : '🎬');
-    selectedRepoColor = m.accent || '#38bdf8';
+    selectedRepoColor = m.accent || '#3AA99F';
   } else {
     titleEl.innerText = '➕ Tạo Kho Nội Dung Mới';
     subEl.innerText = 'Tạo kho lưu trữ riêng trên web, tự hiện trên thanh bên & Đại Sảnh Trang Chủ và đồng bộ Cloud.';
@@ -4201,16 +4351,21 @@ function openRepoManagerModal(editKey = null) {
     if (extractCbNew) extractCbNew.checked = true;
 
     selectedRepoIcon = '🎬';
-    selectedRepoColor = '#38bdf8';
+    selectedRepoColor = '#3AA99F';
   }
 
   // Sync icon & color picker highlights
   document.querySelectorAll('#repoIconGrid .fav-icon-btn').forEach(btn => {
     btn.classList.toggle('active', btn.textContent.trim() === selectedRepoIcon);
   });
+  const normalizedSelectedColor = String(selectedRepoColor || '').trim().toLowerCase();
   document.querySelectorAll('#repoColorGrid .color-swatch-btn').forEach(btn => {
-    const bg = btn.getAttribute('onclick') || '';
-    btn.classList.toggle('active', bg.includes(selectedRepoColor));
+    const dataColor = (btn.dataset && btn.dataset.color) ? btn.dataset.color.trim().toLowerCase() : '';
+    const onclickAttr = (btn.getAttribute('onclick') || '').toLowerCase();
+    const isMatch = dataColor
+      ? (dataColor === normalizedSelectedColor)
+      : onclickAttr.includes(normalizedSelectedColor);
+    btn.classList.toggle('active', isMatch);
   });
 
   document.getElementById('repoManagerModal').classList.add('active');
@@ -4469,7 +4624,7 @@ function renderDeleteReposModalList() {
           <div style="display:flex; align-items:center; gap:10px; min-width:0; flex:1;">
             <span style="font-size:1.4rem;">${escapeHtml(m.icon || '🎬')}</span>
             <div style="min-width:0;">
-              <div style="font-weight:800; color:#fff; font-size:0.92rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(m.name)}</div>
+              <div style="font-weight:800; color:var(--ink-primary); font-size:0.92rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(m.name)}</div>
               <div style="font-size:0.75rem; color:var(--text-muted);">${count.toLocaleString('vi-VN')} ${escapeHtml(unit)} • ${m.builtin ? 'Kho mặc định' : 'Kho tự tạo'}</div>
             </div>
           </div>
@@ -4531,7 +4686,7 @@ function renderBulkDeleteBar() {
       <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
         <span style="font-size:1.25rem;">🗑️</span>
         <div>
-          <strong style="color:#fff; font-size:0.92rem;">Chế Độ Xóa Nhanh — Đã chọn <span style="color:#fca5a5;">${selectedDeleteIds.size}</span> ${unit}</strong>
+          <strong style="color:var(--ink-primary); font-size:0.92rem;">Chế Độ Xóa Nhanh — Đã chọn <span style="color:var(--accent-danger, #d14d41);">${selectedDeleteIds.size}</span> ${unit}</strong>
           <div style="font-size:0.76rem; color:var(--text-secondary);">Nhấp vào từng thẻ bên dưới để đánh dấu chọn xóa nhiều mục cùng lúc</div>
         </div>
       </div>
@@ -4758,12 +4913,10 @@ async function saveAndVerifyYtPublicApiKey(inputId = 'hubYtApiKeyInput') {
 
   ytPublicApiKey = key;
   try { localStorage.setItem('hyu_yt_public_api_key', key); } catch(e) {}
-  if (cloudDb && currentAuthUser) {
-    cloudDb.ref('meta/ytPublicApiKey').set(key).catch(() => {});
-  }
+  // Keep YouTube API key strictly local in this browser (never publish to world-readable Firebase RTDB)
   renderYouTubeAuthUI();
   updateSidebarAccountCard();
-  showToast('🎉 Đã lưu Khóa YouTube API vĩnh viễn! Từ giờ xem mô tả & bình luận không cần đăng nhập nữa!', '🔑');
+  showToast('🎉 Đã lưu Khóa YouTube API vĩnh viễn trên trình duyệt này! Từ giờ xem mô tả & bình luận không cần đăng nhập nữa!', '🔑');
 
   if (currentVideoObj && currentVideoObj.vid_id && document.getElementById('modalVideoOverlay')?.classList.contains('active')) {
     loadVideoModalYouTubeData(currentVideoObj.vid_id, currentVideoModalSessionId, true);
@@ -4867,7 +5020,7 @@ function renderYouTubeAuthUI() {
     <div class="yt-apikey-card" style="margin-top:12px; border-color:${bridgeReady ? 'rgba(35,165,90,0.45)' : 'rgba(88,101,242,0.4)'};">
       <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
         <div style="flex:1; min-width:220px;">
-          <strong style="color:#fff; font-size:0.84rem;">
+          <strong style="color:var(--ink-primary); font-size:0.84rem;">
             ⚡ Cầu Nối YouTube Vĩnh Viễn (0 Xác Minh App • 0 Hết Hạn 1 Tiếng)
           </strong>
           <div style="font-size:0.76rem; color:var(--text-secondary); margin-top:3px;">
@@ -4889,7 +5042,7 @@ function renderYouTubeAuthUI() {
   const apiKeyWidgetHtml = `
     <div class="yt-apikey-card" style="margin-top:12px;">
       <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-        <strong style="color:#fff; font-size:0.84rem;">🔑 Khóa YouTube API Vĩnh Viễn (0 lần đăng nhập cho Mô tả, Bình luận &amp; Playlist Công Khai)</strong>
+        <strong style="color:var(--ink-primary); font-size:0.84rem;">🔑 Khóa YouTube API Vĩnh Viễn (0 lần đăng nhập cho Mô tả, Bình luận &amp; Playlist Công Khai)</strong>
         <span style="font-size:0.74rem; font-weight:700; color:${ytPublicApiKey ? '#34d399' : '#fbbf24'};">
           ${ytPublicApiKey ? '● Đã cài vĩnh viễn' : '○ Chưa cài'}
         </span>
@@ -4907,7 +5060,7 @@ function renderYouTubeAuthUI() {
     card.innerHTML = `
       <div style="display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;">
         <div style="flex:1; min-width:240px;">
-          <div style="font-family:'Plus Jakarta Sans',sans-serif; font-size:1.05rem; font-weight:800; color:#fff; margin-bottom:4px;">
+          <div style="font-family:'Plus Jakarta Sans',sans-serif; font-size:1.05rem; font-weight:800; color:var(--ink-primary); margin-bottom:4px;">
             🔐 Đăng Nhập Tài Khoản YouTube (Google)
           </div>
           <div style="font-size:0.83rem; color:var(--text-secondary); line-height:1.5;">
@@ -4939,7 +5092,7 @@ function renderYouTubeAuthUI() {
         <img src="${escapeAttr(currentAuthUser.photoURL || 'https://www.gstatic.com/images/branding/product/1x/avatar_circle_blue_512dp.png')}" alt="Avatar">
         <div>
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <strong style="color:#fff; font-size:0.95rem;">${escapeHtml(currentAuthUser.displayName || 'Người dùng YouTube')}</strong>
+            <strong style="color:var(--ink-primary); font-size:0.95rem;">${escapeHtml(currentAuthUser.displayName || 'Người dùng YouTube')}</strong>
             <span class="yt-token-pill ${(tokenOk || bridgeReady) ? '' : 'expired'}">
               ${bridgeReady ? '⚡ Cầu Nối Vĩnh Viễn Đang Bật' : (tokenOk ? '● YouTube API Đang Mở' : (ytPublicApiKey ? '● Đang dùng Khóa Vĩnh Viễn' : '⚠ Chưa nối Cầu Nối / Token hết hạn'))}
             </span>
@@ -4989,7 +5142,7 @@ function renderYtBridgeTab() {
   panel.innerHTML = `
     <div class="yt-bridge-card ${connected ? 'is-connected' : ''}">
       <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
-        <strong style="color:#fff; font-size:0.95rem;">⚡ Cầu Nối YouTube Vĩnh Viễn (Google Apps Script)</strong>
+        <strong style="color:var(--ink-primary); font-size:0.95rem;">⚡ Cầu Nối YouTube Vĩnh Viễn (Google Apps Script)</strong>
         <span class="yt-bridge-status-pill ${connected ? 'connected' : ''}" id="ytBridgeStatusPill">
           ${connected ? `● Đã kết nối • ${escapeHtml(cfg.channel?.title || 'YouTube')}` : '○ Chưa cấu hình'}
         </span>
@@ -4998,12 +5151,12 @@ function renderYtBridgeTab() {
         Chạy trực tiếp trên chính tài khoản Google của bạn — <strong>không cần xác minh App Google</strong>, <strong>không hết hạn sau 1 tiếng</strong>. Khi bạn bấm <strong>"➕ Lưu vào kho"</strong>, web tự động đẩy video đó vào đúng Playlist tương ứng trên YouTube của bạn!
       </div>
 
-      <label style="display:flex; align-items:center; gap:8px; margin-top:12px; font-size:0.82rem; color:#fff; font-weight:600; cursor:pointer;">
+      <label style="display:flex; align-items:center; gap:8px; margin-top:12px; font-size:0.82rem; color:var(--ink-primary); font-weight:600; cursor:pointer;">
         <input type="checkbox" id="ytBridgeAutoPushToggle" ${cfg.autoPushEnabled ? 'checked' : ''} onchange="toggleYtBridgeAutoPush(this.checked)" style="accent-color:var(--dc-blurple); width:16px; height:16px;">
         <span>Tự động thêm vào Playlist YouTube mỗi khi bấm "➕ Lưu vào kho"</span>
       </label>
 
-      <div style="display:grid; grid-template-columns:1fr 220px; gap:10px; margin-top:12px;">
+      <div class="yt-bridge-input-grid">
         <div>
           <label style="display:block; font-size:0.74rem; font-weight:700; color:var(--text-muted); margin-bottom:4px;">URL Ứng dụng Web Apps Script (kết thúc bằng /exec):</label>
           <input type="url" id="ytBridgeUrlInput" class="repo-form-input" placeholder="https://script.google.com/macros/s/.../exec" value="${escapeAttr(cfg.url)}">
@@ -5028,7 +5181,7 @@ function renderYtBridgeTab() {
 
     <div class="yt-bridge-card">
       <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-        <strong style="color:#fff; font-size:0.86rem;">📋 Hướng Dẫn Cài 1 Lần Duy Nhất (~1 Phút)</strong>
+        <strong style="color:var(--ink-primary); font-size:0.86rem;">📋 Hướng Dẫn Cài 1 Lần Duy Nhất (~1 Phút)</strong>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener noreferrer" class="btn-action-hero" style="padding:5px 11px; font-size:0.76rem; text-decoration:none;">🔗 Mở Google Apps Script ↗</a>
           <button type="button" class="btn-action-hero highlight" style="padding:5px 11px; font-size:0.76rem;" onclick="copyYtBridgeAppsScript()">📋 Copy Code Apps Script</button>
@@ -5083,7 +5236,7 @@ async function saveAndTestYtBridge() {
     fb.style.display = 'block';
     fb.style.background = 'rgba(88,101,242,0.14)';
     fb.style.border = '1px solid rgba(88,101,242,0.35)';
-    fb.style.color = '#c7cbff';
+    fb.style.color = 'var(--primary)';
     fb.innerText = '⏳ Đang kết nối thử tới Google Apps Script...';
   }
   try {
@@ -5099,7 +5252,7 @@ async function saveAndTestYtBridge() {
       fbAfter.style.display = 'block';
       fbAfter.style.background = 'rgba(35,165,90,0.16)';
       fbAfter.style.border = '1px solid rgba(35,165,90,0.45)';
-      fbAfter.style.color = '#86efac';
+      fbAfter.style.color = 'var(--accent-success, #23a55a)';
       fbAfter.innerText = `✅ Kết nối thành công vĩnh viễn tới kênh "${res.channelTitle || 'YouTube'}"!`;
     }
     showToast(`⚡ Cầu nối YouTube vĩnh viễn đã sẵn sàng (${res.channelTitle || 'OK'})!`, '✅');
@@ -5117,7 +5270,7 @@ async function saveAndTestYtBridge() {
       fb.style.display = 'block';
       fb.style.background = 'rgba(218,55,60,0.16)';
       fb.style.border = '1px solid rgba(218,55,60,0.45)';
-      fb.style.color = '#fecaca';
+      fb.style.color = 'var(--accent-danger, #d14d41)';
       fb.innerText = '❌ ' + (err && err.message || 'Không kết nối được Cầu Nối.');
     }
     if (btn) { btn.disabled = false; btn.innerText = '💾 Lưu & Kiểm Tra Kết Nối'; }
@@ -5552,7 +5705,8 @@ function showYtSetupError(msg) {
 }
 
 function copyFirebaseRulesSnippet() {
-  const text = `{ "rules": { ".read": true, ".write": "auth != null" } }`;
+  const uidHint = (currentAuthUser && currentAuthUser.uid) ? currentAuthUser.uid : '<YOUR_UID>';
+  const text = `{ "rules": { ".read": true, ".write": "auth != null && auth.uid === '${uidHint}'" } }`;
   navigator.clipboard.writeText(text).then(() => {
     showToast('📋 Đã copy Firebase Rules!', '📋');
   }).catch(() => {
@@ -5885,10 +6039,10 @@ function renderYouTubePlaylistsList() {
           </div>
         </div>
         <div class="yt-pl-actions">
-          <button type="button" class="yt-pl-btn primary" onclick="syncPlaylistIntoRepo('${escapeAttr(pl.id)}', activeSyncTargetRepo, '${escapeAttr(pl.title)}')">
+          <button type="button" class="yt-pl-btn primary" data-pl-id="${escapeAttr(pl.id)}" data-pl-title="${escapeAttr(pl.title)}" onclick="syncPlaylistIntoRepo(this.dataset.plId, activeSyncTargetRepo, this.dataset.plTitle)">
             📥 Kéo vào "${escapeHtml(targetName.slice(0, 18))}"
           </button>
-          <button type="button" class="yt-pl-btn" onclick="createRepoFromYouTubePlaylist('${escapeAttr(pl.id)}')">
+          <button type="button" class="yt-pl-btn" data-pl-id="${escapeAttr(pl.id)}" onclick="createRepoFromYouTubePlaylist(this.dataset.plId)">
             ➕ Tạo Kho Mới
           </button>
         </div>
@@ -6036,7 +6190,7 @@ function buildLinkedPlaylistBarHtml(repoKey, meta) {
   return `
     <span class="linked-playlist-pill">
       <span>📺 Đã liên kết YouTube:</span>
-      <a href="${plUrl}" target="_blank" style="color:#fff; text-decoration:underline;">${escapeHtml(meta.youtubePlaylistTitle || meta.youtubePlaylistId)}</a>
+      <a href="${plUrl}" target="_blank" style="color:var(--ink-primary); text-decoration:underline;">${escapeHtml(meta.youtubePlaylistTitle || meta.youtubePlaylistId)}</a>
     </span>
     ${auditPill}
     ${repairBtn}
@@ -7419,8 +7573,10 @@ function toggleMobileSidebar() {
   ov.classList.toggle('active', opening);
 }
 function closeMobileSidebar() {
-  document.getElementById('mainSidebar').classList.remove('mobile-open');
-  document.getElementById('sidebarOverlay').classList.remove('active');
+  const sb = document.getElementById('mainSidebar');
+  const ov = document.getElementById('sidebarOverlay');
+  if (sb) sb.classList.remove('mobile-open');
+  if (ov) ov.classList.remove('active');
 }
 
 // Export JSON backup (including custom repositories & overrides)
@@ -7453,7 +7609,30 @@ function exportUpdatedIndexHtml() {
     for (let k of getContentRepoKeys()) {
       allData[k] = getRepoData(k);
     }
-    const htmlDoc = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+    const snapshotPayload = {
+      exportedAt: new Date().toISOString(),
+      customReposMeta,
+      repoMetaOverrides,
+      repoFavorites,
+      favorites: Array.from(favorites),
+      repos: allData
+    };
+    const clonedRoot = document.documentElement.cloneNode(true);
+    const existingBackup = clonedRoot.querySelector('#hyuEmbeddedBackup');
+    if (existingBackup) existingBackup.remove();
+
+    const backupScript = document.createElement('script');
+    backupScript.id = 'hyuEmbeddedBackup';
+    backupScript.type = 'application/json';
+    backupScript.textContent = JSON.stringify(snapshotPayload).replace(/<\/script/gi, '<\\/script');
+
+    const clonedBody = clonedRoot.querySelector('body');
+    const clonedHead = clonedRoot.querySelector('head');
+    if (clonedBody) clonedBody.appendChild(backupScript);
+    else if (clonedHead) clonedHead.appendChild(backupScript);
+    else clonedRoot.appendChild(backupScript);
+
+    const htmlDoc = '<!DOCTYPE html>\n' + clonedRoot.outerHTML;
     const blob = new Blob([htmlDoc], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -7461,7 +7640,7 @@ function exportUpdatedIndexHtml() {
     a.download = 'index.html';
     a.click();
     URL.revokeObjectURL(url);
-    showToast('💾 Đã xuất file index.html mới nhất!', '💾');
+    showToast('💾 Đã xuất file index.html kèm dữ liệu sao lưu!', '💾');
   } catch (e) {
     exportDataBackup();
   }
@@ -7470,9 +7649,10 @@ function exportUpdatedIndexHtml() {
 // Back to top
 window.addEventListener('scroll', () => {
   const btn = document.getElementById('backToTopBtn');
+  if (!btn) return;
   if (window.scrollY > 400) btn.classList.add('visible');
   else btn.classList.remove('visible');
-});
+}, { passive: true });
 function scrollToTop() {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -7487,11 +7667,36 @@ document.addEventListener('keydown', (e) => {
     closeRepoManagerModal();
     closeDeleteReposModal();
     closeCreateFavCategoryModal();
+    if (typeof closeAiScannerModal === 'function') {
+      closeAiScannerModal();
+    } else {
+      const aiOv = document.getElementById('aiScannerModalOverlay');
+      if (aiOv) aiOv.classList.remove('active');
+    }
+    if (typeof closePwaInstallModal === 'function') {
+      closePwaInstallModal();
+    } else if (window.HyuPWA && typeof window.HyuPWA.closeInstallModal === 'function') {
+      window.HyuPWA.closeInstallModal();
+    } else {
+      const pwaOv = document.getElementById('pwaInstallModalOverlay');
+      if (pwaOv) pwaOv.classList.remove('active');
+    }
+    if (typeof closeMobileRepoPicker === 'function') {
+      closeMobileRepoPicker();
+    } else {
+      const pickerOv = document.getElementById('mobileRepoPickerOverlay');
+      if (pickerOv) pickerOv.classList.remove('active');
+    }
+    const fxPop = document.getElementById('fxStudioPopout');
+    if (fxPop && fxPop.classList.contains('active') && window.HyuFX) {
+      if (typeof window.HyuFX.closeStudio === 'function') window.HyuFX.closeStudio();
+      else if (typeof window.HyuFX.toggleStudio === 'function') window.HyuFX.toggleStudio(false);
+    }
     closeMobileSidebar();
     closeChannelRailDrawer();
     if (typeof closeDiscordChannelPopout === 'function') closeDiscordChannelPopout();
   }
-  if (e.key === '/' && !['INPUT','TEXTAREA'].includes(document.activeElement.tagName)) {
+  if (e.key === '/' && document.activeElement && !['INPUT','TEXTAREA'].includes(document.activeElement.tagName)) {
     e.preventDefault();
     const s = document.getElementById('searchInput');
     if (s) s.focus();
@@ -7749,6 +7954,7 @@ function renderChannelRail() {
   if (feedBtn) feedBtn.classList.toggle('live-active', liveFeedMode);
 
   const roster = buildChannelRoster();
+  syncLiveChannelBadges();
   const totalCountEl = document.getElementById('channelRailTotalCount');
   const reopenCountEl = document.getElementById('channelRailReopenCount');
   if (totalCountEl) totalCountEl.innerText = String(roster.length);
@@ -8297,6 +8503,7 @@ async function scanVisibleChannelsLive(manualTrigger = false, batchLimit = 14) {
 
     lastLiveScanAt = Date.now();
     persistChannelDirCache();
+    syncLiveChannelBadges(liveChannelsFound);
     renderChannelRail();
     if (liveFeedMode) renderLiveFeedPanel();
     if (activeLiveChannelName) renderActiveChannelPanel();
@@ -8433,7 +8640,13 @@ function closeDiscordChannelPopout() {
 
 function positionDiscordChannelPopout(anchorEl) {
   const pop = document.getElementById('discordChannelPopout');
-  if (!pop || window.innerWidth <= 900) return;
+  if (!pop) return;
+  if (window.innerWidth <= 900) {
+    pop.style.top = '';
+    pop.style.right = '';
+    pop.style.left = '';
+    return;
+  }
 
   const rail = document.getElementById('channelRail');
   const railRect = rail ? rail.getBoundingClientRect() : null;
@@ -9006,7 +9219,7 @@ function buildChannelSortToolbarHtml({ tab, rawTotal = 0, matchedTotal = 0, live
         `).join('')}
         ${tab !== 'live' && hasActiveFilters ? `<button type="button" class="ch-quick-sort-pill" onclick="resetLiveChannelFilters()">↺ Đặt lại</button>` : ''}
         <span style="margin-left:auto; font-size:0.74rem; color:var(--dc-text-muted);" id="chSortResultSummary">
-          Hiển thị <strong style="color:#fff;">${matchedTotal}</strong> / ${rawTotal} video
+          Hiển thị <strong style="color:var(--ink-primary);">${matchedTotal}</strong> / ${rawTotal} video
         </span>
       </div>
       ${quickFilterRowHtml}
@@ -9124,7 +9337,7 @@ function renderActiveChannelPanel(loadingMsg = '', errorMsg = '') {
   const targetSelectHtml = `
     <div style="margin-left:auto; display:flex; align-items:center; gap:6px; font-size:0.76rem; color:var(--text-muted); flex-shrink:0;">
       <span>Lưu vào:</span>
-      <select id="liveSaveTargetRepoSelect" onchange="changeLiveSaveTargetRepo(this.value)" style="background:rgba(6,10,22,0.9); border:1px solid rgba(56,189,248,0.35); color:#fff; border-radius:7px; padding:4px 8px; font-size:0.76rem; max-width:185px; text-overflow:ellipsis;">
+      <select id="liveSaveTargetRepoSelect" onchange="changeLiveSaveTargetRepo(this.value)" style="background:var(--bg-elevated); border:1px solid var(--border-subtle); color:var(--ink-primary); border-radius:7px; padding:4px 8px; font-size:0.76rem; max-width:185px; text-overflow:ellipsis;">
         ${buildTargetRepoSelectOptionsHtml()}
       </select>
     </div>
@@ -9222,7 +9435,7 @@ function renderActiveChannelPanel(loadingMsg = '', errorMsg = '') {
         hasMorePages,
         targetSelectHtml
       })}
-      <div style="font-size:0.78rem; color:var(--text-secondary); margin-bottom:10px;" id="chShortsSubLabel">⚡ Video ngắn (Shorts) của kênh đã tải (${shortsRawItems.length}) • Đang xếp: <strong style="color:#fff;">${escapeHtml(activeSortShortLabel)}</strong></div>
+      <div style="font-size:0.78rem; color:var(--text-secondary); margin-bottom:10px;" id="chShortsSubLabel">⚡ Video ngắn (Shorts) của kênh đã tải (${shortsRawItems.length}) • Đang xếp: <strong style="color:var(--ink-primary);">${escapeHtml(activeSortShortLabel)}</strong></div>
       <div class="live-video-grid" id="liveChannelMainGrid">${filteredShorts.map((v, i) => renderLiveVideoCardHtml({ ...v, isSavedInTarget: savedMatcher.has(v) }, i + 1, false)).join('')}</div>
       ${filteredShorts.length === 0 && !loadingMsg
         ? `<div id="liveChannelEmptyMsg" style="padding:24px; text-align:center; color:var(--text-muted); font-size:0.85rem;">Chưa thấy video Shorts khớp trong ${rawLiveItems.length} video mới nhất.${liveCached && liveCached.nextPageToken ? ' Cuộn xuống để tự quét thêm lịch sử kênh...' : ''}</div>`
@@ -9246,11 +9459,11 @@ function renderActiveChannelPanel(loadingMsg = '', errorMsg = '') {
     tabBodyHtml = `
       <div class="ch-about-grid">
         <div class="ch-about-card">
-          <div style="font-weight:800; color:#fff; font-size:0.92rem; margin-bottom:10px;">📖 Mô Tả Kênh</div>
+          <div style="font-weight:800; color:var(--ink-primary); font-size:0.92rem; margin-bottom:10px;">📖 Mô Tả Kênh</div>
           <div class="yt-desc-content" style="max-height:none;">${formatYouTubeRichText(meta.description || 'Kênh này chưa viết mô tả trên YouTube.')}</div>
         </div>
         <div class="ch-about-card">
-          <div style="font-weight:800; color:#fff; font-size:0.92rem; margin-bottom:10px;">📊 Thống Kê Kênh</div>
+          <div style="font-weight:800; color:var(--ink-primary); font-size:0.92rem; margin-bottom:10px;">📊 Thống Kê Kênh</div>
           <div class="ch-about-stat-row"><span>Người đăng ký</span><strong>${meta.subCount ? formatViNumber(meta.subCount) : 'Đang ẩn'}</strong></div>
           <div class="ch-about-stat-row"><span>Tổng lượt xem</span><strong>${meta.viewCount ? formatViNumber(meta.viewCount) : '—'}</strong></div>
           <div class="ch-about-stat-row"><span>Tổng số video</span><strong>${meta.videoCount ? formatViNumber(meta.videoCount) : '—'}</strong></div>
@@ -9270,8 +9483,8 @@ function renderActiveChannelPanel(loadingMsg = '', errorMsg = '') {
     <div class="live-ch-panel">
       <div class="ch-page-banner" style="${bannerStyle}">
         <div class="ch-page-banner-actions">
-          <button type="button" class="btn-action-hero" style="padding:7px 12px; font-size:0.78rem; background:rgba(6,10,22,0.78);" onclick="reloadActiveChannelLive(true)">🔄 Làm mới Live</button>
-          <button type="button" class="btn-action-hero btn-danger-hero" style="padding:7px 12px; font-size:0.78rem; background:rgba(127,29,29,0.75);" onclick="exitChannelLiveView()">← Quay lại kho</button>
+          <button type="button" class="btn-action-hero" style="padding:7px 12px; font-size:0.78rem; background:var(--bg-elevated); border-color:var(--border-subtle); color:var(--ink-primary);" onclick="reloadActiveChannelLive(true)">🔄 Làm mới Live</button>
+          <button type="button" class="btn-action-hero btn-danger-hero" style="padding:7px 12px; font-size:0.78rem; background:rgba(185,28,28,0.88); color:#fff; border-color:rgba(248,113,113,0.45);" onclick="exitChannelLiveView()">← Quay lại kho</button>
         </div>
       </div>
 
@@ -9807,6 +10020,7 @@ function renderLiveFeedPanel() {
 
   const liveCount = allItems.filter(v => v.isLiveNow).length;
   const unsavedCount = allItems.filter(v => !savedMatcher.has(v)).length;
+  syncLiveChannelBadges(liveCount);
 
   panel.style.display = 'block';
   panel.innerHTML = `
@@ -9837,7 +10051,7 @@ function renderLiveFeedPanel() {
         <button type="button" class="yt-sort-pill ${liveFeedFilter === 'over1h' ? 'active' : ''}" onclick="setLiveFeedFilter('over1h')">⏳ Trên 1 Giờ</button>
         <div style="margin-left:auto; display:flex; align-items:center; gap:6px; font-size:0.76rem; color:var(--text-muted);">
           <span>Lưu nhanh vào:</span>
-          <select id="liveSaveTargetRepoSelect" onchange="changeLiveSaveTargetRepo(this.value)" style="background:rgba(6,10,22,0.9); border:1px solid rgba(56,189,248,0.35); color:#fff; border-radius:7px; padding:4px 8px; font-size:0.76rem;">
+          <select id="liveSaveTargetRepoSelect" onchange="changeLiveSaveTargetRepo(this.value)" style="background:var(--bg-elevated); border:1px solid var(--border-subtle); color:var(--ink-primary); border-radius:7px; padding:4px 8px; font-size:0.76rem;">
             ${buildTargetRepoSelectOptionsHtml()}
           </select>
         </div>
@@ -10402,7 +10616,7 @@ function mountStoryHubProgressiveGrid(resultsArea, filteredGroups) {
   if (filteredGroups.length === 0) {
     resultsArea.innerHTML = `
       <div style="text-align:center; padding:54px 20px; background:var(--dc-bg-card); border:1px solid var(--dc-border); border-radius:10px; color:var(--dc-text-muted);">
-        <h3 style="color:#fff; font-size:1.15rem; margin:0 0 8px;">📖 Chưa có bộ truyện nào khớp bộ lọc!</h3>
+        <h3 style="color:var(--ink-primary); font-size:1.15rem; margin:0 0 8px;">📖 Chưa có bộ truyện nào khớp bộ lọc!</h3>
         <p style="font-size:0.86rem; max-width:520px; margin:0 auto 16px; line-height:1.5;">
           Bấm <strong>⚡ Tổng Hợp Nhanh</strong> để gom tức thì toàn bộ video có tên truyện rõ ràng, hoặc bấm <strong>🤖 AI Quét &amp; Xác Thực</strong> để Gemini đọc bình luận &amp; xem trực tiếp video và chỉ giữ lại tên truyện thật!
         </p>
@@ -10680,7 +10894,7 @@ function renderInRepoGroupedStories(filtered, displayArea, rankMap, activeFavSco
   displayArea.innerHTML = `
     <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:11px 14px; background:var(--dc-bg-card); border:1px solid var(--dc-border); border-radius:10px; margin-bottom:14px;">
       <div style="font-size:0.84rem; color:var(--dc-text-sub);">
-        📚 Đã phân loại thành <strong style="color:#fff;">${groups.length}</strong> bộ truyện (<strong style="color:#86efac;">${groupedVidIds.size}</strong> video) • Còn <strong style="color:#fde68a;">${unmatched.length}</strong> video chưa có tên truyện chuẩn
+        📚 Đã phân loại thành <strong style="color:var(--ink-primary);">${groups.length}</strong> bộ truyện (<strong style="color:var(--accent-success, #23a55a);">${groupedVidIds.size}</strong> video) • Còn <strong style="color:var(--accent-warning, #d0a215);">${unmatched.length}</strong> video chưa có tên truyện chuẩn
       </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
         <button type="button" class="btn-action-hero" style="padding:6px 12px; font-size:0.78rem;" onclick="runQuickStoryHubAggregation()">⚡ Tổng Hợp Nhanh</button>
@@ -10695,7 +10909,7 @@ function renderInRepoGroupedStories(filtered, displayArea, rankMap, activeFavSco
     <section class="grouped-story-block">
       <div class="grouped-story-head">
         <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; min-width:0;">
-          <strong style="font-family:'Plus Jakarta Sans',sans-serif; font-size:1rem; color:#fff;">📖 ${escapeHtml(grp.title)}</strong>
+          <strong style="font-family:'Plus Jakarta Sans',sans-serif; font-size:1rem; color:var(--ink-primary);">📖 ${escapeHtml(grp.title)}</strong>
           <span class="ai-verified-pill ${grp.videos.length >= 2 ? 'is-ai-video' : 'is-quick'}">🎬 ${grp.videos.length} video • ${formatTotalDurationShort(grp.totalSeconds)}</span>
           ${grp.aniListVerified ? `<span class="ai-verified-pill">✓ AniList</span>` : (grp.hasAi ? `<span class="ai-verified-pill">🤖 AI Xác Thực</span>` : '')}
         </div>
@@ -11589,7 +11803,7 @@ function renderAiScannerModal() {
         🛑 <strong>Hạn mức miễn phí trong ngày:</strong> ${escapeHtml(aiBatchState.quotaStopMessage || `Model ${qStatus.activeModel} đã hết hạn mức hôm nay (${qStatus.exhausted[qStatus.activeModel]?.retryAfterText ? 'reset sau ' + qStatus.exhausted[qStatus.activeModel].retryAfterText : 'hãy thử model khác hoặc đổi API Key'}).`)}
       </div>`
     : `<div style="margin-top:8px; font-size:0.75rem; color:var(--dc-text-sub); display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-        <span>📊 Hôm nay đã gọi: <strong style="color:#fff;">${qStatus.totalReqToday}</strong> lượt • Model: <strong style="color:#86efac;">${escapeHtml(cfg.model)}</strong>${exhaustedList.length ? ` • <span style="color:#fcd34d;">Hết quota ngày: ${exhaustedList.map(([m, info]) => `${escapeHtml(m)} (reset ${escapeHtml(info.retryAfterText || 'sau')})`).join(', ')}</span>` : ''}</span>
+        <span>📊 Hôm nay đã gọi: <strong style="color:var(--ink-primary);">${qStatus.totalReqToday}</strong> lượt • Model: <strong style="color:var(--accent-success, #23a55a);">${escapeHtml(cfg.model)}</strong>${exhaustedList.length ? ` • <span style="color:var(--accent-warning, #d0a215);">Hết quota ngày: ${exhaustedList.map(([m, info]) => `${escapeHtml(m)} (reset ${escapeHtml(info.retryAfterText || 'sau')})`).join(', ')}</span>` : ''}</span>
       </div>`;
 
   const errLogCount = aiBatchState.logs.filter(l => l.kind === 'err').length;
@@ -11598,11 +11812,11 @@ function renderAiScannerModal() {
 
   body.innerHTML = `
     <div style="padding-right:32px; margin-bottom:14px;">
-      <div style="font-family:'Plus Jakarta Sans',sans-serif; font-size:1.35rem; font-weight:800; color:#fff; margin-bottom:4px;">
+      <div style="font-family:'Plus Jakarta Sans',sans-serif; font-size:1.35rem; font-weight:800; color:var(--ink-primary); margin-bottom:4px;">
         🤖 AI Quét &amp; Xác Thực Tên Truyện (Google Gemini)
       </div>
       <div style="font-size:0.84rem; color:var(--dc-text-sub); line-height:1.45;">
-        Tự động đọc <strong>Mô tả + Bình luận YouTube</strong> và <strong>Xem trực tiếp Video</strong>, sau đó kiểm chứng 2 lớp (chỉ giữ lại tên truyện thật, loại bỏ tiêu đề câu view) và tự gom vào <strong style="color:#fff;">📖 Kho Tổng Hợp Truyện</strong>.
+        Tự động đọc <strong>Mô tả + Bình luận YouTube</strong> và <strong>Xem trực tiếp Video</strong>, sau đó kiểm chứng 2 lớp (chỉ giữ lại tên truyện thật, loại bỏ tiêu đề câu view) và tự gom vào <strong style="color:var(--ink-primary);">📖 Kho Tổng Hợp Truyện</strong>.
       </div>
     </div>
 
@@ -11610,10 +11824,10 @@ function renderAiScannerModal() {
     <div class="ai-scanner-card ${configured ? 'is-ready' : ''}">
       <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
         <div style="display:flex; align-items:center; gap:8px;">
-          <strong style="color:#fff; font-size:0.9rem;">🔑 Gemini API Key (Miễn phí)</strong>
+          <strong style="color:var(--ink-primary); font-size:0.9rem;">🔑 Gemini API Key (Miễn phí)</strong>
           <span class="yt-bridge-status-pill ${configured ? 'connected' : ''}">${configured ? '● Đã kết nối' : '○ Chưa nhập'}</span>
         </div>
-        <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" style="font-size:0.78rem; color:#818cf8; text-decoration:underline; font-weight:600;">
+        <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" style="font-size:0.78rem; color:var(--primary); text-decoration:underline; font-weight:600;">
           Lấy Key miễn phí tại Google AI Studio ↗
         </a>
       </div>
@@ -11623,7 +11837,7 @@ function renderAiScannerModal() {
         ${configured ? `<button type="button" class="btn-action-hero" style="padding:8px 11px; font-size:0.78rem;" onclick="clearSavedGeminiApiKey()" title="Xóa Key khỏi máy này">🗑️</button>` : ''}
       </div>
       <div id="aiGeminiKeyStatus" style="font-size:0.76rem; color:var(--dc-text-muted); margin-top:6px; line-height:1.5;">
-        🔒 API Key chỉ lưu bảo mật trên máy này (không tải lên Firebase). Đã lưu bền vững trong ${storageEngineTag}: <strong style="color:#fff;">${aiCount}</strong> video (<strong style="color:#86efac;">${verifiedAiCount}</strong> tên truyện thật) • ${cloudBadgeText}
+        🔒 API Key chỉ lưu bảo mật trên máy này (không tải lên Firebase). Đã lưu bền vững trong ${storageEngineTag}: <strong style="color:var(--ink-primary);">${aiCount}</strong> video (<strong style="color:var(--accent-success, #23a55a);">${verifiedAiCount}</strong> tên truyện thật) • ${cloudBadgeText}
         ${showCloudSyncBtn ? ` <button type="button" class="modal-story-mini-btn" id="btnSyncAiCloudNow" style="margin-left:6px; padding:2px 8px; font-size:0.72rem;" onclick="syncLocalAiCacheToCloud(null, false)">☁️ Đồng bộ Cloud ngay</button>` : ''}
       </div>
       ${quotaBannerHtml}
@@ -11632,7 +11846,7 @@ function renderAiScannerModal() {
     <!-- Step 2: Scan Mode & Scope -->
     <div class="ai-scanner-card">
       <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-        <strong style="color:#fff; font-size:0.88rem;">🎯 Chọn Chế Độ Quét AI</strong>
+        <strong style="color:var(--ink-primary); font-size:0.88rem;">🎯 Chọn Chế Độ Quét AI</strong>
         <label style="display:flex; align-items:center; gap:6px; font-size:0.78rem; color:var(--dc-text-sub); cursor:pointer;">
           <input type="checkbox" id="aiAutoModalToggle" ${cfg.autoModalScan ? 'checked' : ''} onchange="handleAiBatchSettingChange()" style="accent-color:var(--dc-blurple);">
           <span>Tự quét bằng AI khi mở từng video chưa có tên</span>
@@ -11721,7 +11935,7 @@ function renderAiScannerModal() {
     <!-- Step 3: Live Progress & Log -->
     <div class="ai-scanner-card" style="margin-bottom:0;">
       <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-        <strong style="color:#fff; font-size:0.84rem;" id="aiProgressLabel">
+        <strong style="color:var(--ink-primary); font-size:0.84rem;" id="aiProgressLabel">
           ${aiBatchState.total > 0 ? `${aiBatchState.done} / ${aiBatchState.total} (${pct}%) — ✅ ${aiBatchState.verifiedCount} xác thực • ⏭️ ${aiBatchState.rejectedCount} loại • ⚠️ ${aiBatchState.errorCount} lỗi` : 'Sẵn sàng quét & gom tên truyện'}
         </strong>
         <button type="button" class="modal-story-mini-btn" onclick="closeAiScannerModal(); switchRepo('story_hub');">📖 Mở Kho Tổng Hợp Truyện ↗</button>

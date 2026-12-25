@@ -1,14 +1,23 @@
 package com.hyuquang.multiverse
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.content.res.ColorStateList
+import android.graphics.Bitmap
 import android.graphics.Color
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Message
 import android.view.View
+import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
 import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -17,8 +26,11 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
@@ -32,63 +44,216 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val APP_HOME_URL = "https://hyuquang.github.io/truyen/?source=android_apk"
+        private const val APP_UA_TOKEN = "HyuMultiverseAndroid/1.0"
+        private const val APP_VERSION = "1.0.0"
+        private const val SPLASH_FADE_MS = 260L
+
         private val IN_APP_HOSTS = setOf(
             "hyuquang.github.io",
             "huy-truyen.firebaseapp.com",
+            "huy-truyen.web.app",
             "huy-truyen-default-rtdb.firebaseio.com",
             "accounts.google.com",
-            "apis.google.com"
+            "accounts.google.com.vn",
+            "accounts.youtube.com",
+            "apis.google.com",
+            "gds.google.com",
+            "myaccount.google.com"
         )
     }
 
+    private data class ThemeSpec(
+        val key: String,
+        val canvasColor: Int,
+        val surfaceColor: Int,
+        val borderColor: Int,
+        val inkPrimaryColor: Int,
+        val inkMutedColor: Int,
+        val progressColor: Int,
+        val isLight: Boolean
+    )
+
+    private lateinit var rootContainer: FrameLayout
     private lateinit var webView: WebView
     private lateinit var topProgressBar: ProgressBar
     private lateinit var splashOverlay: LinearLayout
     private lateinit var offlineOverlay: LinearLayout
+    private lateinit var offlineDiagnostics: TextView
+    private lateinit var oauthOverlay: LinearLayout
+    private lateinit var oauthHeaderBar: LinearLayout
+    private lateinit var oauthHeaderDivider: View
+    private lateinit var oauthLockIcon: ImageView
+    private lateinit var oauthTitleLabel: TextView
+    private lateinit var oauthHostLabel: TextView
+    private lateinit var btnCloseOAuth: ImageButton
+    private lateinit var oauthProgressBar: ProgressBar
+    private lateinit var oauthWebViewContainer: FrameLayout
     private lateinit var fullscreenContainer: FrameLayout
 
+    private var activePopupWebView: WebView? = null
     private var customFullscreenView: View? = null
     private var customFullscreenCallback: WebChromeClient.CustomViewCallback? = null
     private var lastBackPressMs: Long = 0L
-    private var initialPageLoaded = false
+    private var mainFrameLoadFailed = false
+    private var splashFadeInProgress = false
+    private var currentThemeSpec: ThemeSpec = resolveThemeSpec("onyx")
+
+    inner class HyuAndroidBridge {
+        @JavascriptInterface
+        fun setSystemTheme(theme: String?) {
+            val normalized = theme?.trim()?.lowercase() ?: "onyx"
+            runOnUiThread {
+                val currentUrl = webView.url
+                if (!isFinishing && !isDestroyed &&
+                    currentUrl != null &&
+                    currentUrl.startsWith("https://hyuquang.github.io/truyen/")
+                ) {
+                    applySystemTheme(normalized)
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun getCurrentTheme(): String = currentThemeSpec.key
+
+        @JavascriptInterface
+        fun getAppVersion(): String = APP_VERSION
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        window.statusBarColor = Color.parseColor("#121214")
-        window.navigationBarColor = Color.parseColor("#121214")
-        WindowInsetsControllerCompat(window, window.decorView).apply {
-            isAppearanceLightStatusBars = false
-            isAppearanceLightNavigationBars = false
-        }
-
+        rootContainer = findViewById(R.id.rootContainer)
         webView = findViewById(R.id.webView)
         topProgressBar = findViewById(R.id.topProgressBar)
         splashOverlay = findViewById(R.id.splashOverlay)
         offlineOverlay = findViewById(R.id.offlineOverlay)
+        offlineDiagnostics = findViewById(R.id.offlineDiagnostics)
+        oauthOverlay = findViewById(R.id.oauthOverlay)
+        oauthHeaderBar = findViewById(R.id.oauthHeaderBar)
+        oauthHeaderDivider = findViewById(R.id.oauthHeaderDivider)
+        oauthLockIcon = findViewById(R.id.oauthLockIcon)
+        oauthTitleLabel = findViewById(R.id.oauthTitleLabel)
+        oauthHostLabel = findViewById(R.id.oauthHostLabel)
+        btnCloseOAuth = findViewById(R.id.btnCloseOAuth)
+        oauthProgressBar = findViewById(R.id.oauthProgressBar)
+        oauthWebViewContainer = findViewById(R.id.oauthWebViewContainer)
         fullscreenContainer = findViewById(R.id.fullscreenContainer)
 
+        applySystemTheme("onyx")
+
         findViewById<Button>(R.id.btnRetryOffline).setOnClickListener {
-            offlineOverlay.visibility = View.GONE
-            splashOverlay.visibility = View.VISIBLE
-            webView.loadUrl(APP_HOME_URL)
+            retryFromOffline()
+        }
+
+        btnCloseOAuth.setOnClickListener {
+            dismissOAuthPopup()
         }
 
         configureWebView()
         setupBackNavigation()
 
-        if (savedInstanceState != null) {
-            webView.restoreState(savedInstanceState)
-        } else {
+        val restored = if (savedInstanceState != null) webView.restoreState(savedInstanceState) else null
+        if (restored == null) {
             webView.loadUrl(APP_HOME_URL)
+        } else if (webView.progress == 100) {
+            fadeOutSplash()
         }
+    }
+
+    private fun resolveThemeSpec(themeKey: String): ThemeSpec {
+        return when (themeKey) {
+            "light", "paper", "flexoki-light" -> ThemeSpec(
+                key = "light",
+                canvasColor = Color.parseColor("#FFFCF0"),
+                surfaceColor = Color.parseColor("#F2F0E5"),
+                borderColor = Color.parseColor("#DAD8CE"),
+                inkPrimaryColor = Color.parseColor("#100F0F"),
+                inkMutedColor = Color.parseColor("#6F6E69"),
+                progressColor = Color.parseColor("#205EA6"),
+                isLight = true
+            )
+            "ash" -> ThemeSpec(
+                key = "ash",
+                canvasColor = Color.parseColor("#1C1B1A"),
+                surfaceColor = Color.parseColor("#242321"),
+                borderColor = Color.parseColor("#2E2D2B"),
+                inkPrimaryColor = Color.parseColor("#E6E4D9"),
+                inkMutedColor = Color.parseColor("#9F9D96"),
+                progressColor = Color.parseColor("#D0A215"),
+                isLight = false
+            )
+            "midnight" -> ThemeSpec(
+                key = "midnight",
+                canvasColor = Color.parseColor("#0A1018"),
+                surfaceColor = Color.parseColor("#111A26"),
+                borderColor = Color.parseColor("#223044"),
+                inkPrimaryColor = Color.parseColor("#E6E4D9"),
+                inkMutedColor = Color.parseColor("#9F9D96"),
+                progressColor = Color.parseColor("#3AA99F"),
+                isLight = false
+            )
+            else -> ThemeSpec(
+                key = "onyx",
+                canvasColor = Color.parseColor("#100F0F"),
+                surfaceColor = Color.parseColor("#1C1B1A"),
+                borderColor = Color.parseColor("#2E2D2B"),
+                inkPrimaryColor = Color.parseColor("#E6E4D9"),
+                inkMutedColor = Color.parseColor("#9F9D96"),
+                progressColor = Color.parseColor("#3AA99F"),
+                isLight = false
+            )
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun applySystemTheme(themeKey: String) {
+        val spec = resolveThemeSpec(themeKey)
+        currentThemeSpec = spec
+
+        window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+        window.statusBarColor = spec.canvasColor
+        window.navigationBarColor = spec.canvasColor
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+        }
+        window.decorView.setBackgroundColor(spec.canvasColor)
+
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = spec.isLight
+            isAppearanceLightNavigationBars = spec.isLight
+        }
+
+        rootContainer.setBackgroundColor(spec.canvasColor)
+        webView.setBackgroundColor(spec.canvasColor)
+        topProgressBar.progressTintList = ColorStateList.valueOf(spec.progressColor)
+
+        applyOAuthChromeTheme(spec)
+    }
+
+    private fun applyOAuthChromeTheme(spec: ThemeSpec) {
+        oauthOverlay.setBackgroundColor(spec.canvasColor)
+        oauthHeaderBar.setBackgroundColor(spec.surfaceColor)
+        oauthHeaderDivider.setBackgroundColor(spec.borderColor)
+        oauthTitleLabel.setTextColor(spec.inkPrimaryColor)
+        oauthHostLabel.setTextColor(spec.inkMutedColor)
+        oauthLockIcon.imageTintList = ColorStateList.valueOf(spec.progressColor)
+        btnCloseOAuth.imageTintList = ColorStateList.valueOf(spec.inkPrimaryColor)
+        oauthProgressBar.progressTintList = ColorStateList.valueOf(spec.progressColor)
+        oauthWebViewContainer.setBackgroundColor(spec.canvasColor)
+        activePopupWebView?.setBackgroundColor(spec.canvasColor)
+    }
+
+    private fun buildCleanUserAgent(rawUa: String): String {
+        val cleanUa = rawUa.replace("; wv", "").trim()
+        return if (cleanUa.contains(APP_UA_TOKEN)) cleanUa else "$cleanUa $APP_UA_TOKEN"
     }
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun configureWebView() {
-        webView.setBackgroundColor(Color.parseColor("#121214"))
+        webView.setBackgroundColor(currentThemeSpec.canvasColor)
 
         val cookieManager = CookieManager.getInstance()
         cookieManager.setAcceptCookie(true)
@@ -102,18 +267,19 @@ class MainActivity : AppCompatActivity() {
             mediaPlaybackRequiresUserGesture = false
             javaScriptCanOpenWindowsAutomatically = true
             setSupportMultipleWindows(true)
-            allowFileAccess = true
-            allowContentAccess = true
+            allowFileAccess = false
+            allowContentAccess = false
             loadWithOverviewMode = true
             useWideViewPort = true
             builtInZoomControls = false
             displayZoomControls = false
-            mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
 
-            // Clean Chrome-like UA + custom app identifier so web detects native APK cleanly
-            val cleanUa = userAgentString.replace("; wv", "")
-            userAgentString = "$cleanUa HyuMultiverseAndroid/1.0"
+            // Clean Chrome-like UA + custom app identifier so Google OAuth & pwa-manager.js detect APK cleanly
+            userAgentString = buildCleanUserAgent(userAgentString)
         }
+
+        webView.addJavascriptInterface(HyuAndroidBridge(), "HyuAndroidBridge")
 
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
@@ -122,16 +288,30 @@ class MainActivity : AppCompatActivity() {
                 return handleUriNavigation(uri)
             }
 
+            override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                super.onPageStarted(view, url, favicon)
+                mainFrameLoadFailed = false
+            }
+
+            override fun onPageCommitVisible(view: WebView?, url: String?) {
+                super.onPageCommitVisible(view, url)
+                if (!mainFrameLoadFailed && !url.isNullOrBlank() && url.startsWith("http")) {
+                    syncInitialThemeFromWeb(view)
+                    fadeOutSplash()
+                }
+            }
+
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
-                initialPageLoaded = true
                 topProgressBar.visibility = View.GONE
-                if (splashOverlay.visibility == View.VISIBLE) {
-                    splashOverlay.animate().alpha(0f).setDuration(220).withEndAction {
-                        splashOverlay.visibility = View.GONE
-                        splashOverlay.alpha = 1f
-                    }.start()
+                if (mainFrameLoadFailed) {
+                    return
                 }
+                if (offlineOverlay.visibility == View.VISIBLE) {
+                    offlineOverlay.visibility = View.GONE
+                }
+                syncInitialThemeFromWeb(view)
+                fadeOutSplash()
                 CookieManager.getInstance().flush()
             }
 
@@ -141,16 +321,18 @@ class MainActivity : AppCompatActivity() {
                 error: WebResourceError?
             ) {
                 super.onReceivedError(view, request, error)
-                if (request?.isForMainFrame == true && !initialPageLoaded) {
-                    splashOverlay.visibility = View.GONE
-                    offlineOverlay.visibility = View.VISIBLE
-                }
+                if (request?.isForMainFrame != true) return
+                val errorDesc = error?.description?.toString().orEmpty()
+                if (errorDesc.contains("ERR_ABORTED", ignoreCase = true)) return
+
+                mainFrameLoadFailed = true
+                showOfflineOverlay(error)
             }
         }
 
         webView.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                if (newProgress in 1..99) {
+                if (newProgress in 1..99 && !mainFrameLoadFailed) {
                     topProgressBar.visibility = View.VISIBLE
                     topProgressBar.progress = newProgress
                 } else {
@@ -188,25 +370,7 @@ class MainActivity : AppCompatActivity() {
                 isUserGesture: Boolean,
                 resultMsg: Message?
             ): Boolean {
-                val hit = view?.hitTestResult
-                val extraUrl = hit?.extra
-                if (!extraUrl.isNullOrBlank()) {
-                    handleUriNavigation(Uri.parse(extraUrl))
-                    return false
-                }
-                // Temporary WebView to capture target=_blank URL cleanly
-                val transport = resultMsg?.obj as? WebView.WebViewTransport ?: return false
-                val tempWebView = WebView(this@MainActivity)
-                tempWebView.webViewClient = object : WebViewClient() {
-                    override fun shouldOverrideUrlLoading(v: WebView?, req: WebResourceRequest?): Boolean {
-                        req?.url?.let { handleUriNavigation(it) }
-                        tempWebView.destroy()
-                        return true
-                    }
-                }
-                transport.webView = tempWebView
-                resultMsg.sendToTarget()
-                return true
+                return handleCreateWindow(view, resultMsg)
             }
         }
 
@@ -215,6 +379,292 @@ class MainActivity : AppCompatActivity() {
                 openExternalUrl(Uri.parse(url))
             }
         }
+    }
+
+    private fun syncInitialThemeFromWeb(view: WebView?) {
+        view?.evaluateJavascript(
+            "(function(){ return (document.body && document.body.dataset && document.body.dataset.theme) || ''; })()"
+        ) { raw ->
+            if (isFinishing || isDestroyed) return@evaluateJavascript
+            val theme = raw?.trim()?.trim('"')?.lowercase().orEmpty()
+            if (theme.isNotEmpty() && theme != "null" && theme != currentThemeSpec.key) {
+                applySystemTheme(theme)
+            }
+        }
+    }
+
+    private fun fadeOutSplash() {
+        if (splashOverlay.visibility != View.VISIBLE || splashFadeInProgress) return
+        splashFadeInProgress = true
+        splashOverlay.animate().cancel()
+        splashOverlay.animate()
+            .alpha(0f)
+            .setDuration(SPLASH_FADE_MS)
+            .setInterpolator(DecelerateInterpolator())
+            .withEndAction {
+                splashOverlay.visibility = View.GONE
+                splashOverlay.alpha = 1f
+                splashFadeInProgress = false
+            }
+            .start()
+    }
+
+    private fun showOfflineOverlay(error: WebResourceError?) {
+        splashOverlay.animate().cancel()
+        splashOverlay.visibility = View.GONE
+        splashOverlay.alpha = 1f
+        splashFadeInProgress = false
+        topProgressBar.visibility = View.GONE
+        offlineDiagnostics.text = buildNetworkDiagnostics(error)
+
+        if (offlineOverlay.visibility != View.VISIBLE) {
+            offlineOverlay.alpha = 0f
+            offlineOverlay.visibility = View.VISIBLE
+            offlineOverlay.animate()
+                .alpha(1f)
+                .setDuration(180L)
+                .setInterpolator(DecelerateInterpolator())
+                .start()
+        }
+    }
+
+    private fun retryFromOffline() {
+        mainFrameLoadFailed = false
+        offlineOverlay.animate().cancel()
+        offlineOverlay.visibility = View.GONE
+        offlineOverlay.alpha = 1f
+        splashFadeInProgress = false
+        splashOverlay.alpha = 1f
+        splashOverlay.visibility = View.VISIBLE
+        webView.loadUrl(APP_HOME_URL)
+    }
+
+    private fun buildNetworkDiagnostics(error: WebResourceError?): String {
+        val networkStatus = try {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            val network = cm?.activeNetwork
+            val caps = if (network != null) cm.getNetworkCapabilities(network) else null
+            when {
+                caps == null || !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) ->
+                    "Ngoại tuyến (Wi-Fi / 4G đang tắt)"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ->
+                    if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
+                        "Wi-Fi đang bật • Máy chủ không phản hồi"
+                    } else {
+                        "Wi-Fi đang kết nối nhưng chưa có Internet"
+                    }
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ->
+                    if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
+                        "Dữ liệu di động đang bật • Máy chủ không phản hồi"
+                    } else {
+                        "Dữ liệu di động chưa có truy cập Internet"
+                    }
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) ->
+                    "Mạng dây đang bật • Không thể tiếp cận máy chủ"
+                else -> "Đang có mạng nhưng không thể tiếp cận máy chủ"
+            }
+        } catch (_: Exception) {
+            "Không thể kiểm tra trạng thái mạng"
+        }
+
+        val errDesc = error?.description?.toString()?.takeIf { it.isNotBlank() }
+        val errCode = error?.errorCode
+        return if (errDesc != null && errCode != null) {
+            "Trạng thái: $networkStatus\nMã lỗi: $errDesc ($errCode)"
+        } else {
+            "Trạng thái: $networkStatus"
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun handleCreateWindow(view: WebView?, resultMsg: Message?): Boolean {
+        // Fast path: standard external http/https <a target="_blank"> anchor opens straight in Chrome Custom Tabs
+        val hit = view?.hitTestResult
+        val extraUrl = hit?.extra
+        if (!extraUrl.isNullOrBlank() &&
+            (hit.type == WebView.HitTestResult.SRC_ANCHOR_TYPE ||
+                hit.type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE)
+        ) {
+            val parsedUri = runCatching { Uri.parse(extraUrl) }.getOrNull()
+            val scheme = parsedUri?.scheme?.lowercase()
+            if (parsedUri != null && (scheme == "http" || scheme == "https") && !isInAppUri(parsedUri)) {
+                openExternalUrl(parsedUri)
+                return false
+            }
+        }
+
+        val transport = resultMsg?.obj as? WebView.WebViewTransport ?: return false
+
+        // Ensure only one active popup WebView exists at a time (zero leaked transports)
+        dismissOAuthPopup()
+
+        val popupWebView = WebView(this@MainActivity).apply {
+            setBackgroundColor(currentThemeSpec.canvasColor)
+            settings.apply {
+                javaScriptEnabled = true
+                domStorageEnabled = true
+                databaseEnabled = true
+                cacheMode = WebSettings.LOAD_DEFAULT
+                javaScriptCanOpenWindowsAutomatically = false
+                setSupportMultipleWindows(false)
+                allowFileAccess = false
+                allowContentAccess = false
+                loadWithOverviewMode = true
+                useWideViewPort = true
+                builtInZoomControls = false
+                displayZoomControls = false
+                mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                userAgentString = buildCleanUserAgent(userAgentString)
+            }
+        }
+
+        val cookieManager = CookieManager.getInstance()
+        cookieManager.setAcceptCookie(true)
+        cookieManager.setAcceptThirdPartyCookies(popupWebView, true)
+
+        var redirectedExternally = false
+
+        fun routePopupUri(targetView: WebView?, uri: Uri): Boolean {
+            if (redirectedExternally) return true
+            val scheme = uri.scheme?.lowercase() ?: return false
+            if (scheme == "about" || scheme == "javascript") {
+                return false
+            }
+            if (isInAppUri(uri)) {
+                showOAuthOverlay(uri)
+                return false
+            }
+            if (oauthOverlay.visibility == View.VISIBLE) {
+                // Active OAuth dialog: open external help/policy link in Custom Tab without killing sign-in flow
+                handleUriNavigation(uri)
+                return true
+            }
+            // External popup target (YouTube, comic sites, AniList, etc.) -> Chrome Custom Tab + destroy temp popup
+            redirectedExternally = true
+            targetView?.stopLoading()
+            dismissOAuthPopup()
+            handleUriNavigation(uri)
+            return true
+        }
+
+        popupWebView.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(v: WebView?, req: WebResourceRequest?): Boolean {
+                if (req?.isForMainFrame == false) return false
+                val uri = req?.url ?: return false
+                return routePopupUri(v, uri)
+            }
+
+            override fun onPageStarted(v: WebView?, url: String?, favicon: Bitmap?) {
+                super.onPageStarted(v, url, favicon)
+                val uri = url?.takeIf { it.isNotBlank() }?.let { runCatching { Uri.parse(it) }.getOrNull() }
+                    ?: return
+                routePopupUri(v, uri)
+            }
+
+            override fun onPageFinished(v: WebView?, url: String?) {
+                super.onPageFinished(v, url)
+                CookieManager.getInstance().flush()
+            }
+        }
+
+        popupWebView.webChromeClient = object : WebChromeClient() {
+            override fun onProgressChanged(v: WebView?, newProgress: Int) {
+                if (oauthOverlay.visibility != View.VISIBLE) return
+                if (newProgress in 1..99) {
+                    oauthProgressBar.visibility = View.VISIBLE
+                    oauthProgressBar.progress = newProgress
+                } else {
+                    oauthProgressBar.visibility = View.GONE
+                }
+            }
+
+            override fun onReceivedTitle(v: WebView?, title: String?) {
+                if (!title.isNullOrBlank() && title != "about:blank") {
+                    oauthTitleLabel.text = title
+                }
+            }
+
+            override fun onCloseWindow(window: WebView?) {
+                dismissOAuthPopup()
+            }
+        }
+
+        activePopupWebView = popupWebView
+        oauthWebViewContainer.removeAllViews()
+        oauthWebViewContainer.addView(
+            popupWebView,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+
+        transport.webView = popupWebView
+        resultMsg.sendToTarget()
+        return true
+    }
+
+    private fun showOAuthOverlay(uri: Uri) {
+        oauthHostLabel.text = uri.host ?: getString(R.string.oauth_default_title)
+        if (oauthTitleLabel.text.isNullOrBlank()) {
+            oauthTitleLabel.text = getString(R.string.oauth_default_title)
+        }
+        applyOAuthChromeTheme(currentThemeSpec)
+        if (oauthOverlay.visibility != View.VISIBLE) {
+            oauthOverlay.animate().cancel()
+            oauthOverlay.alpha = 0f
+            oauthOverlay.translationY = 24f
+            oauthOverlay.visibility = View.VISIBLE
+            oauthOverlay.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setDuration(200L)
+                .setInterpolator(DecelerateInterpolator())
+                .start()
+            activePopupWebView?.requestFocus()
+        }
+    }
+
+    private fun dismissOAuthPopup(immediateDestroy: Boolean = false) {
+        val popup = activePopupWebView
+        activePopupWebView = null
+
+        oauthOverlay.animate().cancel()
+        oauthOverlay.visibility = View.GONE
+        oauthOverlay.alpha = 1f
+        oauthOverlay.translationY = 0f
+        oauthProgressBar.visibility = View.GONE
+        oauthTitleLabel.text = getString(R.string.oauth_default_title)
+        oauthHostLabel.text = ""
+        oauthWebViewContainer.removeAllViews()
+
+        if (popup != null) {
+            popup.stopLoading()
+            popup.webChromeClient = null
+            popup.webViewClient = WebViewClient()
+            val destroyTask = {
+                try {
+                    popup.loadUrl("about:blank")
+                    popup.clearHistory()
+                    popup.removeAllViews()
+                    popup.destroy()
+                } catch (_: Exception) {
+                }
+            }
+            if (immediateDestroy) {
+                destroyTask()
+            } else {
+                rootContainer.post(destroyTask)
+            }
+        }
+        CookieManager.getInstance().flush()
+    }
+
+    private fun isInAppUri(uri: Uri): Boolean {
+        val scheme = uri.scheme?.lowercase() ?: return false
+        if (scheme != "https") return false
+        val host = uri.host?.lowercase() ?: return false
+        return IN_APP_HOSTS.any { host == it || host.endsWith(".$it") }
     }
 
     private fun handleUriNavigation(uri: Uri): Boolean {
@@ -227,9 +677,8 @@ class MainActivity : AppCompatActivity() {
                 true
             }
         }
-        val host = uri.host?.lowercase() ?: return false
-        if (IN_APP_HOSTS.any { host == it || host.endsWith(".$it") }) {
-            return false // Keep inside Hyu Multiverse WebView!
+        if (isInAppUri(uri)) {
+            return false // Keep inside Hyu Multiverse WebView
         }
         openExternalUrl(uri)
         return true
@@ -237,12 +686,18 @@ class MainActivity : AppCompatActivity() {
 
     private fun openExternalUrl(uri: Uri) {
         try {
-            val darkColors = CustomTabColorSchemeParams.Builder()
-                .setToolbarColor(Color.parseColor("#121214"))
-                .setNavigationBarColor(Color.parseColor("#121214"))
+            val colorSchemeParams = CustomTabColorSchemeParams.Builder()
+                .setToolbarColor(currentThemeSpec.canvasColor)
+                .setNavigationBarColor(currentThemeSpec.canvasColor)
                 .build()
+            val colorScheme = if (currentThemeSpec.isLight) {
+                CustomTabsIntent.COLOR_SCHEME_LIGHT
+            } else {
+                CustomTabsIntent.COLOR_SCHEME_DARK
+            }
             val customTabs = CustomTabsIntent.Builder()
-                .setDefaultColorSchemeParams(darkColors)
+                .setColorScheme(colorScheme)
+                .setDefaultColorSchemeParams(colorSchemeParams)
                 .setShowTitle(true)
                 .build()
             customTabs.launchUrl(this, uri)
@@ -250,7 +705,7 @@ class MainActivity : AppCompatActivity() {
             try {
                 startActivity(Intent(Intent.ACTION_VIEW, uri))
             } catch (_: Exception) {
-                Toast.makeText(this, "Không mở được liên kết này.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.toast_cannot_open_link), Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -277,6 +732,8 @@ class MainActivity : AppCompatActivity() {
             controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         } else {
             controller.show(WindowInsetsCompat.Type.systemBars())
+            controller.isAppearanceLightStatusBars = currentThemeSpec.isLight
+            controller.isAppearanceLightNavigationBars = currentThemeSpec.isLight
         }
     }
 
@@ -287,7 +744,15 @@ class MainActivity : AppCompatActivity() {
                     exitFullscreenVideo()
                     return
                 }
+                if (oauthOverlay.visibility == View.VISIBLE) {
+                    dismissOAuthPopup()
+                    return
+                }
+                if (activePopupWebView != null) {
+                    dismissOAuthPopup()
+                }
                 webView.evaluateJavascript("window.hyuHandleNativeBack ? window.hyuHandleNativeBack() : false") { result ->
+                    if (isFinishing || isDestroyed) return@evaluateJavascript
                     if (result == "true") {
                         return@evaluateJavascript
                     }
@@ -301,7 +766,7 @@ class MainActivity : AppCompatActivity() {
                             lastBackPressMs = now
                             Toast.makeText(
                                 this@MainActivity,
-                                "Nhấn quay lại lần nữa để thoát Hyu Multiverse",
+                                getString(R.string.toast_back_to_exit),
                                 Toast.LENGTH_SHORT
                             ).show()
                         }
@@ -322,6 +787,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        exitFullscreenVideo()
+        dismissOAuthPopup(immediateDestroy = true)
+        webView.removeJavascriptInterface("HyuAndroidBridge")
         webView.destroy()
         super.onDestroy()
     }

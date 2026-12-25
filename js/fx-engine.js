@@ -139,8 +139,14 @@
     ring.life = 0;
     ring.maxLife = 0.38;
 
-    // 2. 8 micro-sparks (Discord Blurple + Ice White + Soft Mint)
-    const palette = ['#7983f5', '#ffffff', '#38bdf8', '#23a55a'];
+    // 2. 8 micro-sparks harmonized to active Flexoki Studio theme
+    const palettes = {
+      onyx: ['#3AA99F', '#DA702C', '#FFFCF0', '#4385BE'],
+      light: ['#205EA6', '#BC5215', '#24837B', '#AD8301'],
+      ash: ['#D0A215', '#3AA99F', '#FFFCF0', '#DA702C'],
+      midnight: ['#4385BE', '#3AA99F', '#DA702C', '#E1ECEB']
+    };
+    const palette = palettes[prefs.theme] || palettes.onyx;
     const count = 8;
     let spawned = 0;
     for (let i = 0; i < CLICK_SPARK_POOL_SIZE && spawned < count; i++) {
@@ -239,6 +245,11 @@
     mouseVx *= 0.92;
     const breeze = Math.max(-45, Math.min(45, mouseVx * 1.4));
 
+    const isLight = prefs.theme === 'light';
+    const fxRgb = isLight
+      ? '32, 94, 166'
+      : (prefs.theme === 'ash' ? '208, 162, 21' : (prefs.theme === 'midnight' ? '67, 133, 190' : '58, 169, 159'));
+
     // 1. Draw atmospheric background particles
     const mode = prefs.particles;
     if (mode !== 'off' && particles.length > 0) {
@@ -255,7 +266,9 @@
           }
           ctx.beginPath();
           ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(235, 243, 255, ${p.alpha.toFixed(2)})`;
+          ctx.fillStyle = isLight
+            ? `rgba(32, 94, 166, ${(p.alpha * 0.42).toFixed(2)})`
+            : `rgba(255, 252, 240, ${(p.alpha * 0.82).toFixed(2)})`;
           ctx.fill();
         } else if (mode === 'sakura') {
           p.x += (p.vx + Math.sin(p.phase) * 22 + breeze * p.depth * 0.6) * dt;
@@ -272,7 +285,9 @@
           ctx.scale(1, 0.55 + Math.abs(Math.cos(p.phase)) * 0.45);
           ctx.beginPath();
           ctx.ellipse(0, 0, p.r, p.r * 0.58, 0, 0, Math.PI * 2);
-          ctx.fillStyle = `hsla(${p.hue}, 90%, 82%, ${p.alpha.toFixed(2)})`;
+          ctx.fillStyle = isLight
+            ? `hsla(${p.hue}, 72%, 62%, ${(p.alpha * 0.72).toFixed(2)})`
+            : `hsla(${p.hue}, 82%, 78%, ${p.alpha.toFixed(2)})`;
           ctx.fill();
           ctx.restore();
         } else if (mode === 'starlight') {
@@ -285,7 +300,7 @@
           const twinkle = 0.55 + 0.45 * Math.sin(p.phase * 2.2);
           ctx.beginPath();
           ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(${p.tint}, ${(p.alpha * twinkle).toFixed(2)})`;
+          ctx.fillStyle = `rgba(${isLight ? '188, 82, 21' : p.tint}, ${(p.alpha * twinkle).toFixed(2)})`;
           ctx.fill();
         } else if (mode === 'rain') {
           p.x += (p.vx + breeze * 0.4) * dt;
@@ -298,7 +313,9 @@
           ctx.beginPath();
           ctx.moveTo(p.x, p.y);
           ctx.lineTo(p.x + p.vx * 0.032, p.y + p.len);
-          ctx.strokeStyle = `rgba(147, 197, 253, ${p.alpha.toFixed(2)})`;
+          ctx.strokeStyle = isLight
+            ? `rgba(32, 94, 166, ${(p.alpha * 0.8).toFixed(2)})`
+            : `rgba(58, 169, 159, ${p.alpha.toFixed(2)})`;
           ctx.lineWidth = 1;
           ctx.stroke();
         }
@@ -314,7 +331,7 @@
       const prog = 1 - d.life / d.maxLife;
       ctx.beginPath();
       ctx.arc(d.x, d.y, d.r * prog, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(121, 131, 245, ${(prog * 0.55).toFixed(2)})`;
+      ctx.fillStyle = `rgba(${fxRgb}, ${(prog * 0.55).toFixed(2)})`;
       ctx.fill();
     }
 
@@ -328,7 +345,7 @@
       const eased = 1 - Math.pow(1 - t, 3);
       ctx.beginPath();
       ctx.arc(r.x, r.y, 4 + (r.maxR - 4) * eased, 0, Math.PI * 2);
-      ctx.strokeStyle = `rgba(121, 131, 245, ${((1 - t) * 0.72).toFixed(2)})`;
+      ctx.strokeStyle = `rgba(${fxRgb}, ${((1 - t) * 0.68).toFixed(2)})`;
       ctx.lineWidth = 1.6 * (1 - t * 0.5);
       ctx.stroke();
     }
@@ -544,9 +561,12 @@
     document.body.classList.toggle('fx-no-scroll', !prefs.scrollMotion);
     document.body.classList.toggle('fx-no-spotlight', !prefs.spotlight);
 
-    const themeColors = { onyx: '#121214', ash: '#1e1f22', midnight: '#090a0f', light: '#eef2fb' };
+    const themeColors = { onyx: '#100F0F', ash: '#1C1B1A', midnight: '#0A1018', light: '#FFFCF0' };
     const metaTheme = document.querySelector('meta[name="theme-color"]');
-    if (metaTheme) metaTheme.setAttribute('content', themeColors[prefs.theme] || '#121214');
+    if (metaTheme) metaTheme.setAttribute('content', themeColors[prefs.theme] || '#100F0F');
+    if (window.HyuAndroidBridge && typeof window.HyuAndroidBridge.setSystemTheme === 'function') {
+      try { window.HyuAndroidBridge.setSystemTheme(prefs.theme || 'onyx'); } catch (e) {}
+    }
     if (typeof window.updateMagicBottomDock === 'function') {
       requestAnimationFrame(() => window.updateMagicBottomDock(true));
     }
@@ -571,12 +591,12 @@
       </div>
       <div class="fx-studio-body">
         <div>
-          <div class="fx-sec-label">Bảng Màu Giao Diện (Dark &amp; Light Glass)</div>
+          <div class="fx-sec-label">Bảng Màu Flexoki Studio (Tối &amp; Giấy Kem)</div>
           <div class="fx-pill-grid cols-5">
-            <button type="button" class="fx-opt-btn" data-fx-theme="onyx" onclick="HyuFX.setPref('theme','onyx')">🌑 Onyx</button>
-            <button type="button" class="fx-opt-btn" data-fx-theme="ash" onclick="HyuFX.setPref('theme','ash')">🌫️ Ash</button>
+            <button type="button" class="fx-opt-btn" data-fx-theme="onyx" onclick="HyuFX.setPref('theme','onyx')">🌑 Obsidian</button>
+            <button type="button" class="fx-opt-btn" data-fx-theme="light" onclick="HyuFX.setPref('theme','light')">📜 Paper Light</button>
+            <button type="button" class="fx-opt-btn" data-fx-theme="ash" onclick="HyuFX.setPref('theme','ash')">🕯️ Warm Ash</button>
             <button type="button" class="fx-opt-btn" data-fx-theme="midnight" onclick="HyuFX.setPref('theme','midnight')">🌌 Midnight</button>
-            <button type="button" class="fx-opt-btn" data-fx-theme="light" onclick="HyuFX.setPref('theme','light')">☀️ Light Glass</button>
           </div>
         </div>
 
@@ -727,6 +747,30 @@
       savePrefs();
       applyPrefsToDom();
     },
+    setTheme(theme) {
+      prefs.theme = theme;
+      savePrefs();
+      applyPrefsToDom();
+    },
+    setLoaderStyle(style) {
+      prefs.loaderStyle = style;
+      savePrefs();
+      applyPrefsToDom();
+    },
+    getLoaderStyle: () => prefs.loaderStyle || 'arc',
+    setParticles(mode) {
+      prefs.particles = mode;
+      savePrefs();
+      applyPrefsToDom();
+    },
+    setDensity(density) {
+      prefs.density = density;
+      savePrefs();
+      applyPrefsToDom();
+    },
+    openStudio: () => toggleStudio(true),
+    closeStudio: () => toggleStudio(false),
+    refresh: () => applyPrefsToDom(),
     toggleStudio,
     observeNewCards,
     setAmbientArtwork,

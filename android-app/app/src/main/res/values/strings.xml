@@ -1,4 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Hyu Multiverse</string>
+    <string name="splash_badge">ATELIER STUDIO</string>
+    <string name="splash_wordmark">HYU MULTIVERSE</string>
+    <string name="splash_subtitle">Đang mở kho truyện &amp; không gian YouTube…</string>
+
+    <string name="offline_kicker">MẤT KẾT NỐI</string>
+    <string name="offline_title">Không có kết nối mạng</string>
+    <string name="offline_subtitle">Kiểm tra Wi-Fi hoặc 4G/5G rồi nhấn Thử tải lại để mở Hyu Multiverse.</string>
+    <string name="offline_retry_cta">Thử tải lại</string>
+    <string name="offline_diag_default">Trạng thái: Không thể tiếp cận máy chủ Hyu Multiverse.</string>
+
+    <string name="oauth_default_title">Đăng nhập an toàn</string>
+    <string name="oauth_close_cd">Đóng cửa sổ đăng nhập</string>
+    <string name="oauth_lock_cd">Kết nối bảo mật</string>
+
+    <string name="toast_back_to_exit">Nhấn quay lại lần nữa để thoát Hyu Multiverse</string>
+    <string name="toast_cannot_open_link">Không mở được liên kết này.</string>
 </resources>

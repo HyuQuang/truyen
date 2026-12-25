@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="google-site-verification" content="k1G4Oebr7Gbg-mSMb8zPDIuuJq9xsP2c-7IV5dG_TnA" />
-<meta name="theme-color" content="#121214">
+<meta name="theme-color" content="#100F0F">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -15,20 +15,32 @@
 <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png?v=1">
 <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=1">
-<link rel="manifest" href="./site.webmanifest?v=2">
-<title>Hyu Multiverse - Hệ Thống Kho Giải Trí & Truyện Tranh Đa Năng</title>
+<link rel="manifest" href="./site.webmanifest?v=3">
+<title>Hyu Multiverse - Hệ Thống Kho Giải Trí &amp; Truyện Tranh Đa Năng</title>
+
+<!-- Editorial & Studio Typography: Newsreader + Mona Sans + Be Vietnam Pro + Maple Mono + Departure Mono -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./css/base.css?v=2">
-<link rel="stylesheet" href="./css/discord-v2.css?v=16">
-<link rel="stylesheet" href="./css/motion-fx.css?v=3">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=Mona+Sans:ital,wdth,wght@0,75..125,400..800;1,75..125,400..700&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/maple-mono@latest/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/maple-mono@latest/600.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/departure-mono@latest/index.css">
+
+<!-- 7-Layer Modular Atelier Obsidian & Warm Paper Studio CSS -->
+<link rel="stylesheet" href="./css/tokens.css?v=20">
+<link rel="stylesheet" href="./css/layout.css?v=20">
+<link rel="stylesheet" href="./css/components.css?v=20">
+<link rel="stylesheet" href="./css/views.css?v=20">
+<link rel="stylesheet" href="./css/modals.css?v=20">
+<link rel="stylesheet" href="./css/mobile.css?v=20">
+<link rel="stylesheet" href="./css/motion-fx.css?v=20">
+
 <!-- Firebase Realtime Database & Auth SDK (v9 compat) -->
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 </head>
-<body data-theme="onyx">
+<body data-theme="onyx" data-loader="arc">
 
 <!-- TOP SCROLL PROGRESS RIBBON & GPU MOTION LAYERS -->
 <div id="scrollProgressRibbon" aria-hidden="true"></div>
@@ -39,7 +51,7 @@
 </div>
 <canvas id="hyuFxCanvas" aria-hidden="true"></canvas>
 
-<!-- ================== ZONE 1: FAR-LEFT DISCORD SERVER GUILD RAIL ================== -->
+<!-- ================== ZONE 1: FAR-LEFT STUDIO GUILD RAIL ================== -->
 <nav class="dc-guild-rail" id="dcGuildRail" aria-label="Điều hướng máy chủ nhanh">
   <div class="dc-guild-item active" id="guild-home">
     <span class="dc-guild-pill"></span>
@@ -66,7 +78,7 @@
 
   <div class="dc-guild-item" id="guild-stories">
     <span class="dc-guild-pill"></span>
-    <button type="button" class="dc-guild-btn" onclick="switchRepo('story_hub')" title="Kho Tổng Hợp Truyện (Gom Video Cùng Truyện & AI)">
+    <button type="button" class="dc-guild-btn" onclick="switchRepo('story_hub')" title="Kho Tổng Hợp Truyện (Gom Video Cùng Truyện &amp; AI)">
       <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
     </button>
     <span class="dc-guild-badge" id="guildStoriesBadge" style="display:none;">0</span>
@@ -85,20 +97,21 @@
     <button type="button" class="dc-guild-btn guild-live" onclick="switchGuildShortcut('live')" title="Live Feed Tất Cả Kênh">
       <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path stroke-linecap="round" d="M16.24 7.76a6 6 0 010 8.48M7.76 16.24a6 6 0 010-8.48M19.07 4.93a10 10 0 010 14.14M4.93 19.07a10 10 0 010-14.14"/></svg>
     </button>
+    <span class="dc-guild-badge" id="guildLiveCountBadge" style="display:none;">0</span>
   </div>
 
   <div class="dc-guild-sep"></div>
 
   <div class="dc-guild-item" id="guild-sync">
     <span class="dc-guild-pill"></span>
-    <button type="button" class="dc-guild-btn" onclick="openYouTubeHub()" title="Đồng Bộ YouTube & Cloud">
+    <button type="button" class="dc-guild-btn" onclick="openYouTubeHub()" title="Đồng Bộ YouTube &amp; Cloud">
       <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M23 4v6h-6M1 20v-6h6"/><path stroke-linecap="round" stroke-linejoin="round" d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
     </button>
   </div>
 
   <div class="dc-guild-item" id="guild-fx">
     <span class="dc-guild-pill"></span>
-    <button type="button" class="dc-guild-btn guild-fx" onclick="HyuFX.toggleStudio()" title="Studio Giao Diện & Hiệu Ứng">
+    <button type="button" class="dc-guild-btn guild-fx" onclick="HyuFX.toggleStudio()" title="Studio Giao Diện &amp; Hiệu Ứng">
       <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3zM5 19l.9 2.1L8 22l-2.1.9L5 25l-.9-2.1L2 22l2.1-.9L5 19zM19 3l.7 1.8L21.5 5.5l-1.8.7L19 8l-.7-1.8-1.8-.7 1.8-.7L19 3z"/></svg>
     </button>
   </div>
@@ -114,20 +127,22 @@
 <!-- SIDEBAR OVERLAY FOR MOBILE -->
 <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleMobileSidebar()"></div>
 
-<!-- ================== ZONE 2: DISCORD CHANNEL / REPO SIDEBAR ================== -->
+<!-- ================== ZONE 2: STUDIO VAULT / REPO SIDEBAR ================== -->
 <aside class="sidebar" id="mainSidebar">
   <div class="brand-box">
-    <div style="display:flex; align-items:center; gap:9px; min-width:0;">
-      <div class="brand-logo-icon" style="padding:0; overflow:hidden; background:#121214;"><img src="./icon-512.png" alt="Hyu Multiverse" style="width:100%; height:100%; object-fit:cover; display:block;"></div>
-      <div class="brand-text-col" style="min-width:0;">
+    <div class="brand-row">
+      <div class="brand-logo-icon">
+        <img src="./icon-512.png" alt="Hyu Multiverse">
+      </div>
+      <div class="brand-text-col">
         <h2>HYU MULTIVERSE</h2>
-        <p>Personal Media Hub</p>
+        <p>Atelier Media Archive</p>
       </div>
     </div>
   </div>
 
   <div class="nav-scrollable">
-    <div class="nav-item active" id="nav-home" onclick="switchRepo('home')" style="margin-bottom:6px;">
+    <div class="nav-item active" id="nav-home" onclick="switchRepo('home')">
       <div class="nav-item-left">
         <span class="nav-icon">
           <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5L12 3l9 7.5M5 9.5V20h14V9.5"/></svg>
@@ -142,23 +157,23 @@
 
     <div class="nav-group-header">
       <div class="nav-group-label">CÁC KHO NỘI DUNG</div>
-      <button class="nav-quick-add-btn" onclick="openRepoManagerModal()" title="Thêm kho nội dung mới">+</button>
+      <button type="button" class="nav-quick-add-btn" onclick="openRepoManagerModal()" title="Thêm kho nội dung mới">+</button>
     </div>
 
     <!-- Dynamic Repositories List (Builtin + Custom) -->
     <div id="dynamicRepoNavList"></div>
 
     <div class="sidebar-repo-actions">
-      <button class="btn-add-repo-sidebar" onclick="openRepoManagerModal()">
+      <button type="button" class="btn-add-repo-sidebar" onclick="openRepoManagerModal()">
         <span>+</span> Thêm Kho
       </button>
-      <button class="btn-del-repo-sidebar" onclick="openDeleteReposModal()" title="Quản lý & xóa kho nội dung">
+      <button type="button" class="btn-del-repo-sidebar" onclick="openDeleteReposModal()" title="Quản lý &amp; xóa kho nội dung">
         <span>×</span> Xóa Kho
       </button>
     </div>
 
-    <div class="nav-group-header" style="margin-top:14px;">
-      <div class="nav-group-label" style="margin:0; padding-left:6px;">KHO TRUYỆN &amp; AI</div>
+    <div class="nav-group-header">
+      <div class="nav-group-label">KHO TRUYỆN &amp; AI</div>
       <button type="button" class="nav-quick-add-btn" id="btnToggleStorySubList" onclick="toggleStorySubNavCollapsed()" title="Thu gọn / Mở rộng danh sách kho truyện theo từng kho">▾</button>
     </div>
 
@@ -175,7 +190,7 @@
       <span class="nav-badge" id="badge-story_hub">0</span>
     </div>
 
-    <!-- Per-Repo Story Libraries Sub-Tree (auto-generated for every video repo!) -->
+    <!-- Per-Repo Story Libraries Sub-Tree -->
     <div class="story-subnav-list" id="storyHubSubNavList"></div>
 
     <div class="nav-item" id="nav-ai-scanner" onclick="openAiScannerModal()">
@@ -191,7 +206,9 @@
       <span class="nav-badge" id="aiSidebarBadge">AI</span>
     </div>
 
-    <div class="nav-group-label" style="margin-top:14px; padding-left:6px;">CÔNG CỤ HỆ THỐNG</div>
+    <div class="nav-group-header">
+      <div class="nav-group-label">CÔNG CỤ HỆ THỐNG</div>
+    </div>
 
     <div class="nav-item" id="nav-youtube-hub" onclick="openYouTubeHub()">
       <div class="nav-item-left">
@@ -254,36 +271,36 @@
           <span class="nav-sub" id="pwaSidebarSub">PWA 1 chạm &amp; File .APK</span>
         </div>
       </div>
-      <span class="nav-badge" id="pwaSidebarBadge" style="background:rgba(35,165,90,0.24); color:#86efac;">APP</span>
+      <span class="nav-badge is-app-badge" id="pwaSidebarBadge">APP</span>
     </div>
   </div>
 
   <div class="sidebar-footer">
-    <div class="sidebar-account-card" id="sidebarAccountCard" onclick="openYouTubeHub()" title="Đăng nhập Google để lấy video YouTube & đồng bộ Cloud">
+    <div class="sidebar-account-card" id="sidebarAccountCard" onclick="openYouTubeHub()" title="Đăng nhập Google để lấy video YouTube &amp; đồng bộ Cloud">
       <div class="sidebar-account-avatar" id="sidebarAccountAvatar">👤</div>
       <div class="sidebar-account-info">
         <div class="sidebar-account-name" id="sidebarAccountName">Kết nối YouTube</div>
         <div class="sidebar-account-sub" id="sidebarAccountSub">Bấm đăng nhập Google</div>
       </div>
     </div>
-    <div class="storage-status-card" onclick="openYouTubeHub('setup')" style="cursor:pointer;" title="Trạng thái kết nối Firebase Cloud">
+    <div class="storage-status-card" onclick="openYouTubeHub('setup')" title="Trạng thái kết nối Firebase Cloud">
       <span><span class="status-indicator" id="cloudStatusIndicator"></span><span id="sidebarTotalCountText">Dữ liệu Web</span></span>
-      <strong id="cloudStatusText" style="color:var(--primary);">Đang kết nối...</strong>
+      <strong id="cloudStatusText">Đang kết nối...</strong>
     </div>
-    <div style="display:flex; justify-content:center; gap:10px; margin-top:8px; font-size:0.72rem; color:var(--text-muted);">
-      <a href="https://hyuquang.github.io/truyen/privacy.html" target="_blank" rel="noopener" style="color:var(--text-muted); text-decoration:none;">Privacy Policy</a>
+    <div class="sidebar-legal-links">
+      <a href="https://hyuquang.github.io/truyen/privacy.html" target="_blank" rel="noopener">Privacy Policy</a>
       <span>•</span>
-      <a href="https://hyuquang.github.io/truyen/terms.html" target="_blank" rel="noopener" style="color:var(--text-muted); text-decoration:none;">Terms</a>
+      <a href="https://hyuquang.github.io/truyen/terms.html" target="_blank" rel="noopener">Terms</a>
     </div>
   </div>
 </aside>
 
-<!-- ================== ZONE 3: MAIN VIEWPORT ================== -->
+<!-- ================== ZONE 3: MAIN EDITORIAL VIEWPORT ================== -->
 <main class="main-viewport">
-  <!-- Mobile App Bar (Native Dynamic Header + Back Button) -->
+  <!-- Mobile Native Dynamic App Bar -->
   <div class="mobile-nav-bar" id="mobileNavBar">
     <div class="mobile-nav-left">
-      <button type="button" class="btn-mobile-menu mobile-back-btn" id="btnMobileBack" onclick="window.hyuHandleNativeBack && window.hyuHandleNativeBack()" title="Quay lại" style="display:none;" aria-label="Quay lại">
+      <button type="button" class="btn-mobile-menu mobile-back-btn is-hidden" id="btnMobileBack" onclick="window.hyuHandleNativeBack && window.hyuHandleNativeBack()" title="Quay lại" style="display:none;" aria-label="Quay lại">
         <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
       </button>
       <button type="button" class="btn-mobile-menu" id="btnMobileMenu" onclick="toggleMobileSidebar()" title="Mở danh sách kho" aria-label="Mở danh sách kho">
@@ -292,13 +309,19 @@
     </div>
     <div class="mobile-topbar-title" id="mobileTopbarTitle">HYU MULTIVERSE</div>
     <div class="mobile-nav-right">
-      <button type="button" class="btn-mobile-menu" id="btnMobileInstallApp" onclick="openPwaInstallModal()" title="Cài đặt App / Tải APK Android">📲</button>
-      <button type="button" class="btn-mobile-menu" id="btnMobileFxStudio" onclick="HyuFX.toggleStudio()" title="Studio Giao Diện & Hiệu Ứng">✨</button>
-      <button type="button" class="btn-mobile-menu" id="btnMobileSyncBtn" onclick="openYouTubeHub()" title="Đồng bộ YouTube">🔄</button>
+      <button type="button" class="btn-mobile-menu" id="btnMobileInstallApp" onclick="openPwaInstallModal()" title="Cài đặt App / Tải APK Android" aria-label="Cài đặt App">
+        <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 7v6m0 0l-2.5-2.5M12 13l2.5-2.5"/></svg>
+      </button>
+      <button type="button" class="btn-mobile-menu" id="btnMobileFxStudio" onclick="HyuFX.toggleStudio()" title="Studio Giao Diện &amp; Hiệu Ứng" aria-label="Studio Hiệu Ứng">
+        <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>
+      </button>
+      <button type="button" class="btn-mobile-menu" id="btnMobileSyncBtn" onclick="openYouTubeHub()" title="Đồng bộ YouTube" aria-label="Đồng bộ YouTube">
+        <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M23 4v6h-6M1 20v-6h6M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
+      </button>
     </div>
   </div>
 
-  <!-- Fixed Discord Topbar (48px) -->
+  <!-- Fixed Studio Topbar -->
   <header class="dc-topbar" id="dcTopbar">
     <div class="dc-topbar-left">
       <span class="dc-topbar-hash" id="dcTopbarIcon">
@@ -306,35 +329,35 @@
       </span>
       <span class="dc-topbar-title" id="dcTopbarTitle">đại-sảnh-trang-chủ</span>
       <span class="dc-topbar-divider"></span>
-      <span class="dc-topbar-topic" id="dcTopbarTopic">Cổng điều hướng vũ trụ giải trí & quản lý kho nội dung</span>
+      <span class="dc-topbar-topic" id="dcTopbarTopic">Cổng điều hướng vũ trụ giải trí &amp; quản lý kho nội dung</span>
     </div>
     <div class="dc-topbar-right">
       <div class="dc-topbar-search-wrap" id="dcTopbarSearchWrap">
         <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M21 21l-4.35-4.35"/></svg>
         <input type="text" id="dcTopbarSearchInput" class="dc-topbar-search" placeholder="Tìm nhanh trong kho..." oninput="handleTopbarSearch(this.value)">
       </div>
-      <button type="button" class="dc-top-icon-btn" onclick="openYouTubeHub()" title="Đồng Bộ YouTube & Cloud">
+      <button type="button" class="dc-top-icon-btn" onclick="openYouTubeHub()" title="Đồng Bộ YouTube &amp; Cloud" aria-label="Đồng Bộ YouTube">
         <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M23 4v6h-6M1 20v-6h6M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
       </button>
       <button type="button" class="dc-top-icon-btn" id="btnTopbarInstallApp" onclick="openPwaInstallModal()" title="Cài đặt App 1 chạm (PWA) hoặc Tải File .APK Android">
         <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 7v6m0 0l-2.5-2.5M12 13l2.5-2.5"/></svg>
         <span>Cài App</span>
       </button>
-      <button type="button" class="dc-top-icon-btn" id="btnTopbarFxStudio" onclick="HyuFX.toggleStudio()" title="Studio Giao Diện & Hiệu Ứng">
+      <button type="button" class="dc-top-icon-btn" id="btnTopbarFxStudio" onclick="HyuFX.toggleStudio()" title="Studio Giao Diện &amp; Hiệu Ứng">
         <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>
-        <span>Hiệu ứng</span>
+        <span>Giao diện</span>
       </button>
-      <button type="button" class="dc-top-icon-btn active" id="btnTopbarMemberRail" onclick="toggleChannelRail()" title="Hiện / Ẩn cột Kênh Live">
+      <button type="button" class="dc-top-icon-btn active" id="btnTopbarMemberRail" onclick="toggleChannelRail()" title="Hiện / Ẩn cột Kênh Live" aria-label="Bật tắt cột kênh Live">
         <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path stroke-linecap="round" stroke-linejoin="round" d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>
       </button>
     </div>
   </header>
 
   <div class="content-container">
-    <!-- Live Channel Direct Stream / Feed Panel (Top Focus when active) -->
+    <!-- Live Channel Direct Stream / Feed Panel -->
     <div id="liveChannelPanelContainer" style="display:none;"></div>
 
-    <!-- Hero Banner -->
+    <!-- Repo Hero Banner -->
     <div class="repo-hero-banner">
       <div class="repo-title-col">
         <h1 id="repoTitleDisplay">Kho Manhua Review</h1>
@@ -343,84 +366,75 @@
       </div>
 
       <div class="hero-quick-actions">
-        <button class="btn-action-hero yt-sync-btn" id="heroYtQuickSyncBtn" style="display:none;" onclick="quickSyncCurrentRepoFromYouTube()">
+        <button type="button" class="btn-action-hero yt-sync-btn" id="heroYtQuickSyncBtn" style="display:none;" onclick="quickSyncCurrentRepoFromYouTube()">
           <span>🔄</span> Đồng Bộ YouTube
         </button>
-        <button class="btn-action-hero" id="heroRepoStoryHubBtn" style="display:none;" onclick="openStoryHubForRepo(currentRepo)" title="Mở Kho Truyện tách riêng của kho video này">
+        <button type="button" class="btn-action-hero" id="heroRepoStoryHubBtn" style="display:none;" onclick="openStoryHubForRepo(currentRepo)" title="Mở Kho Truyện tách riêng của kho video này">
           <span>📖</span> Kho Truyện
         </button>
-        <button class="btn-action-hero" id="heroAiScanBtn" style="display:none;" onclick="openAiScannerModal(currentRepo)" title="Quét mô tả, bình luận & xem trực tiếp video bằng AI Gemini để tìm tên truyện chuẩn">
+        <button type="button" class="btn-action-hero" id="heroAiScanBtn" style="display:none;" onclick="openAiScannerModal(currentRepo)" title="Quét mô tả, bình luận &amp; xem trực tiếp video bằng AI Gemini để tìm tên truyện chuẩn">
           <span>🤖</span> AI Quét Tên
         </button>
-        <button class="btn-action-hero highlight" onclick="openCurrentRepoSync()">
+        <button type="button" class="btn-action-hero highlight" onclick="openCurrentRepoSync()">
           <span>📥</span> Cập Nhật Dữ Liệu
         </button>
-        <button class="btn-action-hero" id="heroEditRepoBtn" onclick="openRepoManagerModal(currentRepo)">
+        <button type="button" class="btn-action-hero" id="heroEditRepoBtn" onclick="openRepoManagerModal(currentRepo)">
           <span>⚙️</span> Cài Đặt Kho
         </button>
-        <button class="btn-action-hero btn-danger-hero" id="heroDeleteRepoBtn" onclick="confirmDeleteRepo(currentRepo)">
+        <button type="button" class="btn-action-hero btn-danger-hero" id="heroDeleteRepoBtn" onclick="confirmDeleteRepo(currentRepo)">
           <span>🗑️</span> Xóa Kho
         </button>
-        <button class="btn-action-hero" onclick="exportDataBackup()">
+        <button type="button" class="btn-action-hero" onclick="exportDataBackup()">
           <span>💾</span> Sao Lưu
         </button>
       </div>
     </div>
 
     <!-- Stats Bar -->
-    <div class="stats-bar" id="statsBarContainer">
-      <!-- Dynamic stat chips -->
-    </div>
+    <div class="stats-bar" id="statsBarContainer"></div>
 
-    <!-- CONTROL HUB -->
+    <!-- Control Hub -->
     <div class="control-hub">
       <div class="hub-top-row">
-        <!-- Search Box -->
         <div class="search-box">
-          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>
           <input type="text" id="searchInput" class="search-input" placeholder="Tìm kiếm trong kho này..." oninput="handleSearch()">
-          <button id="clearSearchBtn" class="clear-search-btn" onclick="clearSearch()">✕</button>
+          <button type="button" id="clearSearchBtn" class="clear-search-btn" onclick="clearSearch()" aria-label="Xóa từ khóa">✕</button>
         </div>
 
-        <!-- Dynamic Dropdown 1 (Channel or Status) -->
         <select id="primaryFilterSelect" class="select-styled" onchange="handlePrimaryFilterChange(this.value)">
           <option value="all">Tất cả mục</option>
         </select>
 
-        <!-- Sort Select -->
         <select id="sortSelect" class="select-styled" onchange="handleSortChange(this.value)">
           <option value="default">Sắp xếp chuẩn</option>
         </select>
 
-        <!-- Hub Actions -->
-        <div style="display:flex; gap:8px; align-items:center;">
-          <button class="btn-sync-hub" onclick="openCurrentRepoSync()">
+        <div class="hub-actions-row">
+          <button type="button" class="btn-sync-hub" onclick="openCurrentRepoSync()">
             <span>⚡</span> Thêm mới
           </button>
-          <button class="btn-delete-mode" id="btnToggleDeleteMode" onclick="toggleBulkDeleteMode()" title="Bật chế độ chọn & xóa nhanh nhiều mục">
+          <button type="button" class="btn-delete-mode" id="btnToggleDeleteMode" onclick="toggleBulkDeleteMode()" title="Bật chế độ chọn &amp; xóa nhanh nhiều mục">
             <span>🗑️</span> Xóa
           </button>
         </div>
       </div>
 
-      <!-- Filter Tags Row -->
       <div class="filter-tags-row">
-        <div class="tag-group" id="genreTagGroup">
-          <!-- Dynamic genre chips -->
-        </div>
+        <div class="tag-group" id="genreTagGroup"></div>
 
         <div class="view-switcher">
-          <button id="btnGridView" class="view-btn active" onclick="switchView('grid')">
+          <button type="button" id="btnGridView" class="view-btn active" onclick="switchView('grid')">
             <svg width="14" height="14" fill="currentColor" viewBox="0 0 16 16"><path d="M1 2.5A1.5 1.5 0 0 1 2.5 1h3A1.5 1.5 0 0 1 7 2.5v3A1.5 1.5 0 0 1 5.5 7h-3A1.5 1.5 0 0 1 1 5.5v-3zm8 0A1.5 1.5 0 0 1 10.5 1h3A1.5 1.5 0 0 1 15 2.5v3A1.5 1.5 0 0 1 13.5 7h-3A1.5 1.5 0 0 1 9 5.5v-3zm-8 8A1.5 1.5 0 0 1 2.5 9h3A1.5 1.5 0 0 1 7 10.5v3A1.5 1.5 0 0 1 5.5 15h-3A1.5 1.5 0 0 1 1 13.5v-3zm8 0A1.5 1.5 0 0 1 10.5 9h3a1.5 1.5 0 0 1 1.5 1.5v3a1.5 1.5 0 0 1-1.5 1.5h-3A1.5 1.5 0 0 1 9 13.5v-3z"/></svg>
             Lưới
           </button>
-          <button id="btnListView" class="view-btn" onclick="switchView('list')">
+          <button type="button" id="btnListView" class="view-btn" onclick="switchView('list')">
             <svg width="14" height="14" fill="currentColor" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M2.5 12a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5zm0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5zm0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5z"/></svg>
             Danh sách
           </button>
-          <button id="btnGroupedView" class="view-btn" onclick="switchView('grouped')" title="Phân loại & gom nhóm các video có cùng tên truyện">
+          <button type="button" id="btnGroupedView" class="view-btn" onclick="switchView('grouped')" title="Phân loại &amp; gom nhóm các video có cùng tên truyện">
             <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
             Gom Truyện
           </button>
@@ -431,40 +445,34 @@
     <!-- Status Line -->
     <div class="status-line">
       <div id="resultInfo">Đang hiển thị...</div>
-      <button class="reset-link" onclick="resetAllFilters()">✕ Đặt lại tất cả bộ lọc</button>
+      <button type="button" class="reset-link" onclick="resetAllFilters()">✕ Đặt lại tất cả bộ lọc</button>
     </div>
 
-    <!-- Favorite Categories Bar (Rendered in Favorites view) -->
+    <!-- Contextual Action Bars -->
     <div id="favCategoriesBarContainer" style="display:none;"></div>
-
-    <!-- Unsynced-on-YouTube Action Bar (Rendered when viewing unsynced videos or unsynced items exist) -->
     <div id="ytUnsyncedBarContainer" style="display:none;"></div>
-
-    <!-- Bulk Delete Mode Bar -->
     <div id="bulkDeleteBarContainer" style="display:none;"></div>
 
-    <!-- Display Area -->
-    <div id="contentDisplayArea">
-      <!-- Injected dynamically -->
-    </div>
+    <!-- Dynamic Display Area -->
+    <div id="contentDisplayArea"></div>
 
-    <footer style="margin-top:42px; padding:18px 8px 8px; border-top:1px solid rgba(255,255,255,0.08); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; font-size:0.8rem; color:var(--text-muted);">
-      <span>© 2026 Hyu Multiverse — Personal YouTube &amp; Manhua Library</span>
-      <div style="display:flex; gap:14px; align-items:center;">
-        <a href="https://hyuquang.github.io/truyen/privacy.html" style="color:var(--primary); text-decoration:none;">Privacy Policy (Chính sách bảo mật)</a>
+    <footer class="site-footer">
+      <span>© 2026 Hyu Multiverse — Atelier Personal Media &amp; Manhua Archive</span>
+      <div class="site-footer-links">
+        <a href="https://hyuquang.github.io/truyen/privacy.html">Privacy Policy (Chính sách bảo mật)</a>
         <span>•</span>
-        <a href="https://hyuquang.github.io/truyen/terms.html" style="color:var(--text-secondary); text-decoration:none;">Terms of Service</a>
+        <a href="https://hyuquang.github.io/truyen/terms.html">Terms of Service</a>
       </div>
     </footer>
   </div>
 </main>
 
-<!-- ================== DISCORD-STYLE RIGHT CHANNEL SIDEBAR ================== -->
+<!-- ================== ZONE 4: RIGHT LIVE CHANNEL SIDEBAR ================== -->
 <div class="ch-rail-backdrop" id="channelRailBackdrop" onclick="closeChannelRailDrawer()"></div>
 
 <button type="button" class="ch-rail-reopen-btn" id="channelRailReopenBtn" onclick="toggleChannelRail()" title="Mở cột kênh YouTube Live">
   <span class="ch-live-pulse"></span>
-  <span>👥 Kênh Live</span>
+  <span>Kênh Live</span>
   <span class="ch-rail-total-pill" id="channelRailReopenCount">0</span>
 </button>
 
@@ -476,8 +484,8 @@
         <span>Kênh Live</span>
         <span class="ch-rail-total-pill" id="channelRailTotalCount">0</span>
       </div>
-      <div style="display:flex; gap:4px;">
-        <button type="button" class="ch-rail-icon-btn" id="channelRailScanBtn" onclick="scanVisibleChannelsLive(true)" title="Quét trạng thái Live & video mới trực tiếp từ YouTube">🔄</button>
+      <div class="ch-rail-header-btns">
+        <button type="button" class="ch-rail-icon-btn" id="channelRailScanBtn" onclick="scanVisibleChannelsLive(true)" title="Quét trạng thái Live &amp; video mới trực tiếp từ YouTube">🔄</button>
         <button type="button" class="ch-rail-icon-btn" onclick="toggleChannelRail()" title="Thu gọn / Mở cột kênh">⟩</button>
       </div>
     </div>
@@ -488,7 +496,7 @@
     </div>
 
     <div class="ch-rail-search-wrap">
-      <input type="text" id="channelRailSearchInput" class="ch-rail-search" placeholder="🔍 Tìm nhanh tên kênh..." oninput="filterChannelRail(this.value)" onkeydown="handleChannelRailSearchKeydown(event)">
+      <input type="text" id="channelRailSearchInput" class="ch-rail-search" placeholder="Tìm nhanh tên kênh..." oninput="filterChannelRail(this.value)" onkeydown="handleChannelRailSearchKeydown(event)">
       <button type="button" id="channelRailSearchClearBtn" class="ch-rail-search-clear" onclick="clearChannelRailSearch()" title="Xóa tìm kiếm">✕</button>
     </div>
     <div id="channelRailSearchMeta" class="ch-rail-search-meta"></div>
@@ -500,17 +508,15 @@
     </div>
   </div>
 
-  <div class="ch-rail-scroll" id="channelRailList">
-    <!-- Discord-style grouped channel rows rendered dynamically -->
-  </div>
+  <div class="ch-rail-scroll" id="channelRailList"></div>
 
   <div class="ch-rail-footer">
     <span id="channelRailLiveStatusText">🟢 Sẵn sàng Live YouTube</span>
-    <button type="button" onclick="toggleLiveAutoRefresh()" id="btnToggleLiveAuto" style="background:none; border:none; color:var(--primary); font-size:0.7rem; font-weight:700; cursor:pointer;" title="Bật/tắt tự quét Live mỗi 5 phút">Auto: BẬT</button>
+    <button type="button" class="ch-rail-auto-btn" onclick="toggleLiveAutoRefresh()" id="btnToggleLiveAuto" title="Bật/tắt tự quét Live mỗi 5 phút">Auto: BẬT</button>
   </div>
 </aside>
 
-<!-- ================== DISCORD-STYLE FLOATING CHANNEL POPOUT ================== -->
+<!-- ================== FLOATING CHANNEL POPOUT ================== -->
 <div class="dc-popout-overlay" id="dcPopoutOverlay" onclick="closeDiscordChannelPopout()"></div>
 <div class="dc-popout" id="discordChannelPopout" role="dialog" aria-label="Thông tin kênh YouTube" onclick="event.stopPropagation()"></div>
 
@@ -553,47 +559,47 @@
   </button>
 </nav>
 
-<!-- ================== MODAL VIDEO DETAIL ================== -->
+<!-- ================== MODAL 1: VIDEO DETAIL ================== -->
 <div class="modal-overlay" id="modalVideoOverlay" onclick="closeVideoModal(event)">
   <div class="modal-container" onclick="event.stopPropagation()">
-    <button class="modal-close" onclick="closeVideoModal()">✕</button>
-    
-    <div class="thumb-wrap" style="aspect-ratio:16/9; max-height:360px;" id="modalHeroBox">
-      <img id="modalHeroImg" src="" alt="Thumbnail" style="width:100%; height:100%; object-fit:cover;">
+    <button type="button" class="modal-close" onclick="closeVideoModal()" aria-label="Đóng">✕</button>
+
+    <div class="thumb-wrap modal-hero-box" id="modalHeroBox">
+      <img id="modalHeroImg" src="" alt="Thumbnail">
       <div class="thumb-gradient"></div>
     </div>
 
-    <div style="display:none; width:100%; aspect-ratio:16/9;" id="modalPlayerBox">
-      <iframe id="modalIframe" src="" allowfullscreen allow="autoplay" style="width:100%; height:100%; border:none;"></iframe>
+    <div class="modal-player-box" style="display:none;" id="modalPlayerBox">
+      <iframe id="modalIframe" src="" allowfullscreen allow="autoplay"></iframe>
     </div>
 
-    <div class="modal-video-body" style="padding: 24px;">
-      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:12px;">
-        <span class="rank-badge normal" id="modalRank" style="position:static;">#1</span>
-        <span class="duration-pill epic" id="modalDuration" style="position:static;">145:57:26</span>
+    <div class="modal-video-body">
+      <div class="modal-meta-row">
+        <span class="rank-badge normal" id="modalRank">#1</span>
+        <span class="duration-pill epic" id="modalDuration">145:57:26</span>
         <span class="channel-badge" id="modalChannel">📺 Tên Kênh</span>
         <span class="genre-badge" id="modalGenre">THỂ LOẠI</span>
       </div>
 
-      <h2 style="font-family:'Plus Jakarta Sans',sans-serif; font-size:1.35rem; font-weight:700; color:#fff; line-height:1.35; margin-bottom:12px;" id="modalTitle">Tên Video</h2>
+      <h2 class="modal-heading" id="modalTitle">Tên Video</h2>
 
       <!-- Live YouTube Statistics Bar -->
       <div class="yt-live-stats-bar" id="modalYtStatsBar" style="display:none;"></div>
 
-      <!-- Unsynced-on-YouTube Alert Strip inside Video Modal -->
+      <!-- Unsynced-on-YouTube Alert Strip -->
       <div id="modalYtSyncAlertSlot" style="display:none;"></div>
 
-      <!-- Quick Channel Access Box inside Video Modal -->
+      <!-- Quick Channel Access Card -->
       <div id="modalChannelCardSlot"></div>
 
-      <!-- Smart Story Title & Spam-Filtered Links Box (ONLY inside Video Modal on enabled repos!) -->
+      <!-- Smart Story Title & Spam-Filtered Links Card -->
       <div id="modalStoryCardSlot" style="display:none;"></div>
 
       <!-- Full Real YouTube Description Box -->
       <div class="yt-desc-box">
         <div class="yt-desc-header">
-          <div style="color:var(--primary); font-size:0.8rem; font-weight:700; text-transform:uppercase;" id="modalDescLabel">📖 Mô Tả Video Chi Tiết:</div>
-          <div style="display:flex; gap:6px; align-items:center;">
+          <div class="yt-desc-label" id="modalDescLabel">📖 Mô Tả Video Chi Tiết:</div>
+          <div class="modal-flex-row">
             <button type="button" class="yt-sort-pill" id="modalCopyDescBtn" onclick="copyFullVideoDesc()" style="display:none;">📋 Copy mô tả</button>
             <button type="button" class="yt-sort-pill" id="modalToggleDescBtn" onclick="toggleFullVideoDesc()" style="display:none;">▼ Xem toàn bộ mô tả</button>
           </div>
@@ -602,49 +608,48 @@
         <div id="modalYtTagsWrap" class="yt-tags-wrap" style="display:none;"></div>
       </div>
 
-      <!-- Favorite & Category Row inside Video Modal -->
-      <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px; padding:10px 14px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:10px; flex-wrap:wrap;">
-        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-          <button class="btn-action-hero" style="padding:8px 14px; font-size:0.85rem;" onclick="toggleFavoriteVideoCurrent()">
+      <!-- Favorite & Category Row -->
+      <div class="modal-fav-bar">
+        <div class="modal-fav-group">
+          <button type="button" class="btn-action-hero" onclick="toggleFavoriteVideoCurrent()">
             <span id="videoModalFavText">❤️ Lưu Vào Tủ Sách</span>
           </button>
-          <button class="btn-action-hero btn-danger-hero" style="padding:8px 14px; font-size:0.85rem;" onclick="deleteCurrentVideoModalItem()">
+          <button type="button" class="btn-action-hero btn-danger-hero" onclick="deleteCurrentVideoModalItem()">
             <span>🗑️ Xóa Khỏi Kho</span>
           </button>
         </div>
-        <div id="videoModalFavCatRow" style="display:none; align-items:center; gap:8px;">
-          <span style="font-size:0.8rem; color:var(--text-muted);">Mục yêu thích:</span>
-          <select id="videoModalFavCatSelect" onchange="changeCurrentVideoFavCat(this.value)" style="background:rgba(15,23,42,0.9); border:1px solid rgba(244,63,94,0.4); color:#fff; border-radius:6px; padding:6px 10px; font-size:0.82rem; outline:none; cursor:pointer;">
-          </select>
+        <div id="videoModalFavCatRow" class="modal-fav-group" style="display:none;">
+          <span class="modal-label">Mục yêu thích:</span>
+          <select id="videoModalFavCatSelect" class="modal-select" onchange="changeCurrentVideoFavCat(this.value)"></select>
         </div>
       </div>
 
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-        <button class="btn-action-hero" style="justify-content:center; padding:12px;" onclick="toggleVideoPlayer()">
+      <div class="modal-action-grid">
+        <button type="button" class="btn-action-hero" onclick="toggleVideoPlayer()">
           <span id="playerBtnText">▶ Xem Trước Trên Web</span>
         </button>
-        <a href="#" target="_blank" class="btn-action-hero highlight" style="justify-content:center; padding:12px; text-decoration:none;" id="modalYtLink">
+        <a href="#" target="_blank" rel="noopener" class="btn-action-hero highlight" id="modalYtLink">
           <span>▶ Mở Trên YouTube</span>
         </a>
       </div>
 
-      <!-- Full Real YouTube Comments & Replies Section -->
+      <!-- Full Real YouTube Comments & Replies -->
       <div class="yt-comments-section" id="modalCommentsSection">
         <div class="yt-comments-toolbar">
-          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <strong style="color:#fff; font-size:1rem;" id="modalCommentsHeading">💬 Bình Luận YouTube</strong>
-            <span style="font-size:0.76rem; color:var(--text-muted);" id="modalCommentsLoadedBadge"></span>
+          <div class="modal-flex-row">
+            <strong class="yt-comments-heading" id="modalCommentsHeading">💬 Bình Luận YouTube</strong>
+            <span class="modal-label" id="modalCommentsLoadedBadge"></span>
           </div>
           <div class="yt-comments-controls">
-            <input type="text" id="modalCommentSearchInput" class="yt-comment-search" placeholder="🔍 Tìm trong bình luận..." oninput="filterLoadedComments(this.value)">
+            <input type="text" id="modalCommentSearchInput" class="yt-comment-search" placeholder="Tìm trong bình luận..." oninput="filterLoadedComments(this.value)">
             <button type="button" class="yt-sort-pill active" id="commentSortRelevanceBtn" onclick="setCommentSortOrder('relevance')">🔥 Hàng đầu</button>
             <button type="button" class="yt-sort-pill" id="commentSortTimeBtn" onclick="setCommentSortOrder('time')">🆕 Mới nhất</button>
-            <button type="button" class="yt-sort-pill" onclick="reloadCurrentVideoYouTubeData(true)" title="Tải lại mô tả & bình luận mới nhất">🔄</button>
+            <button type="button" class="yt-sort-pill" onclick="reloadCurrentVideoYouTubeData(true)" title="Tải lại mô tả &amp; bình luận mới nhất">🔄</button>
           </div>
         </div>
 
         <div id="modalCommentsAuthBanner" style="display:none;"></div>
-        <div id="modalCommentsStatus" style="font-size:0.84rem; color:var(--text-secondary); margin-bottom:10px;"></div>
+        <div id="modalCommentsStatus" class="modal-subtext"></div>
         <div id="modalCommentsList" class="yt-comments-list"></div>
         <div id="modalCommentsFooter" class="yt-comments-footer-actions"></div>
       </div>
@@ -652,106 +657,95 @@
   </div>
 </div>
 
-<!-- ================== MODAL COMIC DETAIL ================== -->
+<!-- ================== MODAL 2: COMIC DETAIL ================== -->
 <div class="modal-overlay" id="modalComicOverlay" onclick="closeComicModal(event)">
   <div class="modal-container" onclick="event.stopPropagation()">
-    <button class="modal-close" onclick="closeComicModal()">✕</button>
+    <button type="button" class="modal-close" onclick="closeComicModal()" aria-label="Đóng">✕</button>
 
     <div class="comic-modal-layout">
       <div class="comic-modal-cover">
         <img id="comicModalCover" src="" alt="Comic Cover">
       </div>
 
-      <div style="display:flex; flex-direction:column; justify-content:space-between;">
+      <div class="comic-modal-info-col">
         <div>
-          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px;">
-            <span class="comic-status-pill" id="comicModalStatus" style="position:static;">Đang tiến hành</span>
-            <span class="comic-chap-badge" id="comicModalChaps" style="position:static;">3,790 chap</span>
+          <div class="modal-meta-row">
+            <span class="comic-status-pill" id="comicModalStatus">Đang tiến hành</span>
+            <span class="comic-chap-badge" id="comicModalChaps">3,790 chap</span>
             <span class="comic-rating" id="comicModalRating">⭐ 9.8</span>
           </div>
 
-          <h2 style="font-family:'Plus Jakarta Sans',sans-serif; font-size:1.4rem; font-weight:800; color:#fff; line-height:1.3; margin-bottom:8px;" id="comicModalTitle">Tên Truyện</h2>
-          
-          <div style="font-size:0.82rem; color:var(--text-muted); margin-bottom:12px;">
-            Tác giả: <strong style="color:var(--text-secondary);" id="comicModalAuthor">Mạc Mặc</strong> • Cập nhật: <span id="comicModalUpdate" style="color:#34d399;">15 phút trước</span>
+          <h2 class="modal-heading" id="comicModalTitle">Tên Truyện</h2>
+
+          <div class="comic-modal-byline">
+            Tác giả: <strong id="comicModalAuthor">Mạc Mặc</strong> • Cập nhật: <span id="comicModalUpdate" class="comic-modal-update">15 phút trước</span>
           </div>
 
-          <div class="comic-genres-pills" id="comicModalGenres" style="margin-bottom:16px;"></div>
+          <div class="comic-genres-pills" id="comicModalGenres"></div>
 
-          <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:14px; margin-bottom:16px; font-size:0.92rem; color:var(--text-secondary); line-height:1.6;" id="comicModalDesc">
-            Mô tả cốt truyện...
-          </div>
+          <div class="modal-box" id="comicModalDesc">Mô tả cốt truyện...</div>
 
-          <!-- Favorite Category Row in Comic Modal -->
-          <div id="comicModalFavCatRow" style="display:none; align-items:center; justify-content:space-between; gap:10px; margin-bottom:16px; padding:8px 12px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:8px;">
-            <span style="font-size:0.82rem; color:var(--text-muted);">Mục yêu thích:</span>
-            <select id="comicModalFavCatSelect" onchange="changeCurrentComicFavCat(this.value)" style="background:rgba(15,23,42,0.9); border:1px solid rgba(244,63,94,0.4); color:#fff; border-radius:6px; padding:5px 10px; font-size:0.82rem; outline:none; cursor:pointer;">
-            </select>
+          <div id="comicModalFavCatRow" class="modal-fav-bar" style="display:none;">
+            <span class="modal-label">Mục yêu thích:</span>
+            <select id="comicModalFavCatSelect" class="modal-select" onchange="changeCurrentComicFavCat(this.value)"></select>
           </div>
         </div>
 
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
-          <a href="#" target="_blank" class="btn-action-hero highlight" style="justify-content:center; padding:12px; text-decoration:none;" id="comicModalReadLink">
-            <span>📖 Đọc Chap Mới Nhất</span>
-          </a>
-          <button class="btn-action-hero" style="justify-content:center; padding:12px;" onclick="toggleFavoriteComicCurrent()">
-            <span id="comicModalFavText">❤️ Lưu Vào Tủ Sách</span>
+        <div>
+          <div class="modal-action-grid">
+            <a href="#" target="_blank" rel="noopener" class="btn-action-hero highlight" id="comicModalReadLink">
+              <span>📖 Đọc Chap Mới Nhất</span>
+            </a>
+            <button type="button" class="btn-action-hero" onclick="toggleFavoriteComicCurrent()">
+              <span id="comicModalFavText">❤️ Lưu Vào Tủ Sách</span>
+            </button>
+          </div>
+          <button type="button" class="btn-action-hero btn-danger-hero" style="width:100%; justify-content:center; margin-top:10px;" onclick="deleteCurrentComicModalItem()">
+            <span>🗑️ Xóa Truyện Này Khỏi Kho</span>
           </button>
         </div>
-        <button class="btn-action-hero btn-danger-hero" style="justify-content:center; padding:10px; margin-top:10px; width:100%;" onclick="deleteCurrentComicModalItem()">
-          <span>🗑️ Xóa Truyện Này Khỏi Kho</span>
-        </button>
       </div>
     </div>
   </div>
 </div>
 
-<!-- ================== MODAL YOUTUBE HUB & SYNC VIDEO ================== -->
+<!-- ================== MODAL 3: YOUTUBE HUB & SYNC VIDEO ================== -->
 <div class="modal-overlay" id="syncVideoModalOverlay" onclick="closeSyncVideoModal(event)">
-  <div class="sync-modal-container" style="max-width:880px;" onclick="event.stopPropagation()">
-    <button class="modal-close" onclick="closeSyncVideoModal()">✕</button>
+  <div class="sync-modal-container is-wide" onclick="event.stopPropagation()">
+    <button type="button" class="modal-close" onclick="closeSyncVideoModal()" aria-label="Đóng">✕</button>
 
-    <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:14px; flex-wrap:wrap; margin-bottom:14px; padding-right:36px;">
+    <div class="modal-header-row">
       <div>
-        <div style="font-family:'Plus Jakarta Sans',sans-serif; font-size:1.4rem; font-weight:800; color:#fff; margin-bottom:4px;">
-          📺 Trung Tâm Đồng Bộ YouTube &amp; Video
-        </div>
-        <div style="color:var(--text-secondary); font-size:0.86rem;">
-          Đăng nhập Google để lấy thẳng toàn bộ Playlist YouTube (công khai, không công khai, riêng tư &amp; video đã thích) vào bất kỳ kho nào!
-        </div>
+        <div class="modal-heading">📺 Trung Tâm Đồng Bộ YouTube &amp; Video</div>
+        <div class="modal-subtext">Đăng nhập Google để lấy thẳng toàn bộ Playlist YouTube (công khai, không công khai, riêng tư &amp; video đã thích) vào bất kỳ kho nào!</div>
       </div>
 
-      <div style="display:flex; align-items:center; gap:8px;">
-        <span style="font-size:0.78rem; color:var(--text-muted); font-weight:700;">Kho đích:</span>
-        <select id="ytTargetRepoSelect" onchange="handleYtTargetRepoChange(this.value)" style="background:rgba(15,23,42,0.95); border:1px solid rgba(56,189,248,0.4); color:#fff; border-radius:8px; padding:7px 12px; font-size:0.84rem; font-weight:700; outline:none; cursor:pointer; max-width:220px;">
-        </select>
+      <div class="modal-flex-row">
+        <span class="modal-label">Kho đích:</span>
+        <select id="ytTargetRepoSelect" class="modal-select" onchange="handleYtTargetRepoChange(this.value)"></select>
       </div>
     </div>
 
     <!-- Modal Tabs -->
     <div class="modal-tabs">
-      <button class="modal-tab-btn active" id="tabBtn-yt-direct" onclick="switchSyncVideoTab('yt-direct')">
+      <button type="button" class="modal-tab-btn active" id="tabBtn-yt-direct" onclick="switchSyncVideoTab('yt-direct')">
         <span>📺</span> YouTube Của Tôi
       </button>
-      <button class="modal-tab-btn" id="tabBtn-yt-bridge" onclick="switchSyncVideoTab('yt-bridge')">
-        <span>⚡</span> Cầu Nối Vĩnh Viễn <span id="ytBridgeTabBadge" style="display:none; font-size:0.68rem; background:#23a55a; color:#fff; padding:1px 6px; border-radius:99px; margin-left:4px;">LIVE</span>
+      <button type="button" class="modal-tab-btn" id="tabBtn-yt-bridge" onclick="switchSyncVideoTab('yt-bridge')">
+        <span>⚡</span> Cầu Nối Vĩnh Viễn <span id="ytBridgeTabBadge" class="yt-linked-tag" style="display:none;">LIVE</span>
       </button>
-      <button class="modal-tab-btn" id="tabBtn-yt-link" onclick="switchSyncVideoTab('yt-link')">
+      <button type="button" class="modal-tab-btn" id="tabBtn-yt-link" onclick="switchSyncVideoTab('yt-link')">
         <span>🔗</span> Kéo Từ Link Playlist
       </button>
-      <button class="modal-tab-btn" id="tabBtn-yt-f12" onclick="switchSyncVideoTab('yt-f12')">
+      <button type="button" class="modal-tab-btn" id="tabBtn-yt-f12" onclick="switchSyncVideoTab('yt-f12')">
         <span>📋</span> Nhập Thủ Công (F12)
       </button>
     </div>
 
     <!-- TAB 1: YOUTUBE DIRECT LOGIN & PLAYLIST BROWSER -->
     <div class="modal-tab-panel active" id="tabPanel-yt-direct">
-      <!-- Auth Panel -->
-      <div class="yt-auth-card" id="ytAuthCard">
-        <!-- Rendered dynamically by renderYouTubeAuthUI() -->
-      </div>
+      <div class="yt-auth-card" id="ytAuthCard"></div>
 
-      <!-- Auto-Sync Control Bar (Background Automatic Sync + Manual Trigger) -->
       <div class="yt-autosync-bar" id="ytAutoSyncBar">
         <div class="yt-autosync-left">
           <label class="hyu-switch" title="Bật/tắt chế độ tự động đồng bộ nền">
@@ -759,97 +753,91 @@
             <span class="hyu-switch-slider"></span>
           </label>
           <div>
-            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-              <strong style="color:#fff; font-size:0.88rem;">Tự Động Đồng Bộ YouTube</strong>
+            <div class="modal-flex-row">
+              <strong>Tự Động Đồng Bộ YouTube</strong>
               <span class="autosync-pill" id="autoSyncStatusPill">● Đang bật</span>
             </div>
-            <div id="autoSyncLastRunText" style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">
+            <div id="autoSyncLastRunText" class="modal-label">
               Tự quét video mới mỗi khi mở web, đăng nhập &amp; định kỳ theo chu kỳ
             </div>
           </div>
         </div>
         <div class="yt-autosync-right">
-          <select id="autoSyncIntervalSelect" onchange="changeAutoSyncInterval(this.value)" style="background:rgba(15,23,42,0.9); border:1px solid rgba(255,255,255,0.16); color:#fff; border-radius:8px; padding:6px 10px; font-size:0.78rem; font-weight:700; outline:none; cursor:pointer;">
+          <select id="autoSyncIntervalSelect" class="modal-select" onchange="changeAutoSyncInterval(this.value)">
             <option value="15">⏱ Mỗi 15 phút</option>
             <option value="30" selected>⏱ Mỗi 30 phút</option>
             <option value="60">⏱ Mỗi 1 giờ</option>
             <option value="240">⏱ Mỗi 4 giờ</option>
           </select>
-          <button type="button" class="btn-action-hero highlight" style="padding:7px 13px; font-size:0.78rem;" onclick="syncAllLinkedReposFromYouTube()">
+          <button type="button" class="btn-action-hero highlight" onclick="syncAllLinkedReposFromYouTube()">
             🚀 Đồng Bộ Ngay
           </button>
         </div>
       </div>
 
-      <!-- Playlists Browser (Visible when signed in) -->
       <div id="ytPlaylistsSection" style="display:none;">
         <div class="yt-playlists-toolbar">
-          <div style="display:flex; align-items:center; gap:8px; flex:1; min-width:220px;">
-            <input type="text" id="ytPlaylistSearchInput" class="repo-form-input" style="padding:8px 12px; font-size:0.84rem;" placeholder="🔍 Lọc nhanh danh sách phát YouTube của bạn..." oninput="renderYouTubePlaylistsList()">
-          </div>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button class="btn-action-hero" style="padding:7px 12px; font-size:0.8rem;" onclick="loadMyYouTubePlaylists(true)">🔄 Tải lại</button>
-            <button class="btn-action-hero highlight" style="padding:7px 14px; font-size:0.8rem;" onclick="syncAllLinkedReposFromYouTube()">🚀 Đồng Bộ Tất Cả Kho Đã Gắn</button>
+          <input type="text" id="ytPlaylistSearchInput" class="repo-form-input" style="flex:1; min-width:220px;" placeholder="Lọc nhanh danh sách phát YouTube của bạn..." oninput="renderYouTubePlaylistsList()">
+          <div class="modal-flex-row">
+            <button type="button" class="btn-action-hero" onclick="loadMyYouTubePlaylists(true)">🔄 Tải lại</button>
+            <button type="button" class="btn-action-hero highlight" onclick="syncAllLinkedReposFromYouTube()">🚀 Đồng Bộ Tất Cả Kho Đã Gắn</button>
           </div>
         </div>
 
-        <div id="ytPlaylistsStatus" style="font-size:0.82rem; color:var(--text-muted); margin-bottom:10px;"></div>
+        <div id="ytPlaylistsStatus" class="modal-label"></div>
         <div class="yt-playlists-grid" id="ytPlaylistsGrid"></div>
       </div>
 
-      <!-- Collapsible Setup Guide (Auto-opens on API/Auth config error) -->
       <div class="yt-setup-guide" id="ytSetupGuideBox" style="display:none;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-          <strong style="color:#fbbf24; font-size:0.88rem;">⚙️ Cấu Hình 1 Lần Duy Nhất Trên Google / Firebase (`huy-truyen`)</strong>
-          <button type="button" onclick="toggleYtSetupGuide(false)" style="background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:0.85rem;">Ẩn ✕</button>
+        <div class="modal-box-title">
+          <strong>⚙️ Cấu Hình 1 Lần Duy Nhất Trên Google / Firebase (`huy-truyen`)</strong>
+          <button type="button" class="yt-sort-pill" onclick="toggleYtSetupGuide(false)">Ẩn ✕</button>
         </div>
-        <div id="ytSetupErrorBanner" style="display:none; background:rgba(239,68,68,0.16); border:1px solid rgba(239,68,68,0.4); color:#fecaca; padding:9px 12px; border-radius:8px; margin-bottom:10px; font-size:0.82rem;"></div>
-        <ol style="padding-left:18px; display:flex; flex-direction:column; gap:6px;">
+        <div id="ytSetupErrorBanner" class="yt-setup-error" style="display:none;"></div>
+        <ol class="yt-bridge-steps">
           <li>
-            <strong>Bật YouTube Data API v3:</strong> Mở <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com?project=huy-truyen" target="_blank">Google Cloud YouTube API (project huy-truyen)</a> ➔ Bấm <strong>Enable (Bật)</strong>.
+            <strong>Bật YouTube Data API v3:</strong> Mở <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com?project=huy-truyen" target="_blank" rel="noopener">Google Cloud YouTube API (project huy-truyen)</a> ➔ Bấm <strong>Enable (Bật)</strong>.
           </li>
           <li>
-            <strong>Bật Đăng Nhập Google + Domain Web:</strong> Mở <a href="https://console.firebase.google.com/project/huy-truyen/authentication/providers" target="_blank">Firebase Auth Providers</a> ➔ Bật <strong>Google</strong>; sau đó vào <a href="https://console.firebase.google.com/project/huy-truyen/authentication/settings" target="_blank">Auth Settings → Authorized domains</a> ➔ Thêm <code>hyuquang.github.io</code>.
+            <strong>Bật Đăng Nhập Google + Domain Web:</strong> Mở <a href="https://console.firebase.google.com/project/huy-truyen/authentication/providers" target="_blank" rel="noopener">Firebase Auth Providers</a> ➔ Bật <strong>Google</strong>; sau đó vào <a href="https://console.firebase.google.com/project/huy-truyen/authentication/settings" target="_blank" rel="noopener">Auth Settings → Authorized domains</a> ➔ Thêm <code>hyuquang.github.io</code>.
           </li>
           <li>
-            <strong>Mở Quyền Cloud Realtime Database (để không bao giờ hết hạn 30 ngày):</strong> Mở <a href="https://console.firebase.google.com/project/huy-truyen/database/huy-truyen-default-rtdb/rules" target="_blank">Firebase RTDB Rules</a> ➔ Dán rule sau rồi bấm <strong>Publish</strong>:
-            <div style="display:flex; gap:8px; align-items:center; margin-top:5px;">
-              <code id="fbRulesSnippet" style="display:block; flex:1; padding:6px 10px; white-space:pre-wrap;">{ "rules": { ".read": true, ".write": "auth != null" } }</code>
-              <button type="button" class="btn-action-hero" style="padding:5px 10px; font-size:0.75rem;" onclick="copyFirebaseRulesSnippet()">📋 Copy</button>
+            <strong>Mở Quyền Cloud Realtime Database:</strong> Mở <a href="https://console.firebase.google.com/project/huy-truyen/database/huy-truyen-default-rtdb/rules" target="_blank" rel="noopener">Firebase RTDB Rules</a> ➔ Dán rule sau rồi bấm <strong>Publish</strong>:
+            <div class="modal-flex-row" style="margin-top:6px;">
+              <code id="fbRulesSnippet" class="code-snippet-box" style="flex:1; margin:0;">{ "rules": { ".read": true, ".write": "auth != null &amp;&amp; auth.uid === '&lt;YOUR_UID&gt;'" } }</code>
+              <button type="button" class="btn-action-hero" onclick="copyFirebaseRulesSnippet()">📋 Copy</button>
             </div>
           </li>
         </ol>
       </div>
     </div>
 
-    <!-- TAB 1B: PERMANENT YOUTUBE BRIDGE (GOOGLE APPS SCRIPT — ZERO VERIFICATION, ZERO EXPIRY!) -->
-    <div class="modal-tab-panel" id="tabPanel-yt-bridge">
-      <!-- Rendered dynamically by renderYtBridgeTab() -->
-    </div>
+    <!-- TAB 1B: PERMANENT YOUTUBE BRIDGE -->
+    <div class="modal-tab-panel" id="tabPanel-yt-bridge"></div>
 
-    <!-- TAB 2: PASTE ANY YOUTUBE PLAYLIST URL / ID -->
+    <!-- TAB 2: PASTE PLAYLIST URL / ID -->
     <div class="modal-tab-panel" id="tabPanel-yt-link">
-      <div style="background:rgba(255,255,255,0.03); border:1px solid var(--border-subtle); border-radius:12px; padding:16px;">
-        <div style="font-weight:700; color:var(--primary); margin-bottom:6px;">🔗 Dán Link hoặc ID Danh Sách Phát YouTube</div>
-        <div style="font-size:0.83rem; color:var(--text-secondary); margin-bottom:12px;">
+      <div class="modal-box">
+        <div class="modal-box-title">🔗 Dán Link hoặc ID Danh Sách Phát YouTube</div>
+        <div class="modal-subtext">
           Hỗ trợ link dạng <code>https://www.youtube.com/playlist?list=PL...</code>, link video kèm <code>&amp;list=...</code>, hoặc <code>LL</code> (Video đã thích). Playlist riêng tư cần đăng nhập ở Tab 1 trước.
         </div>
         <input type="text" id="ytDirectPlaylistInput" class="repo-form-input" style="margin-bottom:12px;" placeholder="Dán link YouTube Playlist vào đây (ví dụ: https://www.youtube.com/playlist?list=PL...)">
-        <div style="display:flex; gap:10px; flex-wrap:wrap;">
-          <button class="btn-action-hero highlight" style="flex:1; justify-content:center; padding:11px;" onclick="syncFromPastedPlaylistLink(false)">⚡ Kéo Vào Kho Đang Chọn</button>
-          <button class="btn-action-hero" style="flex:1; justify-content:center; padding:11px;" onclick="syncFromPastedPlaylistLink(true)">➕ Tạo Thành Kho Mới &amp; Kéo Ngay</button>
+        <div class="modal-action-grid">
+          <button type="button" class="btn-action-hero highlight" onclick="syncFromPastedPlaylistLink(false)">⚡ Kéo Vào Kho Đang Chọn</button>
+          <button type="button" class="btn-action-hero" onclick="syncFromPastedPlaylistLink(true)">➕ Tạo Thành Kho Mới &amp; Kéo Ngay</button>
         </div>
       </div>
     </div>
 
     <!-- TAB 3: MANUAL F12 CONSOLE IMPORT -->
     <div class="modal-tab-panel" id="tabPanel-yt-f12">
-      <div style="background:rgba(255,255,255,0.03); border:1px solid var(--border-subtle); border-radius:12px; padding:16px; margin-bottom:14px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; font-weight:700; color:var(--primary);">
+      <div class="modal-box">
+        <div class="modal-box-title">
           <span>Bước 1: Lấy danh sách bằng F12 (Hữu ích cho mục "Xem sau / Watch Later")</span>
-          <button class="btn-action-hero" style="padding:4px 10px; font-size:0.78rem;" onclick="copyF12Snippet()">📋 Copy Mã F12</button>
+          <button type="button" class="btn-action-hero" onclick="copyF12Snippet()">📋 Copy Mã F12</button>
         </div>
-        <div style="font-size:0.83rem; color:var(--text-secondary); line-height:1.5; margin-bottom:10px;">
+        <div class="modal-subtext">
           1. Mở playlist (hoặc mục Xem sau) trên YouTube ➔ Cuộn xuống đáy để tải hết video.<br>
           2. Bấm <strong>F12</strong> (Console) ➔ Dán mã vào rồi ấn <strong>Enter</strong>.
         </div>
@@ -864,93 +852,88 @@ alert('Đã copy ' + list.length + ' video!');
         </div>
       </div>
 
-      <div style="background:rgba(255,255,255,0.03); border:1px solid var(--border-subtle); border-radius:12px; padding:16px;">
-        <div style="font-weight:700; color:var(--primary); margin-bottom:8px;">Bước 2: Dán dữ liệu vào đây</div>
+      <div class="modal-box">
+        <div class="modal-box-title">Bước 2: Dán dữ liệu vào đây</div>
         <textarea id="syncVideoTextarea" class="sync-textarea" placeholder="Dán (Ctrl + V) kết quả F12 vào đây..."></textarea>
 
-        <div style="display:flex; gap:10px; flex-wrap:wrap;">
-          <button class="btn-action-hero highlight" style="flex:1; padding:12px;" onclick="processVideoSync()">⚡ Phân Tích &amp; Ghép Nối Video Mới</button>
-          <button class="btn-action-hero" style="padding:12px;" onclick="resetCurrentVideoRepo()">🔄 Khôi Phục Gốc</button>
+        <div class="modal-action-grid">
+          <button type="button" class="btn-action-hero highlight" onclick="processVideoSync()">⚡ Phân Tích &amp; Ghép Nối Video Mới</button>
+          <button type="button" class="btn-action-hero" onclick="resetCurrentVideoRepo()">🔄 Khôi Phục Gốc</button>
         </div>
       </div>
     </div>
 
     <!-- Shared Live Progress & Result Box -->
     <div id="ytSyncProgressBox" class="yt-progress-panel">
-      <div id="ytSyncProgressText" style="font-weight:700; color:#e0f2fe;">⏳ Đang chuẩn bị...</div>
+      <div id="ytSyncProgressText">⏳ Đang chuẩn bị...</div>
       <div class="yt-progress-bar-wrap"><div id="ytSyncProgressFill" class="yt-progress-bar-fill"></div></div>
-      <div id="ytSyncProgressDetail" style="font-size:0.78rem; color:var(--text-secondary);"></div>
+      <div id="ytSyncProgressDetail" class="modal-label"></div>
     </div>
 
-    <div id="syncVideoResultBox" style="display:none; background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.3); border-radius:10px; padding:14px; margin-top:14px; font-size:0.86rem;"></div>
+    <div id="syncVideoResultBox" class="modal-result-box" style="display:none;"></div>
   </div>
 </div>
 
-<!-- ================== MODAL CREATE / EDIT REPOSITORY ================== -->
+<!-- ================== MODAL 4: CREATE / EDIT REPOSITORY ================== -->
 <div class="modal-overlay" id="repoManagerModal" onclick="closeRepoManagerModal(event)">
-  <div class="sync-modal-container" style="max-width:580px;" onclick="event.stopPropagation()">
-    <button class="modal-close" onclick="closeRepoManagerModal()">✕</button>
+  <div class="sync-modal-container is-compact" onclick="event.stopPropagation()">
+    <button type="button" class="modal-close" onclick="closeRepoManagerModal()" aria-label="Đóng">✕</button>
 
-    <div id="repoManagerModalTitle" style="font-family:'Plus Jakarta Sans',sans-serif; font-size:1.35rem; font-weight:800; color:#fff; margin-bottom:6px;">
-      ➕ Tạo Kho Nội Dung Mới
-    </div>
-    <div id="repoManagerModalSubtitle" style="color:var(--text-secondary); font-size:0.86rem; margin-bottom:18px;">
+    <div id="repoManagerModalTitle" class="modal-heading">➕ Tạo Kho Nội Dung Mới</div>
+    <div id="repoManagerModalSubtitle" class="modal-subtext">
       Tạo kho lưu trữ riêng trên web, tự hiện trên thanh bên &amp; Đại Sảnh Trang Chủ và đồng bộ Cloud.
     </div>
 
-    <!-- Restore hidden builtin repos if any were deleted -->
     <div id="restoreHiddenBuiltinsBox" class="restore-hidden-box" style="display:none;"></div>
 
-    <!-- Repo Type Toggle -->
     <div class="repo-form-group" id="repoTypeSelectorGroup">
       <label class="repo-form-label">Loại kho nội dung:</label>
       <div class="repo-type-selector">
         <div class="repo-type-card active" id="repoTypeCard-video" onclick="selectRepoManagerType('video')">
-          <span style="font-size:1.6rem;">🎬</span>
+          <span class="repo-type-emoji">🎬</span>
           <div>
-            <div style="font-weight:800; color:#fff; font-size:0.9rem;">Kho Video YouTube</div>
-            <div style="font-size:0.74rem; color:var(--text-muted);">Review, Shorts, Playlist YT</div>
+            <div class="repo-type-title">Kho Video YouTube</div>
+            <div class="repo-type-sub">Review, Shorts, Playlist YT</div>
           </div>
         </div>
         <div class="repo-type-card" id="repoTypeCard-comic" onclick="selectRepoManagerType('comic')">
-          <span style="font-size:1.6rem;">📚</span>
+          <span class="repo-type-emoji">📚</span>
           <div>
-            <div style="font-weight:800; color:#fff; font-size:0.9rem;">Kho Truyện Tranh</div>
-            <div style="font-size:0.74rem; color:var(--text-muted);">Manhua, Manhwa, Manga</div>
+            <div class="repo-type-title">Kho Truyện Tranh</div>
+            <div class="repo-type-sub">Manhua, Manhwa, Manga</div>
           </div>
         </div>
       </div>
     </div>
 
     <div class="repo-form-group">
-      <label class="repo-form-label">Tên kho *</label>
+      <label class="repo-form-label" for="repoFormName">Tên kho *</label>
       <input type="text" id="repoFormName" class="repo-form-input" placeholder="Ví dụ: Kho Anime Vietsub, Kho Review Mạt Thế, Kho Manhwa Đang Đọc...">
     </div>
 
     <div class="repo-form-group">
-      <label class="repo-form-label">Phụ đề ngắn (hiển thị trên thanh bên)</label>
+      <label class="repo-form-label" for="repoFormSub">Phụ đề ngắn (hiển thị trên thanh bên)</label>
       <input type="text" id="repoFormSub" class="repo-form-input" placeholder="Ví dụ: Tuyển tập full bộ chọn lọc">
     </div>
 
     <div class="repo-form-group">
-      <label class="repo-form-label">Mô tả chi tiết</label>
+      <label class="repo-form-label" for="repoFormDesc">Mô tả chi tiết</label>
       <input type="text" id="repoFormDesc" class="repo-form-input" placeholder="Mô tả nội dung của kho này...">
     </div>
 
-    <!-- Linked YouTube Playlist (Video repos only) -->
     <div class="repo-form-group" id="repoFormYtGroup">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:8px;">
-        <label class="repo-form-label" style="margin:0;">📺 Liên kết YouTube Playlist (Tùy chọn)</label>
-        <button type="button" class="btn-action-hero" style="padding:4px 10px; font-size:0.74rem;" onclick="toggleInlineYtPlaylistPicker()">📺 Chọn từ YouTube của tôi</button>
+      <div class="modal-box-title">
+        <label class="repo-form-label" for="repoFormPlaylist" style="margin:0;">📺 Liên kết YouTube Playlist (Tùy chọn)</label>
+        <button type="button" class="btn-action-hero" onclick="toggleInlineYtPlaylistPicker()">📺 Chọn từ YouTube của tôi</button>
       </div>
       <input type="text" id="repoFormPlaylist" class="repo-form-input" placeholder="Dán link hoặc ID playlist (vd: https://www.youtube.com/playlist?list=PL...)">
       <div class="yt-inline-picker" id="repoFormYtPicker"></div>
-      <label id="repoFormAutoSyncLabel" style="display:flex; align-items:center; gap:8px; margin-top:8px; font-size:0.8rem; color:var(--text-secondary); cursor:pointer;">
-        <input type="checkbox" id="repoFormAutoSync" checked style="accent-color:var(--primary); width:15px; height:15px;">
+      <label id="repoFormAutoSyncLabel" class="modal-flex-row" style="margin-top:8px; font-size:0.82rem; color:var(--ink-secondary); cursor:pointer;">
+        <input type="checkbox" id="repoFormAutoSync" checked style="accent-color:var(--accent-primary); width:15px; height:15px;">
         <span>Tự động kéo toàn bộ video từ YouTube ngay sau khi lưu (nếu đã gắn playlist)</span>
       </label>
-      <label id="repoFormAutoExtractLabel" style="display:flex; align-items:center; gap:8px; margin-top:8px; font-size:0.8rem; color:var(--text-secondary); cursor:pointer;">
-        <input type="checkbox" id="repoFormAutoExtractStory" checked style="accent-color:var(--dc-blurple); width:15px; height:15px;">
+      <label id="repoFormAutoExtractLabel" class="modal-flex-row" style="margin-top:6px; font-size:0.82rem; color:var(--ink-secondary); cursor:pointer;">
+        <input type="checkbox" id="repoFormAutoExtractStory" checked style="accent-color:var(--accent-primary); width:15px; height:15px;">
         <span>📚 Tự động tách Tên &amp; Link truyện (lọc link rác) khi bấm vào video trong kho này</span>
       </label>
     </div>
@@ -979,59 +962,53 @@ alert('Đã copy ' + list.length + ' video!');
       </div>
     </div>
 
-    <div class="repo-form-group" style="margin-bottom:20px;">
+    <div class="repo-form-group">
       <label class="repo-form-label">Màu chủ đạo</label>
       <div class="color-swatch-grid" id="repoColorGrid">
-        <button class="color-swatch-btn active" type="button" style="background:#38bdf8;" onclick="selectRepoColor(this, '#38bdf8')"></button>
-        <button class="color-swatch-btn" type="button" style="background:#818cf8;" onclick="selectRepoColor(this, '#818cf8')"></button>
-        <button class="color-swatch-btn" type="button" style="background:#f59e0b;" onclick="selectRepoColor(this, '#f59e0b')"></button>
-        <button class="color-swatch-btn" type="button" style="background:#ec4899;" onclick="selectRepoColor(this, '#ec4899')"></button>
-        <button class="color-swatch-btn" type="button" style="background:#10b981;" onclick="selectRepoColor(this, '#10b981')"></button>
-        <button class="color-swatch-btn" type="button" style="background:#ef4444;" onclick="selectRepoColor(this, '#ef4444')"></button>
-        <button class="color-swatch-btn" type="button" style="background:#a855f7;" onclick="selectRepoColor(this, '#a855f7')"></button>
-        <button class="color-swatch-btn" type="button" style="background:#14b8a6;" onclick="selectRepoColor(this, '#14b8a6')"></button>
+        <button class="color-swatch-btn active" type="button" data-color="#3AA99F" style="background:#3AA99F;" onclick="selectRepoColor(this, '#3AA99F')" aria-label="Cyan"></button>
+        <button class="color-swatch-btn" type="button" data-color="#4385BE" style="background:#4385BE;" onclick="selectRepoColor(this, '#4385BE')" aria-label="Cobalt"></button>
+        <button class="color-swatch-btn" type="button" data-color="#DA702C" style="background:#DA702C;" onclick="selectRepoColor(this, '#DA702C')" aria-label="Orange"></button>
+        <button class="color-swatch-btn" type="button" data-color="#CE5D97" style="background:#CE5D97;" onclick="selectRepoColor(this, '#CE5D97')" aria-label="Magenta"></button>
+        <button class="color-swatch-btn" type="button" data-color="#879A39" style="background:#879A39;" onclick="selectRepoColor(this, '#879A39')" aria-label="Green"></button>
+        <button class="color-swatch-btn" type="button" data-color="#D14D41" style="background:#D14D41;" onclick="selectRepoColor(this, '#D14D41')" aria-label="Red"></button>
+        <button class="color-swatch-btn" type="button" data-color="#8B7EC8" style="background:#8B7EC8;" onclick="selectRepoColor(this, '#8B7EC8')" aria-label="Purple"></button>
+        <button class="color-swatch-btn" type="button" data-color="#D0A215" style="background:#D0A215;" onclick="selectRepoColor(this, '#D0A215')" aria-label="Ochre"></button>
       </div>
     </div>
 
-    <div style="display:flex; gap:10px; justify-content:space-between; align-items:center; flex-wrap:wrap;">
-      <button id="repoManagerDeleteBtn" class="btn-action-hero" style="display:none; border-color:rgba(239,68,68,0.45); color:#fca5a5; padding:10px 16px;" onclick="deleteEditingRepo()">🗑️ Xóa Kho Này</button>
-      <div style="display:flex; gap:10px; margin-left:auto;">
-        <button class="btn-action-hero" style="padding:10px 18px;" onclick="closeRepoManagerModal()">Hủy</button>
-        <button id="repoManagerSubmitBtn" class="btn-action-hero highlight" style="padding:10px 22px;" onclick="saveRepoManagerForm()">✨ Tạo Kho Ngay</button>
-      </div>
+    <div class="modal-footer-actions">
+      <button type="button" id="repoManagerDeleteBtn" class="btn-action-hero btn-danger-hero" style="display:none; margin-right:auto;" onclick="deleteEditingRepo()">🗑️ Xóa Kho Này</button>
+      <button type="button" class="btn-action-hero" onclick="closeRepoManagerModal()">Hủy</button>
+      <button type="button" id="repoManagerSubmitBtn" class="btn-action-hero highlight" onclick="saveRepoManagerForm()">✨ Tạo Kho Ngay</button>
     </div>
   </div>
 </div>
 
-<!-- ================== MODAL DELETE / MANAGE REPOSITORIES ================== -->
+<!-- ================== MODAL 5: DELETE / MANAGE REPOSITORIES ================== -->
 <div class="modal-overlay" id="deleteReposModal" onclick="closeDeleteReposModal(event)">
-  <div class="sync-modal-container" style="max-width:560px;" onclick="event.stopPropagation()">
-    <button class="modal-close" onclick="closeDeleteReposModal()">✕</button>
-    <div style="font-family:'Plus Jakarta Sans',sans-serif; font-size:1.35rem; font-weight:800; color:#fff; margin-bottom:6px;">
-      🗑️ Quản Lý &amp; Xóa Kho Nội Dung
-    </div>
-    <div style="color:var(--text-secondary); font-size:0.86rem; margin-bottom:16px;">
+  <div class="sync-modal-container is-compact" onclick="event.stopPropagation()">
+    <button type="button" class="modal-close" onclick="closeDeleteReposModal()" aria-label="Đóng">✕</button>
+    <div class="modal-heading">🗑️ Quản Lý &amp; Xóa Kho Nội Dung</div>
+    <div class="modal-subtext">
       Chọn kho bạn muốn xóa hoặc dọn sạch dữ liệu bên trong. Kho mặc định nếu ẩn đi vẫn khôi phục lại được bất cứ lúc nào.
     </div>
-    <div id="deleteReposModalList" style="max-height:380px; overflow-y:auto; padding-right:4px;"></div>
-    <div id="deleteReposRestoreSection" class="restore-hidden-box" style="display:none; margin-top:12px; margin-bottom:0;"></div>
+    <div id="deleteReposModalList" class="modal-scroll-list"></div>
+    <div id="deleteReposRestoreSection" class="restore-hidden-box" style="display:none;"></div>
   </div>
 </div>
 
-<!-- ================== MODAL SYNC COMIC (DANH SÁCH TÊN TRUYỆN) ================== -->
+<!-- ================== MODAL 6: SYNC COMIC ================== -->
 <div class="modal-overlay" id="syncComicModalOverlay" onclick="closeSyncComicModal(event)">
   <div class="sync-modal-container" onclick="event.stopPropagation()">
-    <button class="modal-close" onclick="closeSyncComicModal()">✕</button>
+    <button type="button" class="modal-close" onclick="closeSyncComicModal()" aria-label="Đóng">✕</button>
 
-    <div style="font-family:'Plus Jakarta Sans',sans-serif; font-size:1.4rem; font-weight:800; color:#fff; margin-bottom:6px;">
-      📚 Thêm &amp; Cập Nhật Kho Truyện Tranh
-    </div>
-    <div style="color:var(--text-secondary); font-size:0.9rem; margin-bottom:16px;">
-      Đang cập nhật vào: <strong style="color:#34d399;" id="syncComicRepoName">Kho Lọc Truyện Tranh</strong> — tự động tra cứu ảnh bìa gốc &amp; số chap từ AniList!
+    <div class="modal-heading">📚 Thêm &amp; Cập Nhật Kho Truyện Tranh</div>
+    <div class="modal-subtext">
+      Đang cập nhật vào: <strong class="comic-modal-update" id="syncComicRepoName">Kho Lọc Truyện Tranh</strong> — tự động tra cứu ảnh bìa gốc &amp; số chap từ AniList!
     </div>
 
-    <div style="background:rgba(255,255,255,0.03); border:1px solid var(--border-subtle); border-radius:12px; padding:16px; margin-bottom:16px;">
-      <div style="font-weight:700; color:#34d399; margin-bottom:8px;">Dán danh sách tên truyện (Mỗi dòng 1 truyện hoặc text copy từ web):</div>
+    <div class="modal-box">
+      <div class="modal-box-title">Dán danh sách tên truyện (Mỗi dòng 1 truyện hoặc text copy từ web):</div>
       <textarea id="syncComicTextarea" class="sync-textarea" placeholder="Ví dụ:
 Võ Luyện Đỉnh Phong
 Đại Quản Gia Là Ma Hoàng
@@ -1039,35 +1016,31 @@ Toàn Chức Pháp Sư
 Thần Sủng Tiến Hóa
 Ta Thu Nhận Đồ Đệ Đều Là Khí Vận Chi Tử..."></textarea>
 
-      <div style="display:flex; gap:10px; flex-wrap:wrap;">
-        <button class="btn-action-hero highlight" style="flex:1; padding:12px;" onclick="processComicSync()">⚡ Quét & Bổ Sung Vào Kho Truyện</button>
-        <button class="btn-action-hero" style="padding:12px;" onclick="resetComicsRepo()">🔄 Khôi Phục Gốc</button>
+      <div class="modal-action-grid">
+        <button type="button" class="btn-action-hero highlight" onclick="processComicSync()">⚡ Quét &amp; Bổ Sung Vào Kho Truyện</button>
+        <button type="button" class="btn-action-hero" onclick="resetComicsRepo()">🔄 Khôi Phục Gốc</button>
       </div>
 
-      <div id="syncComicResultBox" style="display:none; background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.3); border-radius:10px; padding:14px; margin-top:14px; font-size:0.86rem;"></div>
+      <div id="syncComicResultBox" class="modal-result-box" style="display:none;"></div>
     </div>
   </div>
 </div>
 
-<!-- ================== MODAL CREATE CUSTOM FAVORITE CATEGORY ================== -->
+<!-- ================== MODAL 7: CREATE CUSTOM FAVORITE CATEGORY ================== -->
 <div class="modal-overlay" id="createFavCategoryModal" onclick="closeCreateFavCategoryModal(event)">
-  <div class="sync-modal-container" style="max-width:480px;" onclick="event.stopPropagation()">
-    <button class="modal-close" onclick="closeCreateFavCategoryModal()">✕</button>
+  <div class="sync-modal-container is-xs" onclick="event.stopPropagation()">
+    <button type="button" class="modal-close" onclick="closeCreateFavCategoryModal()" aria-label="Đóng">✕</button>
 
-    <div style="font-family:'Plus Jakarta Sans',sans-serif; font-size:1.3rem; font-weight:800; color:#fff; margin-bottom:6px;">
-      ➕ Tạo Mục Yêu Thích Mới
-    </div>
-    <div style="color:var(--text-secondary); font-size:0.86rem; margin-bottom:16px;">
-      Thêm danh mục riêng để phân loại truyện và video theo sở thích của bạn.
-    </div>
+    <div class="modal-heading">➕ Tạo Mục Yêu Thích Mới</div>
+    <div class="modal-subtext">Thêm danh mục riêng để phân loại truyện và video theo sở thích của bạn.</div>
 
-    <div style="margin-bottom:16px;">
-      <label style="display:block; font-size:0.82rem; font-weight:700; color:var(--primary); margin-bottom:6px;">Tên mục yêu thích:</label>
-      <input type="text" id="newFavCatName" placeholder="Ví dụ: Đô Thị Hài Hước, Cẩu Đạo, Ma Đạo..." style="width:100%; background:rgba(255,255,255,0.06); border:1px solid var(--border-subtle); border-radius:8px; padding:10px 14px; color:#fff; font-size:0.92rem; outline:none;">
+    <div class="modal-field">
+      <label class="repo-form-label" for="newFavCatName">Tên mục yêu thích:</label>
+      <input type="text" id="newFavCatName" class="repo-form-input" placeholder="Ví dụ: Đô Thị Hài Hước, Cẩu Đạo, Ma Đạo...">
     </div>
 
-    <div style="margin-bottom:20px;">
-      <label style="display:block; font-size:0.82rem; font-weight:700; color:var(--text-secondary); margin-bottom:6px;">Chọn biểu tượng (Icon):</label>
+    <div class="modal-field">
+      <label class="repo-form-label">Chọn biểu tượng (Icon):</label>
       <div class="fav-icon-grid" id="favIconGrid">
         <button class="fav-icon-btn active" type="button" onclick="selectFavIcon(this, '⭐')">⭐</button>
         <button class="fav-icon-btn" type="button" onclick="selectFavIcon(this, '⚡')">⚡</button>
@@ -1090,33 +1063,33 @@ Ta Thu Nhận Đồ Đệ Đều Là Khí Vận Chi Tử..."></textarea>
       </div>
     </div>
 
-    <div style="display:flex; gap:10px; justify-content:flex-end;">
-      <button class="btn-action-hero" style="padding:10px 18px;" onclick="closeCreateFavCategoryModal()">Hủy</button>
-      <button class="btn-action-hero highlight" style="padding:10px 20px;" onclick="confirmCreateFavCategory()">Tạo Danh Mục</button>
+    <div class="modal-footer-actions">
+      <button type="button" class="btn-action-hero" onclick="closeCreateFavCategoryModal()">Hủy</button>
+      <button type="button" class="btn-action-hero highlight" onclick="confirmCreateFavCategory()">Tạo Danh Mục</button>
     </div>
   </div>
 </div>
 
-<!-- ================== MODAL AI STORY SCANNER ================== -->
+<!-- ================== MODAL 8: AI STORY SCANNER ================== -->
 <div class="modal-overlay" id="aiScannerModalOverlay" onclick="closeAiScannerModal(event)">
-  <div class="sync-modal-container" style="max-width:780px;" onclick="event.stopPropagation()">
-    <button class="modal-close" onclick="closeAiScannerModal()">✕</button>
+  <div class="sync-modal-container" onclick="event.stopPropagation()">
+    <button type="button" class="modal-close" onclick="closeAiScannerModal()" aria-label="Đóng">✕</button>
     <div id="aiScannerModalBody"></div>
   </div>
 </div>
 
-<!-- ================== MODAL PWA INSTALL & ANDROID APK HUB ================== -->
+<!-- ================== MODAL 9: PWA INSTALL & ANDROID APK HUB ================== -->
 <div class="modal-overlay" id="pwaInstallModalOverlay" onclick="closePwaInstallModal(event)">
-  <div class="sync-modal-container" style="max-width:640px;" onclick="event.stopPropagation()">
-    <button class="modal-close" onclick="closePwaInstallModal()">✕</button>
+  <div class="sync-modal-container is-medium" onclick="event.stopPropagation()">
+    <button type="button" class="modal-close" onclick="closePwaInstallModal()" aria-label="Đóng">✕</button>
     <div id="pwaInstallModalBody"></div>
   </div>
 </div>
 
-<!-- MOBILE REPO PICKER BOTTOM SHEET (1-Tap Video/Comic Repo Switcher) -->
+<!-- ================== MODAL 10: MOBILE REPO PICKER BOTTOM SHEET ================== -->
 <div class="modal-overlay" id="mobileRepoPickerOverlay" onclick="closeMobileRepoPicker(event)">
-  <div class="sync-modal-container" style="max-width:520px;" onclick="event.stopPropagation()">
-    <button class="modal-close" onclick="closeMobileRepoPicker()">✕</button>
+  <div class="sync-modal-container is-narrow" onclick="event.stopPropagation()">
+    <button type="button" class="modal-close" onclick="closeMobileRepoPicker()" aria-label="Đóng">✕</button>
     <div id="mobileRepoPickerBody"></div>
   </div>
 </div>
@@ -1125,13 +1098,13 @@ Ta Thu Nhận Đồ Đệ Đều Là Khí Vận Chi Tử..."></textarea>
 <div class="fx-studio-popout" id="fxStudioPopout" role="dialog" aria-label="Studio Giao Diện và Hiệu Ứng"></div>
 
 <!-- TOAST NOTIFICATION -->
-<div class="hyu-toast" id="hyuToast">
+<div class="hyu-toast" id="hyuToast" role="status" aria-live="polite">
   <span id="hyuToastIcon">✨</span>
   <span id="hyuToastMsg">Thông báo</span>
 </div>
 
 <!-- BACK TO TOP -->
-<button class="back-to-top" id="backToTopBtn" onclick="scrollToTop()">
+<button type="button" class="back-to-top" id="backToTopBtn" onclick="scrollToTop()" aria-label="Cuộn lên đầu trang">
   <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 15l7-7 7 7"/></svg>
 </button>
 
@@ -1139,8 +1112,8 @@ Ta Thu Nhận Đồ Đệ Đều Là Khí Vận Chi Tử..."></textarea>
 <script src="./js/story-extractor.js?v=3"></script>
 <script src="./js/ai-story-scanner.js?v=8"></script>
 <script src="./js/yt-bridge.js?v=3"></script>
-<script src="./js/app.js?v=19"></script>
-<script src="./js/fx-engine.js?v=5"></script>
-<script src="./js/pwa-manager.js?v=4"></script>
+<script src="./js/app.js?v=20"></script>
+<script src="./js/fx-engine.js?v=6"></script>
+<script src="./js/pwa-manager.js?v=5"></script>
 </body>
 </html>

@@ -4,25 +4,47 @@
    - Online: always fetches latest GitHub Pages updates immediately
    - Offline: serves cached App Shell cleanly while IndexedDB loads all repos & AI data
    ========================================================================== */
-const CACHE_NAME = 'hyu-multiverse-pwa-v5';
+const CACHE_NAME = 'hyu-multiverse-pwa-v6';
 
 const APP_SHELL_ASSETS = [
   './',
   './index.html',
   './site.webmanifest',
+  './favicon.png',
   './icon-192.png',
   './icon-512.png',
   './icon-maskable-192.png',
   './icon-maskable-512.png',
   './apple-touch-icon.png',
-  './favicon.png',
-  './favicon.ico'
+  './favicon.ico',
+  './css/tokens.css',
+  './css/layout.css',
+  './css/components.css',
+  './css/views.css',
+  './css/modals.css',
+  './css/mobile.css',
+  './css/motion-fx.css',
+  './js/idb-store.js',
+  './js/story-extractor.js',
+  './js/ai-story-scanner.js',
+  './js/yt-bridge.js',
+  './js/app.js',
+  './js/fx-engine.js',
+  './js/pwa-manager.js'
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_SHELL_ASSETS))
+      .then((cache) => Promise.all(
+        APP_SHELL_ASSETS.map((assetUrl) =>
+          fetch(new Request(assetUrl, { cache: 'reload' }))
+            .then((res) => {
+              if (res && res.ok) return cache.put(assetUrl, res);
+            })
+            .catch(() => {})
+        )
+      ))
       .catch(() => {})
       .then(() => self.skipWaiting())
   );
@@ -70,7 +92,7 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => caches.match('./index.html').then((cached) => cached || caches.match('./')))
+        .catch(() => caches.match('./index.html').then((cached) => cached || caches.match('./')).then((res) => res || new Response('Offline', { status: 503, statusText: 'Offline' })))
     );
     return;
   }
@@ -81,14 +103,14 @@ self.addEventListener('fetch', (event) => {
   if (isStaticIcon) {
     // Stale-While-Revalidate for icons & manifest
     event.respondWith(
-      caches.match(req).then((cached) => {
+      caches.match(req, { ignoreSearch: true }).then((cached) => {
         const netPromise = fetch(req).then((res) => {
           if (res && res.ok) {
             const copy = res.clone();
             caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
           }
           return res;
-        }).catch(() => cached);
+        }).catch(() => cached || new Response('Offline', { status: 503, statusText: 'Offline' }));
         return cached || netPromise;
       })
     );
@@ -105,6 +127,6 @@ self.addEventListener('fetch', (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(req, { ignoreSearch: true }))
+      .catch(() => caches.match(req, { ignoreSearch: true }).then((cached) => cached || new Response('Offline', { status: 503, statusText: 'Offline' })))
   );
 });

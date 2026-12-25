@@ -1,0 +1,461 @@
+/* ==========================================================================
+   HYU MULTIVERSE — ATELIER OBSIDIAN & WARM PAPER STUDIO
+   Layer 6: Responsive Breakpoints, Mobile App Chrome & Magic Curved-Notch Dock
+   ========================================================================== */
+
+@layer mobile {
+  /* Explicit helper for JS-toggled back button */
+  .mobile-back-btn.is-hidden {
+    display: none !important;
+  }
+
+  /* ========================================================================
+     TABLET / MEDIUM DESKTOP (<= 1220px): Channel Rail becomes slide drawer
+     ======================================================================== */
+  @media (max-width: 1220px) {
+    .main-viewport {
+      margin-right: 0;
+    }
+
+    .channel-rail {
+      transform: translate3d(100%, 0, 0);
+      pointer-events: none;
+      width: min(310px, 88vw);
+      box-shadow: var(--shadow-lg);
+    }
+    .channel-rail.mobile-open {
+      transform: translate3d(0, 0, 0);
+      pointer-events: auto;
+    }
+
+    .ch-rail-reopen-btn {
+      display: inline-flex;
+    }
+    .back-to-top {
+      right: 18px;
+      bottom: 72px;
+    }
+
+    .portal-metrics-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .zenith-dash-card {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* ========================================================================
+     MOBILE STUDIO SHELL (<= 900px): Native App Bar + Floating Magic Notch Dock
+     ======================================================================== */
+  @media (max-width: 900px) {
+    html,
+    body,
+    .main-viewport,
+    .content-container {
+      overflow-x: clip;
+    }
+
+    .dc-guild-rail,
+    .dc-topbar,
+    .ch-rail-reopen-btn {
+      display: none;
+    }
+
+    .main-viewport {
+      margin-left: 0;
+      margin-right: 0;
+      padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+    }
+
+    /* Slide-in Left Archive Sidebar Drawer */
+    .sidebar {
+      left: 0;
+      width: min(296px, 84vw);
+      z-index: calc(var(--z-dock) + 10);
+      transform: translate3d(-102%, 0, 0);
+      box-shadow: var(--shadow-lg);
+      transition: transform var(--dur-normal) var(--ease-out);
+      padding-top: env(safe-area-inset-top, 0px);
+    }
+    .sidebar.mobile-open {
+      transform: translate3d(0, 0, 0);
+    }
+    .sidebar-overlay {
+      z-index: calc(var(--z-dock) + 8);
+    }
+    .channel-rail {
+      z-index: calc(var(--z-dock) + 12);
+      padding-top: env(safe-area-inset-top, 0px);
+    }
+    .ch-rail-backdrop {
+      z-index: calc(var(--z-dock) + 10);
+    }
+
+    /* Sticky Native-Feel Mobile Top App Bar */
+    .mobile-nav-bar {
+      position: sticky;
+      top: 0;
+      z-index: var(--z-topbar);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: calc(8px + env(safe-area-inset-top, 0px)) 12px 8px;
+      background: var(--glass-bg);
+      backdrop-filter: var(--glass-blur);
+      -webkit-backdrop-filter: var(--glass-blur);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .mobile-nav-left,
+    .mobile-nav-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .btn-mobile-menu {
+      width: 36px;
+      height: 36px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      color: var(--ink-primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.96rem;
+      transition: transform var(--dur-instant) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+    }
+    .btn-mobile-menu:active {
+      transform: scale(0.93);
+    }
+    /* Note: NO display: flex !important on #btnMobileBack so JS inline style.display='none' works cleanly */
+    .mobile-topbar-title {
+      flex: 1;
+      min-width: 0;
+      text-align: center;
+      font-family: var(--font-display);
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--ink-strong);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Floating Magic Curved-Notch Bottom Dock */
+    #mobileBottomBar.magic-notch-dock {
+      position: fixed;
+      left: 12px;
+      right: 12px;
+      bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+      height: 62px;
+      z-index: var(--z-dock);
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      align-items: stretch;
+      filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.36));
+      user-select: none;
+    }
+    .magic-dock-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .magic-dock-path {
+      fill: var(--dock-fill);
+      stroke: var(--dock-stroke);
+      stroke-width: 1;
+    }
+    .magic-dock-orb {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: linear-gradient(145deg, var(--accent-primary), var(--accent-warm));
+      box-shadow: 0 8px 22px var(--accent-primary-soft), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      pointer-events: none;
+      z-index: 1;
+      opacity: 0;
+      will-change: transform;
+    }
+
+    .mobile-bottom-tab {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      color: var(--ink-secondary);
+      padding-top: 6px;
+      transition: color var(--dur-fast) var(--ease-out);
+    }
+    .mobile-tab-icon {
+      position: relative;
+      width: 22px;
+      height: 22px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform var(--dur-normal) var(--ease-spring), color var(--dur-fast) var(--ease-out);
+    }
+    .mobile-tab-icon svg {
+      width: 20px;
+      height: 20px;
+    }
+    .mobile-tab-label {
+      font-size: 0.64rem;
+      font-weight: 700;
+      line-height: 1;
+      white-space: nowrap;
+      transition: transform var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+    }
+    .mobile-bottom-tab.active .mobile-tab-icon {
+      transform: translate3d(0, -18px, 0) scale(1.06);
+      color: var(--ink-on-accent);
+    }
+    .mobile-bottom-tab.active .mobile-tab-label {
+      color: var(--accent-primary);
+      transform: translate3d(0, 1px, 0);
+    }
+    .mobile-tab-live-dot {
+      position: absolute;
+      top: -2px;
+      right: -3px;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent-danger);
+      border: 1.5px solid var(--bg-surface);
+    }
+
+    /* Content Padding & Component Adjustments */
+    .content-container {
+      padding: 14px 12px 28px;
+    }
+
+    .portal-hero-box {
+      padding: 22px 18px;
+      border-radius: var(--radius-lg);
+    }
+    .repo-hero-banner,
+    .story-hub-hero {
+      padding: 16px;
+      gap: 14px;
+    }
+    .hub-top-row {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .select-styled {
+      max-width: none;
+      width: 100%;
+    }
+    .hub-actions-row {
+      width: 100%;
+    }
+    .hub-actions-row > button {
+      flex: 1;
+      justify-content: center;
+    }
+    .filter-tags-row {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+    }
+    .tag-group {
+      flex: 0 0 auto;
+      width: 100%;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      padding-bottom: 2px;
+    }
+    .tag-group::-webkit-scrollbar {
+      display: none;
+    }
+    .view-switcher {
+      width: 100%;
+    }
+    .view-btn {
+      flex: 1;
+      justify-content: center;
+    }
+
+    .video-grid,
+    .live-video-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .live-video-grid {
+      padding: 12px;
+    }
+    .comic-grid,
+    .comics-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .portals-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    /* Story Hub Cards — strict zero horizontal overflow */
+    .story-hub-grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 12px;
+    }
+    .story-group-card {
+      padding: 13px;
+      min-width: 0;
+      overflow: hidden;
+    }
+    .story-group-repo-pill {
+      max-width: 145px;
+    }
+
+    /* Compact List View on Mobile */
+    .list-item,
+    .list-row {
+      grid-template-columns: 32px 84px minmax(0, 1fr);
+      gap: 9px;
+      padding: 8px 10px;
+    }
+    .list-thumb { width: 84px; }
+    .list-channel,
+    .list-time,
+    .list-btn-col {
+      grid-column: 2 / -1;
+    }
+
+    .ch-about-grid {
+      grid-template-columns: 1fr;
+    }
+    .ch-page-profile-row,
+    .live-ch-header,
+    .live-ch-tabs-bar,
+    .ch-sort-toolbar {
+      padding-left: 14px;
+      padding-right: 14px;
+    }
+
+    /* Video Modal: Fullscreen 100dvh with PINNED 16:9 Player on Mobile! */
+    #modalVideoOverlay {
+      padding: 0;
+      align-items: stretch;
+    }
+    #modalVideoOverlay .modal-container {
+      max-width: 100%;
+      width: 100%;
+      height: 100dvh;
+      max-height: 100dvh;
+      border-radius: 0;
+      border: none;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      padding-top: env(safe-area-inset-top, 0px);
+    }
+    #modalVideoOverlay #modalHeroBox,
+    #modalVideoOverlay #modalPlayerBox {
+      flex-shrink: 0;
+      max-height: none;
+    }
+    #modalVideoOverlay .modal-video-body {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 16px 14px calc(26px + env(safe-area-inset-bottom, 0px));
+    }
+
+    /* Standard Modals & Bottom Sheets on Mobile */
+    .modal-overlay {
+      padding: 10px;
+      align-items: flex-end;
+    }
+    .sync-modal-container {
+      padding: 18px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+      max-height: 88dvh;
+      border-radius: var(--radius-xl) var(--radius-xl) var(--radius-md) var(--radius-md);
+    }
+    .comic-modal-layout {
+      grid-template-columns: 1fr;
+      padding: 16px;
+    }
+    .comic-modal-cover {
+      max-width: 190px;
+      margin: 0 auto;
+    }
+    .ai-mode-grid,
+    .repo-type-selector,
+    .modal-action-grid,
+    .yt-bridge-input-grid {
+      grid-template-columns: 1fr;
+    }
+
+    /* Mobile Channel Popout Centered Sheet (never off-screen!) */
+    .dc-popout {
+      top: 50%;
+      left: 50%;
+      right: auto;
+      bottom: auto;
+      width: min(350px, calc(100vw - 24px));
+      transform: translate3d(-50%, -46%, 0) scale(0.97);
+    }
+    .dc-popout.active {
+      transform: translate3d(-50%, -50%, 0) scale(1);
+    }
+    .fav-icon-grid {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+
+    .fx-studio-popout {
+      top: auto;
+      left: 10px;
+      right: 10px;
+      bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+      width: auto;
+      max-height: 70dvh;
+    }
+
+    .hyu-toast {
+      bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+    }
+    .back-to-top {
+      right: 14px;
+      bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+      width: 38px;
+      height: 38px;
+    }
+  }
+
+  /* ========================================================================
+     NARROW PHONES (<= 480px): Ultra-clean 375px-390px Ergonomics
+     ======================================================================== */
+  @media (max-width: 480px) {
+    .video-grid,
+    .live-video-grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 12px;
+    }
+    .zenith-dash-left {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+    .modal-tab-btn {
+      min-width: calc(50% - 6px);
+      font-size: 0.75rem;
+    }
+    .yt-comment-search {
+      width: 100%;
+    }
+  }
+}

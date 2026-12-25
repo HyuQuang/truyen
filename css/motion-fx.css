@@ -1,180 +1,200 @@
 /* ==========================================================================
-   HYU MULTIVERSE v2 — 60FPS GPU MOTION, SCROLL PARALLAX & INTERACTIVE FX
-   All transforms/opacity compositor-only; respects prefers-reduced-motion
+   HYU MULTIVERSE — ATELIER OBSIDIAN & WARM PAPER STUDIO
+   Layer 7: GPU-Only Motion FX, Ambient Backdrop, Spotlight & Reduced Motion
    ========================================================================== */
 
-/* 1. Top Scroll Progress Ribbon */
-#scrollProgressRibbon {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 2px;
-  z-index: 200;
-  pointer-events: none;
-  background: linear-gradient(90deg, #5865f2 0%, #818cf8 55%, #23a55a 100%);
-  transform-origin: left center;
-  transform: scaleX(0);
-  will-change: transform;
-  opacity: 0.92;
-}
-
-/* 2. Full-Viewport GPU Atmospheric Canvas (Snow / Sakura / Starlight / Rain / Click Bursts) */
-#hyuFxCanvas {
-  position: fixed;
-  inset: 0;
-  width: 100vw;
-  height: 100vh;
-  z-index: 45;
-  pointer-events: none !important;
-  display: block;
-}
-
-/* 3. Scroll-Driven Ambient Visual Artwork Layer (subtle atmospheric mood crossfade) */
-#ambientVisualBackdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  overflow: hidden;
-  transition: opacity 0.45s ease;
-}
-body.fx-no-scroll #ambientVisualBackdrop {
-  opacity: 0;
-}
-
-.ambient-art-layer {
-  position: absolute;
-  inset: -6%;
-  background-size: cover;
-  background-position: center;
-  filter: blur(22px) saturate(1.12);
-  opacity: 0;
-  transform: scale(1.04);
-  transition: opacity 0.85s ease;
-  will-change: opacity;
-}
-.ambient-art-layer.visible {
-  opacity: 0.14;
-}
-.ambient-vignette {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse 80% 60% at 50% 10%, transparent 0%, var(--dc-bg-stage) 78%);
-}
-
-/* 4. Multi-Depth Parallax Showcase Hero Strip (scrolls smoothly with artwork depth!) */
-.fx-parallax-stage {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  overflow: hidden;
-  z-index: 0;
-}
-.fx-parallax-card {
-  position: absolute;
-  width: 158px;
-  height: 94px;
-  border-radius: 10px;
-  overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55);
-  opacity: 0.24;
-  will-change: transform;
-  transition: opacity 0.4s ease;
-}
-.fx-parallax-card img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-.fx-parallax-card.slot-tl { top: 18px; left: 18px; transform: rotate(-6deg); }
-.fx-parallax-card.slot-tr { top: 18px; right: 18px; transform: rotate(6deg); }
-.fx-parallax-card.slot-bl { bottom: 18px; left: 32px; transform: rotate(4deg); opacity: 0.18; }
-.fx-parallax-card.slot-br { bottom: 18px; right: 32px; transform: rotate(-5deg); opacity: 0.18; }
-@media (max-width: 600px) {
-  .fx-parallax-card { width: 108px; height: 64px; opacity: 0.13; }
-  .fx-parallax-card.slot-tl { top: 8px; left: 8px; }
-  .fx-parallax-card.slot-tr { top: 8px; right: 8px; }
-  .fx-parallax-card.slot-bl { bottom: 8px; left: 8px; opacity: 0.1; }
-  .fx-parallax-card.slot-br { bottom: 8px; right: 8px; opacity: 0.1; }
-}
-
-.portal-hero-box > *:not(.fx-parallax-stage) {
-  position: relative;
-  z-index: 2;
-}
-body.fx-no-scroll .fx-parallax-stage {
-  display: none;
-}
-
-/* Parallax Channel Banner inside Full In-Site Channel Page */
-.ch-page-banner {
-  background-attachment: scroll;
-  will-change: background-position;
-}
-
-/* 5. Staggered Spring Card Entrance (GPU-only transform + opacity) */
-.fx-reveal-pending {
-  opacity: 0;
-  transform: translate3d(0, 18px, 0) scale(0.985);
-}
-.fx-revealed {
-  opacity: 1;
-  transform: translate3d(0, 0, 0) scale(1);
-  transition: opacity 0.38s cubic-bezier(0.22, 1, 0.36, 1),
-              transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
-              border-color 0.18s ease,
-              background 0.18s ease,
-              box-shadow 0.22s ease !important;
-}
-body.fx-no-scroll .fx-reveal-pending {
-  opacity: 1 !important;
-  transform: none !important;
-}
-
-/* 6. Cursor Spotlight Border Sheen (Linear / Discord Nitro tactile feel!) */
-body:not(.fx-no-spotlight) .card::after,
-body:not(.fx-no-spotlight) .comic-card::after,
-body:not(.fx-no-spotlight) .portal-card::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  opacity: 0;
-  background: radial-gradient(
-    260px circle at var(--mx, 50%) var(--my, 50%),
-    rgba(121, 131, 245, 0.18),
-    transparent 65%
-  );
-  transition: opacity 0.22s ease;
-  z-index: 3;
-}
-body:not(.fx-no-spotlight) .card:hover::after,
-body:not(.fx-no-spotlight) .comic-card:hover::after,
-body:not(.fx-no-spotlight) .portal-card:hover::after {
-  opacity: 1;
-}
-
-/* 7. Micro 3D Tilt on Portal & Featured Cards */
-.fx-tilt-active {
-  will-change: transform;
-  transform-style: preserve-3d;
-}
-
-/* Accessibility: Honor OS Reduced Motion Preference */
-@media (prefers-reduced-motion: reduce) {
-  #hyuFxCanvas,
-  #scrollProgressRibbon,
-  .fx-parallax-stage {
-    display: none !important;
+@layer fx {
+  /* 1. Top Scroll Progress Ribbon (compositor-only scaleX) */
+  #scrollProgressRibbon {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 2px;
+    z-index: 210;
+    pointer-events: none;
+    background: linear-gradient(90deg, var(--accent-primary) 0%, var(--accent-warm) 100%);
+    transform-origin: left center;
+    transform: scaleX(0);
+    will-change: transform;
+    opacity: 0.92;
   }
-  .fx-reveal-pending,
+
+  /* 2. Full-Viewport GPU Atmospheric Canvas */
+  #hyuFxCanvas {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    z-index: var(--z-fx-canvas);
+    pointer-events: none;
+    display: block;
+  }
+
+  /* 3. Scroll-Driven Ambient Artwork Crossfade */
+  #ambientVisualBackdrop {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-backdrop);
+    pointer-events: none;
+    overflow: hidden;
+    transition: opacity var(--dur-slow) var(--ease-out);
+  }
+  body.fx-no-scroll #ambientVisualBackdrop {
+    opacity: 0;
+  }
+
+  .ambient-art-layer {
+    position: absolute;
+    inset: -6%;
+    background-size: cover;
+    background-position: center;
+    filter: blur(26px) saturate(1.1);
+    opacity: 0;
+    transform: scale(1.04);
+    transition: opacity 0.85s ease;
+    will-change: opacity;
+  }
+  .ambient-art-layer.visible {
+    opacity: 0.12;
+  }
+  body[data-theme="light"] .ambient-art-layer.visible {
+    opacity: 0.06;
+  }
+
+  .ambient-vignette {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse 80% 60% at 50% 10%, transparent 0%, var(--bg-canvas) 78%);
+  }
+
+  /* 4. Multi-Depth Parallax Showcase Cards inside Home Hero */
+  .fx-parallax-stage {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 0;
+  }
+  .fx-parallax-card {
+    position: absolute;
+    width: 158px;
+    height: 94px;
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    border: 1px solid var(--border-strong);
+    box-shadow: var(--shadow-md);
+    opacity: 0.22;
+    will-change: transform;
+    transition: opacity var(--dur-normal) var(--ease-out);
+  }
+  body[data-theme="light"] .fx-parallax-card {
+    opacity: 0.16;
+  }
+  .fx-parallax-card img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .fx-parallax-card.slot-tl { top: 18px; left: 18px; transform: rotate(-6deg); }
+  .fx-parallax-card.slot-tr { top: 18px; right: 18px; transform: rotate(6deg); }
+  .fx-parallax-card.slot-bl { bottom: 18px; left: 32px; transform: rotate(4deg); opacity: 0.16; }
+  .fx-parallax-card.slot-br { bottom: 18px; right: 32px; transform: rotate(-5deg); opacity: 0.16; }
+
+  @media (max-width: 600px) {
+    .fx-parallax-card { width: 102px; height: 60px; opacity: 0.11; }
+    .fx-parallax-card.slot-tl { top: 8px; left: 8px; }
+    .fx-parallax-card.slot-tr { top: 8px; right: 8px; }
+    .fx-parallax-card.slot-bl { bottom: 8px; left: 8px; opacity: 0.08; }
+    .fx-parallax-card.slot-br { bottom: 8px; right: 8px; opacity: 0.08; }
+  }
+
+  .portal-hero-box > *:not(.fx-parallax-stage) {
+    position: relative;
+    z-index: 2;
+  }
+  body.fx-no-scroll .fx-parallax-stage {
+    display: none;
+  }
+
+  /* 5. Staggered GPU Card Entrance */
+  .fx-reveal-pending {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) scale(0.985);
+  }
   .fx-revealed {
-    opacity: 1 !important;
-    transform: none !important;
-    transition: none !important;
+    opacity: 1;
+    transition: opacity var(--dur-normal) var(--ease-out),
+                transform 360ms var(--ease-out),
+                border-color var(--dur-fast) var(--ease-out),
+                box-shadow var(--dur-fast) var(--ease-out);
+  }
+  body.fx-no-scroll .fx-reveal-pending {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* 6. Theme-Aware Cursor Spotlight Border Sheen */
+  body:not(.fx-no-spotlight) .card::after,
+  body:not(.fx-no-spotlight) .comic-card::after,
+  body:not(.fx-no-spotlight) .portal-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(
+      260px circle at var(--mx, 50%) var(--my, 50%),
+      var(--spotlight-color),
+      transparent 65%
+    );
+    transition: opacity var(--dur-fast) var(--ease-out);
+    z-index: 3;
+  }
+  body:not(.fx-no-spotlight) .card:hover::after,
+  body:not(.fx-no-spotlight) .comic-card:hover::after,
+  body:not(.fx-no-spotlight) .portal-card:hover::after {
+    opacity: 1;
+  }
+
+  /* 7. Light Paper Contrast Safeguard for JS-Injected Dark-Inline Headings */
+  body[data-theme="light"] .sync-modal-container [style*="color:#fff"],
+  body[data-theme="light"] .sync-modal-container [style*="color: #fff"],
+  body[data-theme="light"] .yt-unsynced-banner [style*="color:#fde68a"],
+  body[data-theme="light"] .yt-bridge-queue-card [style*="color:#fde68a"],
+  body[data-theme="light"] .bulk-delete-bar [style*="color:#fff"],
+  body[data-theme="light"] .bulk-delete-bar [style*="color:#fca5a5"] {
+    color: var(--ink-strong) !important;
+  }
+  body[data-theme="light"] .yt-unsynced-banner [style*="color:#fde68a"],
+  body[data-theme="light"] .yt-bridge-queue-card [style*="color:#fde68a"] {
+    color: var(--accent-warm) !important;
+  }
+  body[data-theme="light"] .bulk-delete-bar [style*="color:#fca5a5"] {
+    color: var(--accent-danger) !important;
+  }
+
+  /* 8. Accessibility: OS Reduced Motion Preference */
+  @media (prefers-reduced-motion: reduce) {
+    body::before,
+    body::after,
+    #hyuFxCanvas,
+    #scrollProgressRibbon,
+    .fx-parallax-stage {
+      display: none;
+    }
+    .fx-reveal-pending,
+    .fx-revealed {
+      opacity: 1;
+      transform: none;
+      transition: none;
+    }
+    *, *::before, *::after {
+      animation-duration: 0.01ms;
+      animation-iteration-count: 1;
+      scroll-behavior: auto;
+    }
   }
 }

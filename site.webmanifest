@@ -8,8 +8,8 @@
   "display": "standalone",
   "display_override": ["window-controls-overlay", "standalone"],
   "orientation": "any",
-  "background_color": "#121214",
-  "theme_color": "#121214",
+  "background_color": "#100F0F",
+  "theme_color": "#100F0F",
   "lang": "vi",
   "categories": ["entertainment", "books", "utilities"],
   "icons": [

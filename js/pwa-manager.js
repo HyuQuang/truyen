@@ -159,16 +159,16 @@
     }
 
     const swBadge = info.swState === 'ready'
-      ? '<span style="color:#86efac; font-weight:700;">● Sẵn sàng mở Offline</span>'
+      ? '<span style="color:var(--accent-success, #23a55a); font-weight:700;">● Sẵn sàng mở Offline</span>'
       : (info.swState === 'checking'
-          ? '<span style="color:#fcd34d; font-weight:700;">● Đang kích hoạt...</span>'
+          ? '<span style="color:var(--accent-warning, #d0a215); font-weight:700;">● Đang kích hoạt...</span>'
           : '<span style="color:var(--dc-text-muted);">○ Chỉ chạy qua HTTPS</span>');
 
     body.innerHTML = `
       <div style="display:flex; align-items:center; gap:14px; padding-right:32px; margin-bottom:14px;">
-        <img src="./icon-192.png" alt="Hyu Multiverse" style="width:56px; height:56px; border-radius:14px; border:1px solid rgba(255,255,255,0.14); flex-shrink:0;">
+        <img src="./icon-192.png" alt="Hyu Multiverse" style="width:56px; height:56px; border-radius:14px; border:1px solid var(--border-subtle); flex-shrink:0;">
         <div>
-          <div style="font-family:'Plus Jakarta Sans',sans-serif; font-size:1.3rem; font-weight:800; color:#fff;">
+          <div style="font-family:'Plus Jakarta Sans',sans-serif; font-size:1.3rem; font-weight:800; color:var(--ink-primary);">
             📲 Cài Đặt App Hyu Multiverse
           </div>
           <div style="font-size:0.82rem; color:var(--dc-text-sub); line-height:1.45;">
@@ -217,7 +217,7 @@
         <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
           <div style="font-size:0.78rem; color:var(--dc-text-sub); line-height:1.5;">
             <div>🛰️ Service Worker Offline: ${swBadge}</div>
-            <div>💾 Bộ nhớ IndexedDB: <strong style="color:#fff;">${idbOk ? 'Đã kích hoạt (không giới hạn)' : 'localStorage'}</strong> • Đã lưu <strong style="color:#86efac;">${aiSavedCount}</strong> kết quả AI</div>
+            <div>💾 Bộ nhớ IndexedDB: <strong style="color:var(--ink-primary);">${idbOk ? 'Đã kích hoạt (không giới hạn)' : 'localStorage'}</strong> • Đã lưu <strong style="color:var(--accent-success, #23a55a);">${aiSavedCount}</strong> kết quả AI</div>
           </div>
           <button type="button" class="modal-story-mini-btn" id="btnPwaCheckUpdate" onclick="HyuPWA.checkForAppUpdate()">
             🔄 Kiểm Tra Cập Nhật App
@@ -238,9 +238,9 @@
       if (!st) return;
       if (st.ready) {
         const sizeMb = st.size ? ` • ${(st.size / (1024 * 1024)).toFixed(1)} MB` : '';
-        target.innerHTML = `<span style="color:#86efac; font-weight:700;">● Đã sẵn sàng tải:</span> ${st.tag}${sizeMb}`;
+        target.innerHTML = `<span style="color:var(--accent-success, #23a55a); font-weight:700;">● Đã sẵn sàng tải:</span> ${st.tag}${sizeMb}`;
       } else if (st.notBuiltYet) {
-        target.innerHTML = `<span style="color:#fcd34d; font-weight:700;">⚙️ Chưa kích hoạt build APK trên GitHub Actions:</span> tạo file <code>.github/workflows/build-android-apk.yml</code> (1 lần duy nhất) để GitHub tự đóng gói file <code>HyuMultiverse.apk</code> → <a href="https://github.com/HyuQuang/truyen/blob/main/android-app/README.md" target="_blank" rel="noopener noreferrer" style="color:#a5b4fc; text-decoration:underline;">Xem hướng dẫn 15 giây ↗</a>`;
+        target.innerHTML = `<span style="color:var(--accent-warning, #d0a215); font-weight:700;">⚙️ Chưa kích hoạt build APK trên GitHub Actions:</span> tạo file <code>.github/workflows/build-android-apk.yml</code> (1 lần duy nhất) để GitHub tự đóng gói file <code>HyuMultiverse.apk</code> → <a href="https://github.com/HyuQuang/truyen/blob/main/android-app/README.md" target="_blank" rel="noopener noreferrer" style="color:var(--primary); text-decoration:underline;">Xem hướng dẫn 15 giây ↗</a>`;
       }
     };
     if (cachedApkReleaseInfo) {
@@ -295,12 +295,11 @@
       ['aiScannerModalOverlay', () => typeof closeAiScannerModal === 'function' && closeAiScannerModal()],
       ['modalVideoOverlay', () => typeof closeVideoModal === 'function' && closeVideoModal()],
       ['modalComicOverlay', () => typeof closeComicModal === 'function' && closeComicModal()],
-      ['ytHubOverlay', () => typeof closeYouTubeHub === 'function' && closeYouTubeHub()],
-      ['repoManagerOverlay', () => typeof closeRepoManagerModal === 'function' && closeRepoManagerModal()],
-      ['deleteReposOverlay', () => typeof closeDeleteReposModal === 'function' && closeDeleteReposModal()],
-      ['syncVideoOverlay', () => typeof closeSyncVideoModal === 'function' && closeSyncVideoModal()],
-      ['syncComicOverlay', () => typeof closeSyncComicModal === 'function' && closeSyncComicModal()],
-      ['createFavCatOverlay', () => typeof closeCreateFavCategoryModal === 'function' && closeCreateFavCategoryModal()]
+      ['syncVideoModalOverlay', () => typeof closeSyncVideoModal === 'function' && closeSyncVideoModal()],
+      ['repoManagerModal', () => typeof closeRepoManagerModal === 'function' && closeRepoManagerModal()],
+      ['deleteReposModal', () => typeof closeDeleteReposModal === 'function' && closeDeleteReposModal()],
+      ['syncComicModalOverlay', () => typeof closeSyncComicModal === 'function' && closeSyncComicModal()],
+      ['createFavCategoryModal', () => typeof closeCreateFavCategoryModal === 'function' && closeCreateFavCategoryModal()]
     ];
     for (const [id, closeFn] of modalClosers) {
       const el = document.getElementById(id);
@@ -311,7 +310,8 @@
     }
     const fxPop = document.getElementById('fxStudioPopout');
     if (fxPop && fxPop.classList.contains('active') && window.HyuFX) {
-      window.HyuFX.toggleStudio(false);
+      if (typeof window.HyuFX.closeStudio === 'function') window.HyuFX.closeStudio();
+      else if (typeof window.HyuFX.toggleStudio === 'function') window.HyuFX.toggleStudio(false);
       return true;
     }
     const chPop = document.getElementById('discordChannelPopout');
