@@ -27,13 +27,13 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/departure-mono@latest/index.css">
 
 <!-- 7-Layer Celestial Frosted Cinema CSS -->
-<link rel="stylesheet" href="./css/tokens.css?v=21">
-<link rel="stylesheet" href="./css/layout.css?v=21">
-<link rel="stylesheet" href="./css/components.css?v=21">
-<link rel="stylesheet" href="./css/views.css?v=21">
-<link rel="stylesheet" href="./css/modals.css?v=21">
-<link rel="stylesheet" href="./css/mobile.css?v=21">
-<link rel="stylesheet" href="./css/motion-fx.css?v=21">
+<link rel="stylesheet" href="./css/tokens.css?v=22">
+<link rel="stylesheet" href="./css/layout.css?v=22">
+<link rel="stylesheet" href="./css/components.css?v=22">
+<link rel="stylesheet" href="./css/views.css?v=22">
+<link rel="stylesheet" href="./css/modals.css?v=22">
+<link rel="stylesheet" href="./css/mobile.css?v=22">
+<link rel="stylesheet" href="./css/motion-fx.css?v=22">
 
 <!-- Firebase Realtime Database & Auth SDK (v9 compat) -->
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
@@ -364,6 +364,10 @@
         <button type="button" class="cinema-pill-btn" id="btnTopbarInstallApp" onclick="openPwaInstallModal()" title="Cài đặt App 1 chạm (PWA) hoặc Tải APK">
           <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
           <span>Cài app</span>
+        </button>
+        <button type="button" class="cinema-pill-btn cinema-3d-btn is-on" id="btnQuickSpatialToggle" onclick="HyuFX.toggleSpatial3D()" title="Spatial 3D Card đang BẬT (bấm để tắt)" aria-pressed="true">
+          <span class="cinema-3d-dot"></span>
+          <span>3D</span>
         </button>
         <button type="button" class="cinema-pill-btn cinema-icon-btn" id="btnQuickThemeToggle" onclick="HyuFX.toggleCinemaMode()" title="Đổi Sáng Kính Mờ / Tối Điện Ảnh" aria-label="Đổi Sáng Tối">
           <span id="quickThemeIcon">🌙</span>
@@ -1138,12 +1142,12 @@ Ta Thu Nhận Đồ Đệ Đều Là Khí Vận Chi Tử..."></textarea>
   <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 15l7-7 7 7"/></svg>
 </button>
 
-<script src="./js/idb-store.js?v=21"></script>
-<script src="./js/story-extractor.js?v=21"></script>
-<script src="./js/ai-story-scanner.js?v=21"></script>
-<script src="./js/yt-bridge.js?v=21"></script>
-<script src="./js/app.js?v=21"></script>
-<script src="./js/fx-engine.js?v=21"></script>
-<script src="./js/pwa-manager.js?v=21"></script>
+<script src="./js/idb-store.js?v=22"></script>
+<script src="./js/story-extractor.js?v=22"></script>
+<script src="./js/ai-story-scanner.js?v=22"></script>
+<script src="./js/yt-bridge.js?v=22"></script>
+<script src="./js/app.js?v=22"></script>
+<script src="./js/fx-engine.js?v=22"></script>
+<script src="./js/pwa-manager.js?v=22"></script>
 </body>
 </html>

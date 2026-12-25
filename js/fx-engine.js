@@ -491,7 +491,9 @@
   let cardRevealObserver = null;
   function observeNewCards(rootEl) {
     if (!rootEl) return;
-    const cards = rootEl.querySelectorAll('.card:not([data-fx-bound]), .comic-card:not([data-fx-bound]), .portal-card:not([data-fx-bound])');
+    const cards = rootEl.querySelectorAll(
+      '.card:not([data-fx-bound]), .comic-card:not([data-fx-bound]), .portal-card:not([data-fx-bound]), .cinema-media-card:not([data-fx-bound]), .cinema-top-card:not([data-fx-bound]), .story-hub-card:not([data-fx-bound])'
+    );
     if (cards.length === 0) return;
 
     if (!prefs.scrollMotion || typeof IntersectionObserver === 'undefined') {
@@ -513,10 +515,10 @@
           el.style.transitionDelay = `${Math.min(idx * 28, 160)}ms`;
           el.classList.remove('fx-reveal-pending');
           el.classList.add('fx-revealed');
-          setTimeout(() => { el.style.transitionDelay = ''; }, 500);
+          setTimeout(() => { el.style.transitionDelay = ''; }, 520);
           idx++;
         });
-      }, { rootMargin: '60px 0px', threshold: 0.04 });
+      }, { rootMargin: '60px 0px', threshold: 0.06 });
     }
 
     cards.forEach((c, i) => {
@@ -531,12 +533,177 @@
     });
   }
 
-  // ---- Cursor Spotlight & Micro 3D Tilt (rAF-throttled + cached rect — zero mousemove layout thrashing!) ----
-  let activeTiltCard = null;
+  // ---- SpatialVideoCard 3D Spring Perspective Engine (stiffness: 260, damping: 24, ±6deg, Z-depth + Optical Glare) ----
+  const SPATIAL_SELECTOR = '.card, .comic-card, .cinema-media-card, .cinema-top-card, .story-hub-card, .cinema-topic-card, .portal-card';
+  const SPRING_STIFFNESS = 260;
+  const SPRING_DAMPING = 24;
+  const MAX_TILT_DEG = 6;
+  const isTouchDevice = Boolean(
+    (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+    (navigator.maxTouchPoints > 0 && !(window.matchMedia && window.matchMedia('(pointer: fine)').matches))
+  );
+
+  const activeSpatialCards = new Map(); // stageEl -> SpringState
+  let currentHoveredSpatialEl = null;
+  let currentHoveredSpatialCard = null;
+  let spatialRafId = null;
+  let spatialLastTs = 0;
   let cachedSpotlightCard = null;
   let cachedSpotlightRect = null;
   let pendingMouseEvent = null;
   let mouseRafPending = false;
+
+  function resolveSpatialStage(card) {
+    if (!card) return null;
+    if (card.classList.contains('cinema-media-card')) {
+      return card.querySelector('.cinema-media-art') || card;
+    }
+    if (card.classList.contains('cinema-top-card')) {
+      return card.querySelector('.cinema-top-frame') || card;
+    }
+    return card;
+  }
+
+  function ensureSpatialState(stageEl, cardEl) {
+    let st = activeSpatialCards.get(stageEl);
+    if (!st) {
+      st = {
+        cardEl,
+        rx: 0, ry: 0, vx: 0, vy: 0,
+        tx: 0, ty: 0,
+        lift: 0, vLift: 0, tLift: 0,
+        gx: 50, gy: 50, tgx: 50, tgy: 50,
+        go: 0, tgo: 0,
+        hovered: false
+      };
+      activeSpatialCards.set(stageEl, st);
+    }
+    return st;
+  }
+
+  function releaseSpatialCard(stageEl) {
+    if (!stageEl) return;
+    const st = activeSpatialCards.get(stageEl);
+    if (!st) return;
+    st.hovered = false;
+    st.tx = 0;
+    st.ty = 0;
+    st.tLift = 0;
+    st.tgo = 0;
+    stageEl.classList.remove('is-spatial-active');
+    if (st.cardEl && st.cardEl !== stageEl) st.cardEl.classList.remove('is-spatial-active');
+    startSpatialLoop();
+  }
+
+  function releaseAllSpatialCards(immediate = false) {
+    currentHoveredSpatialEl = null;
+    currentHoveredSpatialCard = null;
+    cachedSpotlightCard = null;
+    cachedSpotlightRect = null;
+    if (immediate) {
+      activeSpatialCards.forEach((st, el) => {
+        el.style.transform = '';
+        el.style.removeProperty('--sgx');
+        el.style.removeProperty('--sgy');
+        el.style.removeProperty('--sgo');
+        el.classList.remove('is-spatial-tilting', 'is-spatial-active');
+        if (st.cardEl && st.cardEl !== el) st.cardEl.classList.remove('is-spatial-active');
+      });
+      activeSpatialCards.clear();
+      if (spatialRafId) {
+        cancelAnimationFrame(spatialRafId);
+        spatialRafId = null;
+      }
+      return;
+    }
+    activeSpatialCards.forEach((_, el) => releaseSpatialCard(el));
+  }
+
+  function tickSpatialSprings(ts) {
+    if (isTabHidden || !prefs.spotlight || isTouchDevice || reducedMotion) {
+      releaseAllSpatialCards(true);
+      return;
+    }
+    const rawDt = spatialLastTs
+      ? Math.min(0.1, Math.max(0.008, (ts - spatialLastTs) / 1000))
+      : 0.016;
+    spatialLastTs = ts;
+    const subSteps = Math.min(6, Math.max(1, Math.ceil(rawDt / 0.016)));
+    const dt = rawDt / subSteps;
+
+    let anyMoving = false;
+    const toRemove = [];
+
+    activeSpatialCards.forEach((st, el) => {
+      if (!el.isConnected) {
+        toRemove.push(el);
+        return;
+      }
+      // Sub-stepped semi-implicit Euler damped spring (Framer Motion stiffness:260, damping:24 — framerate independent!)
+      for (let s = 0; s < subSteps; s++) {
+        const ax = SPRING_STIFFNESS * (st.tx - st.rx) - SPRING_DAMPING * st.vx;
+        const ay = SPRING_STIFFNESS * (st.ty - st.ry) - SPRING_DAMPING * st.vy;
+        const al = SPRING_STIFFNESS * (st.tLift - st.lift) - SPRING_DAMPING * st.vLift;
+
+        st.vx += ax * dt;
+        st.vy += ay * dt;
+        st.vLift += al * dt;
+
+        st.rx += st.vx * dt;
+        st.ry += st.vy * dt;
+        st.lift += st.vLift * dt;
+      }
+
+      // Smooth glare tracking & opacity decay
+      const gLerp = Math.min(1, rawDt * 15);
+      st.gx += (st.tgx - st.gx) * gLerp;
+      st.gy += (st.tgy - st.gy) * gLerp;
+      st.go += (st.tgo - st.go) * Math.min(1, rawDt * (st.tgo === 0 ? 16 : 14));
+
+      el.classList.add('is-spatial-tilting');
+      el.style.transform = `perspective(1000px) rotateX(${st.rx.toFixed(3)}deg) rotateY(${st.ry.toFixed(3)}deg) translate3d(0, ${st.lift.toFixed(2)}px, 0)`;
+      el.style.setProperty('--sgx', `${st.gx.toFixed(1)}%`);
+      el.style.setProperty('--sgy', `${st.gy.toFixed(1)}%`);
+      el.style.setProperty('--sgo', st.go.toFixed(3));
+
+      const settled = !st.hovered &&
+        Math.abs(st.rx) < 0.035 && Math.abs(st.ry) < 0.035 &&
+        Math.abs(st.vx) < 0.25 && Math.abs(st.vy) < 0.25 &&
+        Math.abs(st.lift) < 0.08 && Math.abs(st.vLift) < 0.3 &&
+        st.go < 0.02;
+
+      if (settled) {
+        toRemove.push(el);
+      } else {
+        anyMoving = true;
+      }
+    });
+
+    for (let i = 0; i < toRemove.length; i++) {
+      const el = toRemove[i];
+      const st = activeSpatialCards.get(el);
+      el.style.transform = '';
+      el.style.removeProperty('--sgx');
+      el.style.removeProperty('--sgy');
+      el.style.removeProperty('--sgo');
+      el.classList.remove('is-spatial-tilting', 'is-spatial-active');
+      if (st && st.cardEl && st.cardEl !== el) st.cardEl.classList.remove('is-spatial-active');
+      activeSpatialCards.delete(el);
+    }
+
+    if (anyMoving && activeSpatialCards.size > 0) {
+      spatialRafId = requestAnimationFrame(tickSpatialSprings);
+    } else {
+      spatialRafId = null;
+      spatialLastTs = 0;
+    }
+  }
+
+  function startSpatialLoop() {
+    if (spatialRafId || activeSpatialCards.size === 0) return;
+    spatialLastTs = 0;
+    spatialRafId = requestAnimationFrame(tickSpatialSprings);
+  }
 
   function processMouseMoveFrame() {
     mouseRafPending = false;
@@ -550,33 +717,50 @@
     mouseY = e.clientY;
     if (prefs.cursorTrail) spawnTrailDot(e.clientX, e.clientY);
 
-    if (!prefs.spotlight) return;
-    const card = e.target && e.target.closest && e.target.closest('.card, .comic-card, .portal-card');
+    if (!prefs.spotlight || isTouchDevice || reducedMotion) return;
+
+    const card = e.target && e.target.closest && e.target.closest(SPATIAL_SELECTOR);
     if (card) {
+      const stageEl = resolveSpatialStage(card);
+      if (currentHoveredSpatialEl && currentHoveredSpatialEl !== stageEl) {
+        releaseSpatialCard(currentHoveredSpatialEl);
+      }
       if (card !== cachedSpotlightCard || !cachedSpotlightRect) {
         cachedSpotlightCard = card;
-        cachedSpotlightRect = card.getBoundingClientRect();
+        cachedSpotlightRect = stageEl.getBoundingClientRect();
       }
       const rect = cachedSpotlightRect;
-      const rx = e.clientX - rect.left;
-      const ry = e.clientY - rect.top;
-      card.style.setProperty('--mx', `${rx.toFixed(0)}px`);
-      card.style.setProperty('--my', `${ry.toFixed(0)}px`);
+      const rxPx = e.clientX - rect.left;
+      const ryPx = e.clientY - rect.top;
+      card.style.setProperty('--mx', `${rxPx.toFixed(0)}px`);
+      card.style.setProperty('--my', `${ryPx.toFixed(0)}px`);
 
-      // Subtle 2.2° 3D tilt ONLY on Portal cards for tactile luxury without dizzy scrolling
-      if (card.classList.contains('portal-card') && prefs.scrollMotion) {
-        const nx = (rx / Math.max(1, rect.width) - 0.5) * 2;
-        const ny = (ry / Math.max(1, rect.height) - 0.5) * 2;
-        card.style.transform = `perspective(700px) rotateX(${(-ny * 2.4).toFixed(2)}deg) rotateY(${(nx * 2.4).toFixed(2)}deg) translateY(-3px)`;
-        activeTiltCard = card;
-      }
-    } else {
+      // Normalized offset in [-0.5, +0.5] relative to card center
+      const px = Math.max(-0.5, Math.min(0.5, rxPx / Math.max(1, rect.width) - 0.5));
+      const py = Math.max(-0.5, Math.min(0.5, ryPx / Math.max(1, rect.height) - 0.5));
+      const maxDeg = card.classList.contains('cinema-topic-card') ? 4.8 : MAX_TILT_DEG;
+
+      const st = ensureSpatialState(stageEl, card);
+      st.hovered = true;
+      st.tx = Math.max(-maxDeg, Math.min(maxDeg, -py * (maxDeg * 2)));
+      st.ty = Math.max(-maxDeg, Math.min(maxDeg, px * (maxDeg * 2)));
+      st.tLift = -5;
+      // Counter-moving optical glare across card plane
+      st.tgx = (0.5 - px) * 100;
+      st.tgy = (0.5 - py) * 100;
+      st.tgo = 1;
+
+      stageEl.classList.add('is-spatial-tilting', 'is-spatial-active');
+      if (card !== stageEl) card.classList.add('is-spatial-active');
+      currentHoveredSpatialEl = stageEl;
+      currentHoveredSpatialCard = card;
+      startSpatialLoop();
+    } else if (currentHoveredSpatialEl) {
+      releaseSpatialCard(currentHoveredSpatialEl);
+      currentHoveredSpatialEl = null;
+      currentHoveredSpatialCard = null;
       cachedSpotlightCard = null;
       cachedSpotlightRect = null;
-      if (activeTiltCard) {
-        activeTiltCard.style.transform = '';
-        activeTiltCard = null;
-      }
     }
   }
 
@@ -616,6 +800,15 @@
     }
   }
 
+  function syncQuickSpatialToggle() {
+    const btn = document.getElementById('btnQuickSpatialToggle');
+    if (!btn) return;
+    const isOn = Boolean(prefs.spotlight && !reducedMotion && !isTouchDevice);
+    btn.classList.toggle('is-on', isOn);
+    btn.setAttribute('aria-pressed', String(isOn));
+    btn.title = isOn ? 'Spatial 3D Card đang BẬT (bấm để tắt)' : 'Spatial 3D Card đang TẮT (bấm để bật)';
+  }
+
   function applyPrefsToDom() {
     const activeTheme = VALID_THEMES.has(prefs.theme) ? prefs.theme : 'cinema-light';
     prefs.theme = activeTheme;
@@ -623,10 +816,15 @@
     document.body.dataset.loader = prefs.loaderStyle || 'arc';
     document.body.classList.toggle('fx-no-scroll', !prefs.scrollMotion);
     document.body.classList.toggle('fx-no-spotlight', !prefs.spotlight);
+    document.body.classList.toggle('fx-touch-device', isTouchDevice);
+    if (!prefs.spotlight) {
+      releaseAllSpatialCards(true);
+    }
 
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) metaTheme.setAttribute('content', THEME_META_COLORS[activeTheme] || '#EEF1FB');
     syncQuickThemeIcons(activeTheme);
+    syncQuickSpatialToggle();
 
     if (window.HyuAndroidBridge && typeof window.HyuAndroidBridge.setSystemTheme === 'function') {
       try { window.HyuAndroidBridge.setSystemTheme(activeTheme); } catch (e) {}
@@ -643,6 +841,19 @@
       ensureLoopRunning();
     }
     syncFxStudioUi();
+  }
+
+  function toggleSpatial3D() {
+    prefs.spotlight = !prefs.spotlight;
+    savePrefs();
+    applyPrefsToDom();
+    if (typeof window.showToast === 'function') {
+      window.showToast(
+        prefs.spotlight ? 'Đã bật hiệu ứng Spatial 3D Card' : 'Đã tắt hiệu ứng Spatial 3D Card',
+        prefs.spotlight ? '🧊' : '⏹️'
+      );
+    }
+    return prefs.spotlight;
   }
 
   function toggleCinemaMode() {
@@ -718,7 +929,7 @@
             <input type="checkbox" id="fxToggleClick" onchange="HyuFX.setPref('clickSparks', this.checked)">
           </label>
           <label class="fx-toggle-row">
-            <span>Viền sáng theo chuột &amp; 3D Tilt</span>
+            <span>Thẻ Video 3D Tilt &amp; Phản Quang (Spatial Card)</span>
             <input type="checkbox" id="fxToggleSpotlight" onchange="HyuFX.setPref('spotlight', this.checked)">
           </label>
           <label class="fx-toggle-row">
@@ -786,9 +997,10 @@
       }
     });
 
-    const isCoarsePointer = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-    if (!isCoarsePointer) {
+    if (!isTouchDevice && !reducedMotion) {
       window.addEventListener('mousemove', handleDelegatedMouseMove, { passive: true });
+      document.addEventListener('mouseleave', () => releaseAllSpatialCards(false), { passive: true });
+      window.addEventListener('blur', () => releaseAllSpatialCards(false), { passive: true });
     }
     window.addEventListener('mousedown', (e) => {
       if (e.button === 0) spawnClickBurst(e.clientX, e.clientY);
@@ -801,6 +1013,14 @@
     }, { passive: true });
 
     window.addEventListener('scroll', () => {
+      cachedSpotlightCard = null;
+      cachedSpotlightRect = null;
+      if (currentHoveredSpatialEl) {
+        const under = document.elementFromPoint(mouseX, mouseY);
+        if (!under || !currentHoveredSpatialCard || !currentHoveredSpatialCard.contains(under)) {
+          releaseAllSpatialCards(false);
+        }
+      }
       if (!scrollRafPending) {
         scrollRafPending = true;
         requestAnimationFrame(updateScrollDrivenMotion);
@@ -831,6 +1051,7 @@
       applyPrefsToDom();
     },
     toggleCinemaMode,
+    toggleSpatial3D,
     setLoaderStyle(style) {
       prefs.loaderStyle = style;
       savePrefs();

@@ -124,15 +124,15 @@
     display: none;
   }
 
-  /* 5. Staggered GPU Card Entrance */
+  /* 5. Staggered GPU Card Entrance (Spatial Reveal & Scale) */
   .fx-reveal-pending {
-    opacity: 0;
-    transform: translate3d(0, 16px, 0) scale(0.985);
+    opacity: 0.36;
+    transform: translate3d(0, 20px, 0) scale(0.96);
   }
   .fx-revealed {
     opacity: 1;
-    transition: opacity var(--dur-normal) var(--ease-out),
-                transform 360ms var(--ease-out),
+    transition: opacity 420ms var(--ease-out),
+                transform 450ms var(--ease-out),
                 border-color var(--dur-fast) var(--ease-out),
                 box-shadow var(--dur-fast) var(--ease-out);
   }
@@ -141,28 +141,212 @@
     transform: none;
   }
 
-  /* 6. Theme-Aware Cursor Spotlight Border Sheen */
-  body:not(.fx-no-spotlight) .card::after,
-  body:not(.fx-no-spotlight) .comic-card::after,
-  body:not(.fx-no-spotlight) .portal-card::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    pointer-events: none;
-    opacity: 0;
-    background: radial-gradient(
-      260px circle at var(--mx, 50%) var(--my, 50%),
-      var(--spotlight-color),
-      transparent 65%
-    );
-    transition: opacity var(--dur-fast) var(--ease-out);
-    z-index: 3;
+  /* 6. SpatialVideoCard 3D Perspective, Optical Glare & Z-Depth Layering (Desktop Fine Pointers Only) */
+  .cinema-3d-btn {
+    padding: 0 10px;
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    gap: 5px;
   }
-  body:not(.fx-no-spotlight) .card:hover::after,
-  body:not(.fx-no-spotlight) .comic-card:hover::after,
-  body:not(.fx-no-spotlight) .portal-card:hover::after {
-    opacity: 1;
+  .cinema-3d-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--ink-muted);
+    transition: background-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+  }
+  .cinema-3d-btn.is-on {
+    border-color: var(--accent-primary-border);
+    color: var(--accent-primary);
+  }
+  .cinema-3d-btn.is-on .cinema-3d-dot {
+    background: var(--accent-primary);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+
+  @media (pointer: coarse), (max-width: 900px) {
+    .cinema-3d-btn {
+      display: none !important;
+    }
+  }
+
+  /* Gate Spatial 3D Tilt & Z-Depth strictly on non-touch fine-pointer desktops (body:not(.fx-touch-device)) */
+  @media (min-width: 901px) {
+    /* Promote to 3D preserve-3d compositor layer strictly while tilting/settling (0 idle VRAM overhead) */
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .is-spatial-tilting {
+      transform-style: preserve-3d;
+      will-change: transform;
+      transition: border-color var(--dur-fast) var(--ease-out),
+                  box-shadow var(--dur-normal) var(--ease-out) !important;
+    }
+
+    /* Keep rounded thumbnail clipping razor-sharp while allowing true Z-extrusion */
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .card.is-spatial-tilting {
+      overflow: visible;
+    }
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .card.is-spatial-tilting .thumb-wrap {
+      overflow: visible;
+      transform-style: preserve-3d;
+      border-radius: 19px 19px 0 0;
+    }
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .card.is-spatial-tilting .thumb-wrap img,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .card.is-spatial-tilting .thumb-wrap .thumb-gradient,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .card.is-spatial-tilting .play-hover-overlay {
+      border-radius: 19px 19px 0 0;
+    }
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .card.is-spatial-tilting:hover .thumb-wrap img {
+      transform: none;
+    }
+
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .comic-card.is-spatial-tilting {
+      overflow: visible;
+    }
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .comic-card.is-spatial-tilting .comic-poster-box {
+      overflow: visible;
+      transform-style: preserve-3d;
+      border-radius: 19px 19px 0 0;
+    }
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .comic-card.is-spatial-tilting .comic-poster-img,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .comic-card.is-spatial-tilting .comic-gradient {
+      border-radius: 19px 19px 0 0;
+    }
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .comic-card.is-spatial-tilting .comic-status-pill {
+      border-radius: 19px 0 12px 0;
+    }
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .comic-card.is-spatial-tilting:hover .comic-poster-img {
+      transform: none;
+    }
+
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .cinema-media-art.is-spatial-tilting {
+      overflow: visible;
+      transform-style: preserve-3d;
+    }
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .cinema-media-art.is-spatial-tilting img,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .cinema-media-art.is-spatial-tilting .cinema-media-play {
+      border-radius: 18px;
+    }
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .cinema-media-art.is-spatial-tilting .cinema-top-pill {
+      border-radius: 18px 0 12px 0;
+    }
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .cinema-media-card:hover .cinema-media-art.is-spatial-tilting img {
+      transform: none;
+    }
+
+    /* Counter-moving optical glare sheen on thumbnail / artwork plane */
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .card .thumb-wrap::after,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .comic-card .comic-poster-box::after,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .cinema-media-art::after,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .cinema-top-art::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      z-index: 2;
+      opacity: var(--sgo, 0);
+      background: radial-gradient(
+        240px circle at var(--sgx, 50%) var(--sgy, 50%),
+        rgba(255, 255, 255, 0.26) 0%,
+        rgba(255, 255, 255, 0.08) 42%,
+        transparent 72%
+      );
+      transition: opacity 180ms ease;
+    }
+    body[data-theme="cinema-dark"]:not(.fx-no-spotlight):not(.fx-touch-device) .card .thumb-wrap::after,
+    body[data-theme="cinema-dark"]:not(.fx-no-spotlight):not(.fx-touch-device) .comic-card .comic-poster-box::after,
+    body[data-theme="cinema-dark"]:not(.fx-no-spotlight):not(.fx-touch-device) .cinema-media-art::after,
+    body[data-theme="cinema-dark"]:not(.fx-no-spotlight):not(.fx-touch-device) .cinema-top-art::after,
+    body[data-theme="onyx"]:not(.fx-no-spotlight):not(.fx-touch-device) .card .thumb-wrap::after,
+    body[data-theme="midnight"]:not(.fx-no-spotlight):not(.fx-touch-device) .card .thumb-wrap::after {
+      background: radial-gradient(
+        240px circle at var(--sgx, 50%) var(--sgy, 50%),
+        rgba(255, 255, 255, 0.16) 0%,
+        rgba(255, 255, 255, 0.06) 40%,
+        transparent 72%
+      );
+    }
+
+    /* True Z-Depth Layer Separation (translateZ 18px–24px) on hover */
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .card .duration-pill,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .card .rank-badge,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .card .live-badge-floating,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .card .ai-scanned-pill,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .card .yt-unsynced-pill,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .card .fav-btn,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .card .card-del-btn,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .card .play-circle,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .comic-card .comic-status-pill,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .comic-card .comic-chap-badge,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .comic-card .comic-update-time,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .comic-card .fav-btn,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .cinema-media-art .cinema-corner-badge,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .cinema-media-art .cinema-top-pill,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .cinema-media-art .cinema-media-play-orb {
+      transition: transform 240ms var(--ease-out),
+                  opacity var(--dur-fast) var(--ease-out),
+                  background-color var(--dur-fast) var(--ease-out);
+    }
+
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .card.is-spatial-active .duration-pill,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .card.is-spatial-active .rank-badge,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .card.is-spatial-active .live-badge-floating,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .comic-card.is-spatial-active .comic-status-pill,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .comic-card.is-spatial-active .comic-chap-badge,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .comic-card.is-spatial-active .comic-update-time,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .cinema-media-art.is-spatial-active .cinema-corner-badge,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .cinema-media-art.is-spatial-active .cinema-top-pill {
+      transform: translateZ(18px);
+    }
+
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .card.is-spatial-active .fav-btn,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .card.is-spatial-active .card-del-btn,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .card.is-spatial-active .ai-scanned-pill,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .card.is-spatial-active .yt-unsynced-pill,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .comic-card.is-spatial-active .fav-btn,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .comic-card.is-spatial-active .card-del-btn {
+      transform: translateZ(20px);
+    }
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .card.is-spatial-active .fav-btn:hover,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .card.is-spatial-active .card-del-btn:hover,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .comic-card.is-spatial-active .fav-btn:hover,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .comic-card.is-spatial-active .card-del-btn:hover {
+      transform: translateZ(22px) scale(1.1);
+    }
+
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .card.is-spatial-active .play-hover-overlay,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .cinema-media-art.is-spatial-active .cinema-media-play {
+      transform-style: preserve-3d;
+    }
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .card.is-spatial-active .play-circle,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .cinema-media-art.is-spatial-active .cinema-media-play-orb {
+      transform: translateZ(24px) scale(1);
+    }
+
+    /* Theme-Aware Cursor Spotlight Border Sheen on Full Card */
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .card::after,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .comic-card::after,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .portal-card::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(
+        260px circle at var(--mx, 50%) var(--my, 50%),
+        var(--spotlight-color),
+        transparent 65%
+      );
+      transition: opacity var(--dur-fast) var(--ease-out);
+      z-index: 3;
+    }
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .card:hover::after,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .comic-card:hover::after,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .portal-card:hover::after {
+      opacity: 1;
+    }
   }
 
   /* 7. Light-Theme Contrast Safeguards (cinema-light DEFAULT + light Warm Paper)

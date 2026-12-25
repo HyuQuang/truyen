@@ -119,8 +119,8 @@
   .cinema-brand {
     display: inline-flex;
     align-items: center;
-    gap: 10px;
-    font: 800 19px/1.2 var(--font-display);
+    gap: 8px;
+    font: 800 18px/1.2 var(--font-display);
     letter-spacing: -0.03em;
     flex-shrink: 0;
     cursor: pointer;
@@ -161,17 +161,17 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 2px;
+    gap: 4px;
     flex: 1;
     min-width: 0;
-    padding: 0 8px;
+    padding: 0 10px;
   }
   .cinema-nav-link {
     position: relative;
     height: 38px;
-    padding: 0 10px;
+    padding: 0 9px;
     border-radius: var(--radius-pill);
-    font-size: 0.855rem;
+    font-size: 0.84rem;
     font-weight: 600;
     color: var(--ink-secondary);
     display: inline-flex;
@@ -386,7 +386,7 @@
   .cinema-header-actions {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     flex-shrink: 0;
   }
 
@@ -394,7 +394,7 @@
     position: relative;
     display: flex;
     align-items: center;
-    width: 166px;
+    width: 138px;
     height: 40px;
     border-radius: var(--radius-pill);
     background: var(--bg-input);
@@ -405,7 +405,7 @@
                 box-shadow var(--dur-fast) var(--ease-out);
   }
   .dc-topbar-search-wrap:focus-within {
-    width: 235px;
+    width: 215px;
     border-color: var(--accent-primary);
     background: var(--bg-surface);
     box-shadow: 0 0 0 3px var(--accent-soft);
@@ -435,7 +435,7 @@
 
   .cinema-pill-btn {
     height: 40px;
-    padding: 0 13px;
+    padding: 0 11px;
     border-radius: var(--radius-pill);
     background: var(--glass-hi);
     border: 1px solid var(--border-subtle);
