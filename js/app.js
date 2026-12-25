@@ -1236,15 +1236,48 @@ function renderHomePage() {
       }).join('')}</div>`
     : '';
 
-  // Build dynamic Dimension Portal cards for ALL builtin + custom repos
+  // Build dynamic MyDocs-style Layered Folder Portal cards for ALL builtin + custom repos
+  let totalAiScannedVids = 0;
+  let totalAiVerifiedVids = 0;
+  const repoProgressStats = [];
+
   const portalCardsHtml = repoKeys.map(key => {
     const m = repoMeta[key];
+    const data = getRepoData(key);
     const count = repoCounts[key] || 0;
     const unit = m.unit || (m.type === 'comic' ? 'truyện' : 'video');
-    const accent = m.accent || (m.type === 'comic' ? '#10b981' : '#38bdf8');
+    const accent = m.accent || (m.type === 'comic' ? '#10b981' : '#5865f2');
     const ytBadge = (m.type === 'video' && m.youtubePlaylistId)
       ? `<span style="font-size:0.68rem; color:#fca5a5; background:rgba(239,68,68,0.14); border:1px solid rgba(239,68,68,0.3); padding:2px 7px; border-radius:99px; white-space:nowrap;">📺 YT</span>`
       : '';
+
+    let pct = 0;
+    let progressLabel = '';
+    if (m.type === 'video') {
+      let scannedInRepo = 0;
+      let verifiedInRepo = 0;
+      if (window.HyuAiScanner) {
+        data.forEach(v => {
+          const id = v && v.vid_id;
+          if (!id) return;
+          if (window.HyuAiScanner.isVideoAlreadyScanned(id)) {
+            scannedInRepo++;
+            const ent = window.HyuAiScanner.getCachedResult ? window.HyuAiScanner.getCachedResult(id) : null;
+            if (ent && ent.verified && ent.title) verifiedInRepo++;
+          }
+        });
+      }
+      totalAiScannedVids += scannedInRepo;
+      totalAiVerifiedVids += verifiedInRepo;
+      pct = count > 0 ? Math.min(100, Math.round((scannedInRepo / count) * 100)) : 0;
+      progressLabel = `AI nhận diện ${scannedInRepo.toLocaleString('vi-VN')}/${count.toLocaleString('vi-VN')} (${pct}%)`;
+      repoProgressStats.push({ key, name: m.name, icon: m.icon || '🎬', accent, count, scanned: scannedInRepo, pct });
+    } else {
+      const doneCnt = data.filter(c => c && c.status === 'Đã hoàn thành').length;
+      pct = count > 0 ? Math.min(100, Math.round((doneCnt / count) * 100)) : 0;
+      progressLabel = `${count.toLocaleString('vi-VN')} bộ • ${doneCnt} hoàn thành`;
+    }
+
     return `
       <div class="portal-card" style="--portal-accent:${escapeAttr(accent)};" onclick="switchRepo('${escapeAttr(key)}')">
         <div>
@@ -1257,6 +1290,15 @@ function renderHomePage() {
           </div>
           <h3 class="portal-card-name" style="margin-top:14px;">${escapeHtml(m.name)}</h3>
           <p class="portal-card-desc">${escapeHtml(m.desc || m.sub || 'Kho lưu trữ nội dung cá nhân.')}</p>
+          <div class="portal-card-progress-wrap">
+            <div class="portal-card-progress-meta">
+              <span>${escapeHtml(progressLabel)}</span>
+              <strong>${pct}%</strong>
+            </div>
+            <div class="portal-card-progress-track">
+              <div class="portal-card-progress-fill" style="width:${pct}%;"></div>
+            </div>
+          </div>
         </div>
         <div class="portal-card-btn">
           <span>Bước Vào Kho</span>
@@ -1269,6 +1311,79 @@ function renderHomePage() {
       </div>
     `;
   }).join('');
+
+  // Zenith Circular Progress Ring Dashboard (Inspired by Reference #1, #2, #5, #6)
+  const overallAiPct = totalVideos > 0 ? Math.min(100, Math.round((totalAiScannedVids / totalVideos) * 100)) : 0;
+  const ringCircumference = 2 * Math.PI * 46; // r=46 => ~289.03
+  const ringOffset = (ringCircumference * (1 - overallAiPct / 100)).toFixed(2);
+  const topProgressRows = repoProgressStats
+    .slice()
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 4)
+    .map(r => `
+      <button type="button" class="zenith-bar-row" onclick="openStoryHubForRepo('${escapeAttr(r.key)}')" title="Mở Kho Truyện riêng của ${escapeAttr(r.name)}">
+        <div class="zenith-bar-top">
+          <span class="zenith-bar-name">${escapeHtml(r.icon)} ${escapeHtml(r.name)}</span>
+          <span class="zenith-bar-pct">${r.pct}%</span>
+        </div>
+        <div class="zenith-bar-track">
+          <div class="zenith-bar-fill" style="width:${r.pct}%; background:${escapeAttr(r.accent)};"></div>
+        </div>
+      </button>
+    `).join('');
+
+  const zenithDashboardHtml = `
+    <section class="zenith-dash-card" id="zenithDashboardCard">
+      <div class="zenith-dash-left">
+        <div class="zenith-ring-wrap" onclick="openAiScannerModal()" title="Bấm để mở AI Quét Tên Truyện">
+          <svg class="zenith-ring-svg" viewBox="0 0 112 112" aria-hidden="true">
+            <defs>
+              <linearGradient id="zenithRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#5865f2"/>
+                <stop offset="55%" stop-color="#8f44fd"/>
+                <stop offset="100%" stop-color="#38bdf8"/>
+              </linearGradient>
+            </defs>
+            <circle class="zenith-ring-bg" cx="56" cy="56" r="46"></circle>
+            <circle class="zenith-ring-fg" cx="56" cy="56" r="46" stroke="url(#zenithRingGrad)" stroke-dasharray="${ringCircumference.toFixed(2)}" stroke-dashoffset="${ringOffset}"></circle>
+          </svg>
+          <div class="zenith-ring-center">
+            <strong id="zenithAiPctValue">${overallAiPct}%</strong>
+            <span>AI QUÉT</span>
+          </div>
+        </div>
+        <div class="zenith-ring-meta">
+          <div class="zenith-kicker">TIẾN ĐỘ PHÂN TÍCH HỆ THỐNG</div>
+          <h3>${totalAiScannedVids.toLocaleString('vi-VN')} / ${totalVideos.toLocaleString('vi-VN')} video đã quét</h3>
+          <p>Xác thực <strong>${totalAiVerifiedVids.toLocaleString('vi-VN')}</strong> tên truyện thật • <strong>${getTotalFavoritesCount()}</strong> mục yêu thích đã ghim</p>
+          <div class="zenith-quick-dock">
+            <button type="button" class="zenith-qa-btn" onclick="openYouTubeHub()" title="Đồng Bộ YouTube">
+              <span class="zenith-qa-circle">📺</span>
+              <span>YouTube</span>
+            </button>
+            <button type="button" class="zenith-qa-btn" onclick="openAiScannerModal()" title="AI Quét Tên Truyện">
+              <span class="zenith-qa-circle">🤖</span>
+              <span>Quét AI</span>
+            </button>
+            <button type="button" class="zenith-qa-btn" onclick="openStoryHubForRepo('all')" title="Mở Kho Tổng Hợp Truyện">
+              <span class="zenith-qa-circle">📖</span>
+              <span>Kho Truyện</span>
+            </button>
+            <button type="button" class="zenith-qa-btn" onclick="openPwaInstallModal()" title="Cài đặt App / Tải APK">
+              <span class="zenith-qa-circle">📲</span>
+              <span>Cài App</span>
+            </button>
+          </div>
+        </div>
+      </div>
+      <div class="zenith-dash-right">
+        <div class="zenith-kicker" style="margin-bottom:8px;">TIẾN ĐỘ THEO KHO VIDEO (CHẠM ĐỂ MỞ KHO TRUYỆN RIÊNG)</div>
+        <div class="zenith-bars-list">
+          ${topProgressRows || '<div style="font-size:0.8rem; color:var(--dc-text-muted);">Chưa có kho video nào.</div>'}
+        </div>
+      </div>
+    </section>
+  `;
 
   const ytStatusLabel = currentAuthUser ? 'YouTube Ready 📺' : (cloudPermissionError ? 'Local Mode 💾' : 'Online ☁️');
   const ytStatusColor = currentAuthUser ? '#10b981' : (cloudPermissionError ? '#f59e0b' : '#10b981');
@@ -1320,6 +1435,9 @@ function renderHomePage() {
           </button>
         </div>
       </div>
+
+      <!-- ZENITH CIRCULAR PROGRESS RING & QUICK ACTIONS DASHBOARD -->
+      ${zenithDashboardHtml}
 
       <!-- SECTION 1: DYNAMIC PORTAL DIMENSION GATEWAYS -->
       <div class="portal-gateways-section" id="portalGatewaysSection">
@@ -1564,7 +1682,124 @@ function syncMobileAppChrome() {
     const hasLive = !!(liveBadgeEl && liveBadgeEl.style.display !== 'none' && parseInt(liveBadgeEl.textContent || '0', 10) > 0);
     liveDot.style.display = hasLive ? 'block' : 'none';
   }
+  updateMagicBottomDock(false);
 }
+
+// ================== ANIMATED MAGIC CURVED-NOTCH BOTTOM DOCK ENGINE ==================
+let magicDockCurCx = null;
+let magicDockRafId = null;
+
+function renderMagicDockGeometry(cx) {
+  const bar = document.getElementById('mobileBottomBar');
+  const svg = document.getElementById('magicDockSvg');
+  const pathEl = document.getElementById('magicDockPath');
+  const orb = document.getElementById('magicDockOrb');
+  if (!bar || !svg || !pathEl || !orb) return;
+  const W = bar.clientWidth;
+  const H = bar.clientHeight || 62;
+  if (W <= 0) return;
+
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const R = 20;
+  const NW = 34;
+  const D = 30;
+  const xL = Math.max(10, cx - NW);
+  const xR = Math.min(W - 10, cx + NW);
+  const rTL = Math.min(R, Math.max(8, xL));
+  const rTR = Math.min(R, Math.max(8, W - xR));
+
+  const d = [
+    `M ${rTL.toFixed(1)},0`,
+    `L ${xL.toFixed(1)},0`,
+    `C ${(cx - 21).toFixed(1)},0 ${(cx - 23).toFixed(1)},${D} ${cx.toFixed(1)},${D}`,
+    `C ${(cx + 23).toFixed(1)},${D} ${(cx + 21).toFixed(1)},0 ${xR.toFixed(1)},0`,
+    `L ${(W - rTR).toFixed(1)},0`,
+    `A ${rTR.toFixed(1)},${rTR.toFixed(1)} 0 0 1 ${W},${rTR.toFixed(1)}`,
+    `L ${W},${H - R}`,
+    `A ${R},${R} 0 0 1 ${W - R},${H}`,
+    `L ${R},${H}`,
+    `A ${R},${R} 0 0 1 0,${H - R}`,
+    `L 0,${rTL.toFixed(1)}`,
+    `A ${rTL.toFixed(1)},${rTL.toFixed(1)} 0 0 1 ${rTL.toFixed(1)},0`,
+    'Z'
+  ].join(' ');
+
+  pathEl.setAttribute('d', d);
+  orb.style.transform = `translate3d(${(cx - 24).toFixed(1)}px, -19px, 0)`;
+  orb.style.opacity = '1';
+}
+
+function updateMagicBottomDock(instant = false) {
+  const bar = document.getElementById('mobileBottomBar');
+  if (!bar || bar.clientWidth <= 0) return;
+  const activeTab = bar.querySelector('.mobile-bottom-tab.active') || bar.querySelector('.mobile-bottom-tab');
+  if (!activeTab) return;
+
+  const barRect = bar.getBoundingClientRect();
+  const tabRect = activeTab.getBoundingClientRect();
+  let targetCx = tabRect.width > 0
+    ? (tabRect.left - barRect.left + tabRect.width / 2)
+    : (bar.clientWidth / 10);
+  targetCx = Math.max(24, Math.min(bar.clientWidth - 24, targetCx));
+
+  if (magicDockRafId) {
+    cancelAnimationFrame(magicDockRafId);
+    magicDockRafId = null;
+  }
+
+  if (instant || magicDockCurCx === null || Math.abs(targetCx - magicDockCurCx) < 0.5) {
+    magicDockCurCx = targetCx;
+    renderMagicDockGeometry(targetCx);
+    return;
+  }
+
+  const startCx = magicDockCurCx;
+  const delta = targetCx - startCx;
+  const duration = 310;
+  const t0 = performance.now();
+
+  const step = (now) => {
+    const p = Math.min(1, (now - t0) / duration);
+    // Soft spring overshoot (easeOutBack)
+    const c1 = 1.18;
+    const c3 = c1 + 1;
+    const eased = p >= 1 ? 1 : (1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2));
+    magicDockCurCx = startCx + delta * eased;
+    renderMagicDockGeometry(magicDockCurCx);
+    if (p < 1) {
+      magicDockRafId = requestAnimationFrame(step);
+    } else {
+      magicDockCurCx = targetCx;
+      magicDockRafId = null;
+    }
+  };
+  magicDockRafId = requestAnimationFrame(step);
+}
+
+window.addEventListener('resize', () => {
+  updateMagicBottomDock(true);
+}, { passive: true });
+
+// Pure-CSS Kinetic Loader Helper (inspired by mPooja-15/css-loader-pm)
+function hyuLoaderHtml(variant = '', label = '') {
+  let chosen = variant;
+  if (!chosen) {
+    try {
+      const fxPrefs = window.HyuFX ? window.HyuFX.getPrefs() : null;
+      chosen = (fxPrefs && fxPrefs.loaderStyle) || 'arc';
+    } catch (e) { chosen = 'arc'; }
+  }
+  const map = {
+    arc: 'hyu-loader-arc',
+    orbit: 'hyu-loader-orbit',
+    dual: 'hyu-loader-dual',
+    bounce: 'hyu-loader-bounce'
+  };
+  const cls = map[chosen] || 'hyu-loader-arc';
+  return `<span class="hyu-loader-wrap"><span class="${cls}" aria-hidden="true"></span>${label ? `<span class="hyu-loader-text">${escapeHtml(label)}</span>` : ''}</span>`;
+}
+window.hyuLoaderHtml = hyuLoaderHtml;
+window.updateMagicBottomDock = updateMagicBottomDock;
 
 function updateDiscordTopbar() {
   const titleEl = document.getElementById('dcTopbarTitle');

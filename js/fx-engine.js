@@ -10,9 +10,10 @@
 (function () {
   const PREFS_KEY = 'hyu_fx_prefs_v2';
   const DEFAULT_PREFS = {
-    theme: 'onyx',         // 'onyx' | 'ash' | 'midnight'
+    theme: 'onyx',         // 'onyx' | 'ash' | 'midnight' | 'light'
     particles: 'snow',     // 'snow' | 'sakura' | 'starlight' | 'rain' | 'off'
     density: 'low',        // 'low' | 'medium' | 'high'
+    loaderStyle: 'arc',    // 'arc' | 'orbit' | 'dual' | 'bounce' (css-loader-pm)
     scrollMotion: true,
     clickSparks: true,
     spotlight: true,
@@ -539,12 +540,16 @@
   // ---- Apply Preferences to DOM & FX Studio UI ----
   function applyPrefsToDom() {
     document.body.dataset.theme = prefs.theme || 'onyx';
+    document.body.dataset.loader = prefs.loaderStyle || 'arc';
     document.body.classList.toggle('fx-no-scroll', !prefs.scrollMotion);
     document.body.classList.toggle('fx-no-spotlight', !prefs.spotlight);
 
-    const themeColors = { onyx: '#121214', ash: '#1e1f22', midnight: '#090a0f' };
+    const themeColors = { onyx: '#121214', ash: '#1e1f22', midnight: '#090a0f', light: '#eef2fb' };
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) metaTheme.setAttribute('content', themeColors[prefs.theme] || '#121214');
+    if (typeof window.updateMagicBottomDock === 'function') {
+      requestAnimationFrame(() => window.updateMagicBottomDock(true));
+    }
 
     fpsScaleFactor = 1.0;
     rebuildParticles();
@@ -566,11 +571,22 @@
       </div>
       <div class="fx-studio-body">
         <div>
-          <div class="fx-sec-label">Bảng Màu Discord</div>
-          <div class="fx-pill-grid">
-            <button type="button" class="fx-opt-btn" data-fx-theme="onyx" onclick="HyuFX.setPref('theme','onyx')">Onyx</button>
-            <button type="button" class="fx-opt-btn" data-fx-theme="ash" onclick="HyuFX.setPref('theme','ash')">Ash</button>
-            <button type="button" class="fx-opt-btn" data-fx-theme="midnight" onclick="HyuFX.setPref('theme','midnight')">Midnight</button>
+          <div class="fx-sec-label">Bảng Màu Giao Diện (Dark &amp; Light Glass)</div>
+          <div class="fx-pill-grid cols-5">
+            <button type="button" class="fx-opt-btn" data-fx-theme="onyx" onclick="HyuFX.setPref('theme','onyx')">🌑 Onyx</button>
+            <button type="button" class="fx-opt-btn" data-fx-theme="ash" onclick="HyuFX.setPref('theme','ash')">🌫️ Ash</button>
+            <button type="button" class="fx-opt-btn" data-fx-theme="midnight" onclick="HyuFX.setPref('theme','midnight')">🌌 Midnight</button>
+            <button type="button" class="fx-opt-btn" data-fx-theme="light" onclick="HyuFX.setPref('theme','light')">☀️ Light Glass</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="fx-sec-label">Hiệu Ứng Tải Kinetic (css-loader-pm)</div>
+          <div class="fx-pill-grid cols-5">
+            <button type="button" class="fx-opt-btn" data-fx-loader="arc" onclick="HyuFX.setPref('loaderStyle','arc')"><span class="hyu-loader-arc is-mini"></span> Orbital</button>
+            <button type="button" class="fx-opt-btn" data-fx-loader="orbit" onclick="HyuFX.setPref('loaderStyle','orbit')"><span class="hyu-loader-orbit is-mini"></span> Comet</button>
+            <button type="button" class="fx-opt-btn" data-fx-loader="dual" onclick="HyuFX.setPref('loaderStyle','dual')"><span class="hyu-loader-dual is-mini"></span> Dual Sync</button>
+            <button type="button" class="fx-opt-btn" data-fx-loader="bounce" onclick="HyuFX.setPref('loaderStyle','bounce')"><span class="hyu-loader-bounce is-mini"></span> Kinetic</button>
           </div>
         </div>
 
@@ -627,6 +643,7 @@
 
   function syncFxStudioUi() {
     document.querySelectorAll('[data-fx-theme]').forEach(b => b.classList.toggle('active', b.dataset.fxTheme === prefs.theme));
+    document.querySelectorAll('[data-fx-loader]').forEach(b => b.classList.toggle('active', b.dataset.fxLoader === (prefs.loaderStyle || 'arc')));
     document.querySelectorAll('[data-fx-part]').forEach(b => b.classList.toggle('active', b.dataset.fxPart === prefs.particles));
     document.querySelectorAll('[data-fx-den]').forEach(b => b.classList.toggle('active', b.dataset.fxDen === prefs.density));
     const map = {
