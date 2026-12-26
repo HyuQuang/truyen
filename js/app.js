@@ -2481,6 +2481,21 @@ function handleTopbarSearch(val) {
   handleSearch(false, val);
 }
 
+function handleTopbarSearchKeydown(e) {
+  if (e && e.key === 'Enter') {
+    e.preventDefault();
+    openLongSearchFromTopbar();
+  }
+}
+
+function openLongSearchFromTopbar() {
+  const inp = document.getElementById('dcTopbarSearchInput');
+  const q = inp ? String(inp.value || '').trim() : '';
+  if (window.HyuLongSearch && typeof window.HyuLongSearch.open === 'function') {
+    window.HyuLongSearch.open(q, 'youtube');
+  }
+}
+
 function syncGuildRailActive() {
   document.querySelectorAll('.dc-guild-rail .dc-guild-item').forEach(el => {
     if (el.id !== 'guild-fx') el.classList.remove('active');
@@ -6212,7 +6227,8 @@ function clearPendingYouTubePushQueue() {
   showToast('🗑️ Đã xóa hàng đợi chờ đẩy YouTube.', '🗑️');
 }
 
-async function autoPushSavedVideoToYouTube(targetRepoKey, videoObj) {
+async function autoPushSavedVideoToYouTube(targetRepoKey, videoObj, opts = {}) {
+  const silent = Boolean(opts && opts.silent);
   if (!window.HyuYtBridge || !videoObj || !videoObj.vid_id) return { skipped: true };
   const meta = repoMeta[targetRepoKey];
   if (!meta || meta.type !== 'video' || !meta.youtubePlaylistId) return { skipped: true };
@@ -6235,9 +6251,11 @@ async function autoPushSavedVideoToYouTube(targetRepoKey, videoObj) {
       title: videoObj.title || ''
     });
     window.HyuYtBridge.markVideoUnsyncedOnYouTube(targetRepoKey, videoObj.vid_id);
-    renderYouTubeAuthUI();
-    refreshYtUnsyncedUi();
-    showToast(`➕ Đã lưu vào "${meta.name}" • Chưa lên YouTube (đã gắn nhãn ⚠️ Chưa lên YT)`, '⏳');
+    if (!silent) {
+      renderYouTubeAuthUI();
+      refreshYtUnsyncedUi();
+      showToast(`➕ Đã lưu vào "${meta.name}" • Chưa lên YouTube (đã gắn nhãn ⚠️ Chưa lên YT)`, '⏳');
+    }
     return { queued: true };
   }
 
@@ -6249,13 +6267,15 @@ async function autoPushSavedVideoToYouTube(targetRepoKey, videoObj) {
     });
     if (res && res.ok) {
       window.HyuYtBridge.markVideoSyncedOnYouTube(targetRepoKey, pid, videoObj.vid_id);
-      refreshYtUnsyncedUi();
-      if (res.alreadyExists) {
-        showToast(`✅ Đã lưu vào "${meta.name}" (video đã có sẵn trên YouTube Playlist!)`, '📺');
-      } else if (res.action === 'liked') {
-        showToast(`✅ Đã lưu vào "${meta.name}" & tự bấm Thích trên YouTube!`, '❤️');
-      } else {
-        showToast(`✅ Đã lưu vào "${meta.name}" & tự thêm vào Playlist YouTube!`, '📺');
+      if (!silent) {
+        refreshYtUnsyncedUi();
+        if (res.alreadyExists) {
+          showToast(`✅ Đã lưu vào "${meta.name}" (video đã có sẵn trên YouTube Playlist!)`, '📺');
+        } else if (res.action === 'liked') {
+          showToast(`✅ Đã lưu vào "${meta.name}" & tự bấm Thích trên YouTube!`, '❤️');
+        } else {
+          showToast(`✅ Đã lưu vào "${meta.name}" & tự thêm vào Playlist YouTube!`, '📺');
+        }
       }
       return res;
     }
@@ -6269,9 +6289,11 @@ async function autoPushSavedVideoToYouTube(targetRepoKey, videoObj) {
       title: videoObj.title || ''
     });
     window.HyuYtBridge.markVideoUnsyncedOnYouTube(targetRepoKey, videoObj.vid_id);
-    renderYouTubeAuthUI();
-    refreshYtUnsyncedUi();
-    showToast(`⚠️ Đã lưu vào web, nhưng YouTube báo lỗi: ${(err && err.message || '').slice(0, 70)} (đã gắn ⚠️ Chưa lên YT)`, '⚠️');
+    if (!silent) {
+      renderYouTubeAuthUI();
+      refreshYtUnsyncedUi();
+      showToast(`⚠️ Đã lưu vào web, nhưng YouTube báo lỗi: ${(err && err.message || '').slice(0, 70)} (đã gắn ⚠️ Chưa lên YT)`, '⚠️');
+    }
     return { ok: false, queued: true, error: err && err.message };
   }
 }
@@ -8568,6 +8590,7 @@ function scrollToTop() {
 // Global hotkeys
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
+    const wasVideoModalOpen = Boolean(document.getElementById('modalVideoOverlay')?.classList.contains('active'));
     closeVideoModal();
     closeComicModal();
     closeSyncVideoModal();
@@ -8594,6 +8617,24 @@ document.addEventListener('keydown', (e) => {
     } else {
       const pickerOv = document.getElementById('mobileRepoPickerOverlay');
       if (pickerOv) pickerOv.classList.remove('active');
+    }
+    const batchOv = document.getElementById('channelBatchAddModalOverlay');
+    if (!wasVideoModalOpen && batchOv && batchOv.classList.contains('active')) {
+      if (window.HyuChannelBatch && typeof window.HyuChannelBatch.close === 'function') {
+        window.HyuChannelBatch.close();
+      } else {
+        batchOv.classList.remove('active');
+        if (!document.querySelector('.modal-overlay.active')) document.body.style.overflow = '';
+      }
+    }
+    const lsOv = document.getElementById('longSearchModalOverlay');
+    if (!wasVideoModalOpen && lsOv && lsOv.classList.contains('active')) {
+      if (window.HyuLongSearch && typeof window.HyuLongSearch.close === 'function') {
+        window.HyuLongSearch.close();
+      } else {
+        lsOv.classList.remove('active');
+        if (!document.querySelector('.modal-overlay.active')) document.body.style.overflow = '';
+      }
     }
     const fxPop = document.getElementById('fxStudioPopout');
     if (fxPop && fxPop.classList.contains('active') && window.HyuFX) {
@@ -9798,13 +9839,41 @@ async function refreshPopoutChannelLive() {
 }
 
 // Opens the FULL YouTube channel experience right inside your website (never redirecting to YouTube!)
-async function openFullChannelPageOnWeb(chName) {
-  if (!chName) return;
+async function openFullChannelPageOnWeb(chName, explicitChannelId = '') {
+  const cleanChId = String(explicitChannelId || '').trim();
+  const resolvedName = String(chName || '').trim() || cleanChId;
+  if (!resolvedName) return;
+  chName = resolvedName;
+
+  if (cleanChId) {
+    const prevMeta = channelDirCache[chName] || {};
+    if (!prevMeta.channelId || prevMeta.channelId !== cleanChId) {
+      channelDirCache[chName] = {
+        ...prevMeta,
+        name: chName,
+        title: prevMeta.title || chName,
+        channelId: cleanChId
+      };
+      persistChannelDirCache();
+    }
+  }
+
+  const lsOv = document.getElementById('longSearchModalOverlay');
+  if (lsOv && lsOv.classList.contains('active')) {
+    if (window.HyuLongSearch && typeof window.HyuLongSearch.close === 'function') {
+      window.HyuLongSearch.close();
+    } else {
+      lsOv.classList.remove('active');
+      if (!document.querySelector('.modal-overlay.active')) document.body.style.overflow = '';
+    }
+  }
+
   closeDiscordChannelPopout();
   closeChannelRailDrawer();
   liveFeedMode = false;
   activeLiveChannelName = chName;
-  activeChannelTab = (ytPublicApiKey || hasValidYouTubeToken()) ? 'featured' : 'saved';
+  const hasYtApi = Boolean(ytPublicApiKey || hasValidYouTubeToken() || (typeof firebaseConfig !== 'undefined' && firebaseConfig.apiKey));
+  activeChannelTab = (ytPublicApiKey || hasValidYouTubeToken() || (cleanChId && hasYtApi) || (hasYtApi && getSavedVideosForChannel(chName, true).length === 0)) ? 'featured' : 'saved';
   activeLiveChannelSort = 'newest';
   activeLiveChannelFilter = 'all';
   activeLiveChannelDurationFilter = 'all';
@@ -9836,6 +9905,10 @@ async function openFullChannelPageOnWeb(chName) {
   } else {
     renderSavedVideosForActiveChannel();
   }
+}
+
+async function openLiveChannelView(chName, explicitChannelId = '') {
+  return openFullChannelPageOnWeb(chName, explicitChannelId);
 }
 
 function switchActiveChannelTab(tab) {
@@ -10008,7 +10081,8 @@ function resetLiveChannelFilters() {
 async function deepLoadActiveChannelVideos(maxPages = 4) {
   const chName = activeLiveChannelName;
   if (!chName || isDeepLoadingChannelVideos || isLoadingMoreChannelLive) return;
-  if (!ytPublicApiKey && !hasValidYouTubeToken()) return;
+  const hasYtApi = Boolean(ytPublicApiKey || hasValidYouTubeToken() || (typeof firebaseConfig !== 'undefined' && firebaseConfig.apiKey));
+  if (!hasYtApi) return;
   const meta = channelDirCache[chName] || {};
   const existing = meta.channelId ? liveChannelVideosCache.get(meta.channelId) : null;
   if (!existing || !existing.nextPageToken) {
@@ -10142,6 +10216,16 @@ function buildChannelSortToolbarHtml({ tab, rawTotal = 0, matchedTotal = 0, live
         </span>
       </div>
       ${quickFilterRowHtml}
+      ${!isSaved ? `
+        <div class="ch-batch-bar" id="chBatchQuickAddBar">
+          <span class="ch-batch-label">⚡ Thêm nhanh vào kho:</span>
+          <button type="button" class="ch-batch-pill is-mega" onclick="window.HyuChannelBatch && window.HyuChannelBatch.open('50h')">🔥 &ge; 50 tiếng</button>
+          <button type="button" class="ch-batch-pill is-epic" onclick="window.HyuChannelBatch && window.HyuChannelBatch.open('20h')">⏱ &ge; 20 tiếng</button>
+          <button type="button" class="ch-batch-pill" onclick="window.HyuChannelBatch && window.HyuChannelBatch.open('10h')">🕙 &ge; 10 tiếng</button>
+          <button type="button" class="ch-batch-pill is-full" onclick="window.HyuChannelBatch && window.HyuChannelBatch.open('full')">📚 Full Truyện / Hoàn Thành</button>
+          <button type="button" class="ch-batch-pill is-custom" onclick="window.HyuChannelBatch && window.HyuChannelBatch.open('custom')">🎛️ Quét sâu &amp; Tùy chọn...</button>
+        </div>
+      ` : ''}
     </div>
   `;
 }
@@ -10510,16 +10594,76 @@ function renderLiveVideoCardHtml(v, idx, isSavedView = false) {
 
 // Reusable live uploads fetcher shared by Discord Popout Card & Full In-Site Channel Page!
 async function fetchChannelLiveUploads(chName, opts = {}) {
-  const { forceRefresh = false, appendNextPage = false, maxResults = 25 } = opts;
-  if (!chName || (!ytPublicApiKey && !hasValidYouTubeToken())) return { ok: false, error: 'Chưa có YouTube API Key.' };
+  const { forceRefresh = false, appendNextPage = false, maxResults = 25, channelId = '' } = opts;
+  const hasYtApi = Boolean(ytPublicApiKey || hasValidYouTubeToken() || (typeof firebaseConfig !== 'undefined' && firebaseConfig.apiKey));
+  if (!chName || !hasYtApi) return { ok: false, error: 'Chưa có YouTube API Key.' };
 
   let meta = channelDirCache[chName] || {};
+  if (channelId && !meta.channelId) {
+    meta = {
+      ...meta,
+      name: chName,
+      title: meta.title || chName,
+      channelId: String(channelId).trim()
+    };
+    channelDirCache[chName] = meta;
+  }
   if (!meta.channelId || !meta.uploadsPlaylistId || !meta.hydratedAt) {
     const rosterEntry = buildChannelRoster(true).find(c => c.name === chName);
     if (rosterEntry) {
       await hydrateChannelsBatch([rosterEntry]);
       meta = channelDirCache[chName] || {};
     }
+  }
+  // Resolve uploadsPlaylistId & channel profile directly via channelId for newly discovered channels (e.g. YouTube Long Search)
+  if (meta.channelId && (!meta.uploadsPlaylistId || !meta.hydratedAt)) {
+    try {
+      const cRes = await ytApiFetchPublic('channels', {
+        part: 'snippet,contentDetails,statistics,brandingSettings',
+        id: meta.channelId
+      });
+      const item = cRes && cRes.items && cRes.items[0];
+      if (item) {
+        const sn = item.snippet || {};
+        const st = item.statistics || {};
+        const bs = item.brandingSettings || {};
+        const uploadsId = (item.contentDetails && item.contentDetails.relatedPlaylists && item.contentDetails.relatedPlaylists.uploads)
+          || (item.id && item.id.startsWith('UC') ? ('UU' + item.id.slice(2)) : '');
+        const avatar = (sn.thumbnails && (sn.thumbnails.medium?.url || sn.thumbnails.default?.url)) || meta.avatar || '';
+        const bannerRaw = (bs.image && bs.image.bannerExternalUrl) || '';
+        const banner = bannerRaw
+          ? (bannerRaw.includes('=') ? bannerRaw : bannerRaw + '=w1060-fcrop64=1,00005a57ffffa5a8-k-c0xffffffff-no-nd-rj')
+          : (meta.banner || '');
+        meta = {
+          ...meta,
+          name: chName,
+          channelId: item.id,
+          title: sn.title || meta.title || chName,
+          customUrl: sn.customUrl || meta.customUrl || '',
+          description: sn.description || meta.description || '',
+          publishedAt: sn.publishedAt || meta.publishedAt || '',
+          country: sn.country || meta.country || '',
+          avatar,
+          banner,
+          subCount: st.subscriberCount ? Number(st.subscriberCount) : (meta.subCount || 0),
+          viewCount: st.viewCount ? Number(st.viewCount) : (meta.viewCount || 0),
+          videoCount: st.videoCount ? Number(st.videoCount) : (meta.videoCount || 0),
+          uploadsPlaylistId: uploadsId || meta.uploadsPlaylistId || '',
+          hydratedAt: Date.now()
+        };
+        channelDirCache[chName] = meta;
+        if (sn.title && sn.title !== chName) {
+          channelDirCache[sn.title] = { ...(channelDirCache[sn.title] || {}), ...meta, name: sn.title };
+        }
+        persistChannelDirCache();
+      }
+    } catch (hydErr) {
+      console.warn('[ChannelDirectHydrate] warning:', hydErr && hydErr.message);
+    }
+  }
+  if (!meta.uploadsPlaylistId && meta.channelId && meta.channelId.startsWith('UC')) {
+    meta = { ...meta, uploadsPlaylistId: 'UU' + meta.channelId.slice(2) };
+    channelDirCache[chName] = meta;
   }
   if (!meta.uploadsPlaylistId) {
     return { ok: false, error: `Không lấy được danh sách video trực tiếp của kênh "${chName}".` };
@@ -10658,7 +10802,8 @@ async function loadLiveVideosForActiveChannel(forceRefresh = false, appendNextPa
   const sessionId = ++liveChannelSessionCounter;
   liveChannelEmptyStreak = 0;
 
-  if (!ytPublicApiKey && !hasValidYouTubeToken()) {
+  const hasYtApi = Boolean(ytPublicApiKey || hasValidYouTubeToken() || (typeof firebaseConfig !== 'undefined' && firebaseConfig.apiKey));
+  if (!hasYtApi) {
     renderActiveChannelPanel('', 'Chưa cài Khóa YouTube API Vĩnh Viễn hoặc chưa đăng nhập Google. Hãy vào Đồng Bộ YouTube để dán Khóa API 1 lần hoặc chuyển sang tab "📂 Đã Lưu Trong Kho".');
     return;
   }
@@ -10697,7 +10842,8 @@ async function loadMoreActiveChannelLiveVideos() {
   const chName = activeLiveChannelName;
   if (!chName || isLoadingMoreChannelLive) return;
   if (!['featured', 'live', 'shorts'].includes(activeChannelTab)) return;
-  if (!ytPublicApiKey && !hasValidYouTubeToken()) return;
+  const hasYtApi = Boolean(ytPublicApiKey || hasValidYouTubeToken() || (typeof firebaseConfig !== 'undefined' && firebaseConfig.apiKey));
+  if (!hasYtApi) return;
 
   const meta = channelDirCache[chName] || {};
   const existing = meta.channelId ? liveChannelVideosCache.get(meta.channelId) : null;
@@ -12935,12 +13081,37 @@ initAutoSyncEngine();
 initChannelRailLiveEngine();
 ensureDefaultReposLoaded(true);
 
-// Wrap native Android / Mobile back handler once pwa-manager.js loads so Cinema dropdown & drawers close cleanly
+// Wrap native Android / Mobile back handler once pwa-manager.js loads so Cinema dropdown, drawers & Long-Search modals close cleanly
 (function bindCinemaNativeBackBridge() {
   const wrap = () => {
     const orig = window.hyuHandleNativeBack;
     if (typeof orig !== 'function' || orig._hyuCinemaWrapped) return;
     const wrapped = function cinemaAwareNativeBack() {
+      // If Video Detail modal was opened on top of Long Search, close Video Detail first via orig()
+      const vidOv = document.getElementById('modalVideoOverlay');
+      if (vidOv && vidOv.classList.contains('active')) {
+        return orig();
+      }
+      const batchOv = document.getElementById('channelBatchAddModalOverlay');
+      if (batchOv && batchOv.classList.contains('active')) {
+        if (window.HyuChannelBatch && typeof window.HyuChannelBatch.close === 'function') {
+          window.HyuChannelBatch.close();
+        } else {
+          batchOv.classList.remove('active');
+          if (!document.querySelector('.modal-overlay.active')) document.body.style.overflow = '';
+        }
+        return true;
+      }
+      const lsOv = document.getElementById('longSearchModalOverlay');
+      if (lsOv && lsOv.classList.contains('active')) {
+        if (window.HyuLongSearch && typeof window.HyuLongSearch.close === 'function') {
+          window.HyuLongSearch.close();
+        } else {
+          lsOv.classList.remove('active');
+          if (!document.querySelector('.modal-overlay.active')) document.body.style.overflow = '';
+        }
+        return true;
+      }
       const dd = document.getElementById('cinemaReposDropdown');
       if (dd && dd.classList.contains('open')) {
         closeCinemaRepoDropdown();
@@ -12968,3 +13139,34 @@ ensureDefaultReposLoaded(true);
     setTimeout(wrap, 0);
   }
 })();
+
+// ================== SAFE BRIDGE API FOR LONG-SEARCH & BATCH-IMPORT MODULES ==================
+window.HyuVaultApi = {
+  getRepoData: (k) => getRepoData(k),
+  saveRepoData: (k, d, s) => saveRepoData(k, d, s),
+  getRepoMeta: () => repoMeta,
+  getContentRepoKeys: () => getContentRepoKeys(),
+  buildSavedVideoMatcher: () => buildSavedVideoMatcher(),
+  ytApiFetchPublic: (ep, params) => ytApiFetchPublic(ep, params),
+  normalizeLiveYouTubeVideo: (v, ch) => normalizeLiveYouTubeVideo(v, ch),
+  fetchChannelLiveUploads: (ch, opts) => fetchChannelLiveUploads(ch, opts),
+  getEffectiveLiveSaveTargetRepo: () => getEffectiveLiveSaveTargetRepo(),
+  setLiveSaveTargetRepo: (k) => { liveSaveTargetRepo = k; },
+  getChannelDirCache: () => channelDirCache,
+  getLiveChannelVideosCache: () => liveChannelVideosCache,
+  getLiveVideoObjLookup: () => liveVideoObjLookup,
+  getDeletedItemIdsByRepo: () => deletedItemIdsByRepo,
+  saveDeletedItemIdsToStorageAndCloud: () => saveDeletedItemIdsToStorageAndCloud(),
+  openVideoModal: (v, rank) => openVideoModal(v, rank),
+  openLiveChannelView: (chName, chId) => openLiveChannelView(chName, chId),
+  showToast: (msg, icon) => showToast(msg, icon),
+  escapeHtml: (s) => escapeHtml(s),
+  escapeAttr: (s) => escapeAttr(s),
+  safeHttpUrl: (u, fb) => safeHttpUrl(u, fb),
+  refreshYtUnsyncedUi: () => typeof refreshYtUnsyncedUi === 'function' && refreshYtUnsyncedUi(),
+  autoPushSavedVideoToYouTube: (rk, vid, opts) => typeof autoPushSavedVideoToYouTube === 'function' && autoPushSavedVideoToYouTube(rk, vid, opts),
+  renderChannelRail: () => typeof renderChannelRail === 'function' && renderChannelRail(),
+  renderActiveChannelPanel: () => typeof renderActiveChannelPanel === 'function' && renderActiveChannelPanel(),
+  getActiveLiveChannelName: () => activeLiveChannelName,
+  hasYouTubeApiReady: () => Boolean(ytPublicApiKey || (typeof hasValidYouTubeToken === 'function' && hasValidYouTubeToken()) || (typeof firebaseConfig !== 'undefined' && firebaseConfig.apiKey))
+};

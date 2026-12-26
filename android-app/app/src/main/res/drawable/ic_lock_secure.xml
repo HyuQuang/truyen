@@ -7,14 +7,14 @@
     <path
         android:fillColor="#00000000"
         android:pathData="M5,11 H19 A2,2 0 0,1 21,13 V20 A2,2 0 0,1 19,22 H5 A2,2 0 0,1 3,20 V13 A2,2 0 0,1 5,11 Z"
-        android:strokeColor="@color/hyu_cotton_sky"
+        android:strokeColor="@color/hyu_cinema_accent_indigo"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:strokeWidth="2" />
     <path
         android:fillColor="#00000000"
         android:pathData="M7,11 V7 A5,5 0 0,1 17,7 V11"
-        android:strokeColor="@color/hyu_cotton_sky"
+        android:strokeColor="@color/hyu_cinema_accent_indigo"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:strokeWidth="2" />

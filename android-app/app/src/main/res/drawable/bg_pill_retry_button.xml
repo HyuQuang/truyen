@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
-    android:color="@color/hyu_ripple_on_cyan">
+    android:color="@color/hyu_ripple_on_indigo">
     <item>
         <shape android:shape="rectangle">
             <gradient
                 android:angle="0"
-                android:endColor="@color/hyu_cotton_retry_end"
-                android:startColor="@color/hyu_cotton_retry_start"
+                android:endColor="@color/hyu_cinema_retry_end"
+                android:startColor="@color/hyu_cinema_retry_start"
                 android:type="linear" />
             <stroke
                 android:width="1dp"
-                android:color="@color/hyu_cotton_retry_stroke" />
+                android:color="@color/hyu_cinema_retry_stroke" />
             <corners android:radius="999dp" />
         </shape>
     </item>

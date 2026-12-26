@@ -1,37 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Cotton Candy Clouds Day Sky Base Gradient -->
+    <!-- Frosted Cinema (tutienhoi.com) Bright Pastel Sky Base Gradient -->
     <item>
         <shape android:shape="rectangle">
             <gradient
                 android:angle="270"
-                android:centerColor="#F4F9FF"
-                android:endColor="#FFEFF8"
-                android:startColor="#ECF5FF"
+                android:centerColor="#F4F3FE"
+                android:endColor="#FCEFF7"
+                android:startColor="#EEF1FB"
                 android:type="linear" />
         </shape>
     </item>
-    <!-- Soft Azure Upper Cloud Glow -->
+    <!-- Soft Indigo-Violet Upper Pastel Glow -->
     <item>
         <shape android:shape="rectangle">
             <gradient
-                android:centerX="0.28"
-                android:centerY="0.26"
-                android:endColor="#006EB6FF"
-                android:gradientRadius="280dp"
-                android:startColor="#266EB6FF"
+                android:centerX="0.26"
+                android:centerY="0.24"
+                android:endColor="#005B4CF0"
+                android:gradientRadius="290dp"
+                android:startColor="#245B4CF0"
                 android:type="radial" />
         </shape>
     </item>
-    <!-- Soft Cotton-Rose Lower Cloud Glow -->
+    <!-- Soft Rose-Violet Lower Horizon Glow -->
     <item>
         <shape android:shape="rectangle">
             <gradient
                 android:centerX="0.76"
-                android:centerY="0.72"
-                android:endColor="#00FF9ECE"
-                android:gradientRadius="260dp"
-                android:startColor="#24FF9ECE"
+                android:centerY="0.74"
+                android:endColor="#00EC5F9B"
+                android:gradientRadius="265dp"
+                android:startColor="#20EC5F9B"
                 android:type="radial" />
         </shape>
     </item>

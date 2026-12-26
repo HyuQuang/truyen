@@ -1,18 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Cotton Candy Clouds Cinema Launch Theme:
+    <!-- Frosted Cinema (tutienhoi.com) Launch Theme:
          Inherits Theme.AppCompat.NoActionBar (NOT DayNight) to eliminate OEM/DayNight
          auto-inversion conflicts. Uses transparent system bars for true Android 15
-         edge-to-edge rendering while MainActivity persists and restores the exact
-         active Cotton Candy Day/Night palette on cold start. -->
+         edge-to-edge rendering with bright pastel #EEF1FB cold-launch canvas and
+         light status bar appearance, while MainActivity persists and restores any
+         user-selected theme from SharedPreferences before inflating views. -->
     <style name="Base.Theme.HyuMultiverse" parent="Theme.AppCompat.NoActionBar">
-        <item name="android:windowBackground">@color/hyu_cotton_dark_canvas</item>
+        <item name="android:windowBackground">@color/hyu_light_canvas</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="colorPrimary">@color/hyu_cotton_azure</item>
-        <item name="colorPrimaryDark">@color/hyu_cotton_dark_canvas</item>
-        <item name="colorAccent">@color/hyu_cotton_sky</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="colorPrimary">@color/hyu_cinema_accent_indigo</item>
+        <item name="colorPrimaryDark">@color/hyu_light_canvas</item>
+        <item name="colorAccent">@color/hyu_cinema_accent_purple</item>
     </style>
 
     <style name="Theme.HyuMultiverse" parent="Base.Theme.HyuMultiverse" />

@@ -11,11 +11,11 @@
    - Auto Pause on Hidden Tab + Auto FPS Guard + FX Studio Controls
    ========================================================================== */
 (function () {
-  const PREFS_KEY = 'hyu_fx_prefs_v4';
-  const VALID_THEMES = new Set(['cotton-dark', 'cotton-light', 'cinema-light', 'cinema-dark', 'midnight', 'light']);
+  const PREFS_KEY = 'hyu_fx_prefs_v5';
+  const VALID_THEMES = new Set(['cinema-light', 'cinema-dark', 'cotton-dark', 'cotton-light', 'midnight', 'light']);
   const DEFAULT_PREFS = {
-    theme: 'cotton-dark',   // 'cotton-dark' | 'cotton-light' | 'cinema-light' | 'cinema-dark' | 'midnight' | 'light'
-    particles: 'starlight', // 'starlight' | 'snow' | 'sakura' | 'rain' | 'off'
+    theme: 'cinema-light',  // 'cinema-light' | 'cinema-dark' | 'cotton-dark' | 'cotton-light' | 'midnight' | 'light'
+    particles: 'snow',      // 'snow' | 'starlight' | 'sakura' | 'rain' | 'off'
     density: 'low',         // 'low' | 'medium' | 'high'
     loaderStyle: 'arc',     // 'arc' | 'orbit' | 'dual' | 'bounce' (css-loader-pm)
     scrollMotion: true,
@@ -957,7 +957,7 @@
   function syncQuickThemeIcons(activeTheme) {
     const lightNow = isLightTheme(activeTheme);
     const glyph = lightNow ? '🌙' : '☀️';
-    const label = lightNow ? 'Chuyển sang Mây Đêm Bông Đường' : 'Chuyển sang Mây Trời Ban Ngày';
+    const label = lightNow ? 'Chuyển sang Điện Ảnh Tối' : 'Chuyển sang Thấu Kính Sáng (tutienhoi)';
     const deskIcon = document.getElementById('quickThemeIcon');
     if (deskIcon) deskIcon.textContent = glyph;
     const mobIcon = document.getElementById('mobileQuickThemeIcon');
@@ -1000,7 +1000,7 @@
     }
 
     const metaTheme = document.querySelector('meta[name="theme-color"]');
-    if (metaTheme) metaTheme.setAttribute('content', THEME_META_COLORS[activeTheme] || '#0A162E');
+    if (metaTheme) metaTheme.setAttribute('content', THEME_META_COLORS[activeTheme] || '#EEF1FB');
     syncQuickThemeIcons(activeTheme);
     syncQuickSpatialToggle();
 
@@ -1049,13 +1049,13 @@
 
   function toggleCinemaMode() {
     const lightNow = isLightTheme(prefs.theme);
-    prefs.theme = lightNow ? 'cotton-dark' : 'cotton-light';
+    prefs.theme = lightNow ? 'cinema-dark' : 'cinema-light';
     savePrefs();
     applyPrefsToDom();
     if (typeof window.showToast === 'function') {
       window.showToast(
-        prefs.theme === 'cotton-dark' ? 'Đã chuyển sang Mây Đêm Bông Đường' : 'Đã chuyển sang Mây Trời Ban Ngày',
-        prefs.theme === 'cotton-dark' ? '☁️' : '🌤️'
+        prefs.theme === 'cinema-light' ? 'Đã chuyển sang Thấu Kính Sáng (tutienhoi)' : 'Đã chuyển sang Điện Ảnh Tối',
+        prefs.theme === 'cinema-light' ? '🌸' : '🌙'
       );
     }
     return prefs.theme;
@@ -1071,12 +1071,12 @@
       </div>
       <div class="fx-studio-body">
         <div>
-          <div class="fx-sec-label">Bảng Màu Mây Bông Đường &amp; Điện Ảnh</div>
+          <div class="fx-sec-label">Bảng Màu Thấu Kính Sáng &amp; Điện Ảnh</div>
           <div class="fx-pill-grid cols-5">
+            <button type="button" class="fx-opt-btn" data-fx-theme="cinema-light" onclick="HyuFX.setPref('theme','cinema-light')">🌸 Kính Sáng (tutienhoi)</button>
+            <button type="button" class="fx-opt-btn" data-fx-theme="cinema-dark" onclick="HyuFX.setPref('theme','cinema-dark')">🌙 Điện Ảnh Tối</button>
             <button type="button" class="fx-opt-btn" data-fx-theme="cotton-dark" onclick="HyuFX.setPref('theme','cotton-dark')">☁️ Mây Đêm (Cotton)</button>
             <button type="button" class="fx-opt-btn" data-fx-theme="cotton-light" onclick="HyuFX.setPref('theme','cotton-light')">🌤️ Mây Sáng (Cotton)</button>
-            <button type="button" class="fx-opt-btn" data-fx-theme="cinema-light" onclick="HyuFX.setPref('theme','cinema-light')">🌸 Kính Sáng</button>
-            <button type="button" class="fx-opt-btn" data-fx-theme="cinema-dark" onclick="HyuFX.setPref('theme','cinema-dark')">🌙 Điện Ảnh Tối</button>
             <button type="button" class="fx-opt-btn" style="grid-column:1/-1;" data-fx-theme="light" onclick="HyuFX.setPref('theme','light')">📜 Giấy Kem</button>
           </div>
         </div>

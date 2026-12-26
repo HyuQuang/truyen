@@ -51,11 +51,11 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val APP_HOME_URL = "https://hyuquang.github.io/truyen/?source=android_apk"
-        private const val APP_UA_TOKEN = "HyuMultiverseAndroid/1.1"
-        private const val APP_VERSION = "1.1.0"
+        private const val APP_UA_TOKEN = "HyuMultiverseAndroid/1.2"
+        private const val APP_VERSION = "1.2.0"
         private const val PREFS_NAME = "hyu_multiverse_prefs"
         private const val PREF_KEY_THEME = "active_theme"
-        private const val DEFAULT_THEME_KEY = "cotton-dark"
+        private const val DEFAULT_THEME_KEY = "cinema-light"
         private const val SPLASH_FADE_MS = 260L
         private const val SPLASH_WATCHDOG_MS = 4500L
 
@@ -85,7 +85,7 @@ class MainActivity : AppCompatActivity() {
         val accentSecondaryColor: Int,
         val progressColor: Int,
         val isLight: Boolean,
-        val useCottonGradientProgress: Boolean = true
+        val useCinemaGradientProgress: Boolean = true
     )
 
     private lateinit var rootContainer: FrameLayout
@@ -124,7 +124,7 @@ class MainActivity : AppCompatActivity() {
     private var lastBackPressMs: Long = 0L
     private var mainFrameLoadFailed = false
     private var splashFadeInProgress = false
-    private var currentThemeSpec: ThemeSpec = cottonDarkThemeSpec()
+    private var currentThemeSpec: ThemeSpec = cinemaLightThemeSpec()
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val splashWatchdogRunnable = Runnable {
@@ -159,7 +159,7 @@ class MainActivity : AppCompatActivity() {
         // True Android 15 (targetSdk 35) edge-to-edge: WindowInsetsCompat owns all safe areas
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
-        // Restore last active Cotton Candy theme BEFORE inflating views -> zero dark/light cold-start flash
+        // Restore last active theme (defaulting to bright frosted cinema-light) BEFORE inflating views -> zero flash
         val savedThemeKey = loadSavedThemeKey()
         currentThemeSpec = resolveThemeSpec(savedThemeKey)
         applyWindowChromeTheme(currentThemeSpec)
@@ -334,6 +334,21 @@ class MainActivity : AppCompatActivity() {
             (path == "/truyen" || path.startsWith("/truyen/"))
     }
 
+    private fun cinemaLightThemeSpec(): ThemeSpec = ThemeSpec(
+        key = "cinema-light",
+        canvasColor = Color.parseColor("#EEF1FB"),
+        surfaceColor = Color.parseColor("#FFFFFF"),
+        elevatedColor = Color.parseColor("#F4F6FC"),
+        borderColor = Color.parseColor("#E2E5F2"),
+        inkPrimaryColor = Color.parseColor("#1A1F3C"),
+        inkMutedColor = Color.parseColor("#646B8C"),
+        accentPrimaryColor = Color.parseColor("#5B4CF0"),
+        accentSecondaryColor = Color.parseColor("#EC5F9B"),
+        progressColor = Color.parseColor("#5B4CF0"),
+        isLight = true,
+        useCinemaGradientProgress = true
+    )
+
     private fun cottonDarkThemeSpec(): ThemeSpec = ThemeSpec(
         key = "cotton-dark",
         canvasColor = Color.parseColor("#0A162E"),
@@ -346,7 +361,7 @@ class MainActivity : AppCompatActivity() {
         accentSecondaryColor = Color.parseColor("#FF9ECE"),
         progressColor = Color.parseColor("#7CC4FF"),
         isLight = false,
-        useCottonGradientProgress = true
+        useCinemaGradientProgress = false
     )
 
     private fun cottonLightThemeSpec(): ThemeSpec = ThemeSpec(
@@ -361,27 +376,12 @@ class MainActivity : AppCompatActivity() {
         accentSecondaryColor = Color.parseColor("#E05297"),
         progressColor = Color.parseColor("#2E7CF6"),
         isLight = true,
-        useCottonGradientProgress = true
+        useCinemaGradientProgress = false
     )
 
     private fun resolveThemeSpec(themeKey: String): ThemeSpec {
         return when (themeKey.trim().lowercase()) {
-            "cotton-dark", "cotton-night", "cotton", "twilight" -> cottonDarkThemeSpec()
-            "cotton-light", "cotton-day" -> cottonLightThemeSpec()
-            "cinema-light", "frosted-light" -> ThemeSpec(
-                key = "cinema-light",
-                canvasColor = Color.parseColor("#EEF1FB"),
-                surfaceColor = Color.parseColor("#FFFFFF"),
-                elevatedColor = Color.parseColor("#F4F6FC"),
-                borderColor = Color.parseColor("#E2E5F2"),
-                inkPrimaryColor = Color.parseColor("#1A1F3C"),
-                inkMutedColor = Color.parseColor("#646B8C"),
-                accentPrimaryColor = Color.parseColor("#5B4CF0"),
-                accentSecondaryColor = Color.parseColor("#EC5F9B"),
-                progressColor = Color.parseColor("#5B4CF0"),
-                isLight = true,
-                useCottonGradientProgress = true
-            )
+            "cinema-light", "frosted-light", "frosted", "cinema", "tutienhoi" -> cinemaLightThemeSpec()
             "cinema-dark", "onyx", "velvet-dark", "dark" -> ThemeSpec(
                 key = "cinema-dark",
                 canvasColor = Color.parseColor("#0F0F11"),
@@ -394,8 +394,10 @@ class MainActivity : AppCompatActivity() {
                 accentSecondaryColor = Color.parseColor("#EC5F9B"),
                 progressColor = Color.parseColor("#8F80FF"),
                 isLight = false,
-                useCottonGradientProgress = true
+                useCinemaGradientProgress = true
             )
+            "cotton-dark", "cotton-night", "cotton", "twilight" -> cottonDarkThemeSpec()
+            "cotton-light", "cotton-day" -> cottonLightThemeSpec()
             "midnight" -> ThemeSpec(
                 key = "midnight",
                 canvasColor = Color.parseColor("#0A101D"),
@@ -408,7 +410,7 @@ class MainActivity : AppCompatActivity() {
                 accentSecondaryColor = Color.parseColor("#8FA8FF"),
                 progressColor = Color.parseColor("#7CC4FF"),
                 isLight = false,
-                useCottonGradientProgress = true
+                useCinemaGradientProgress = false
             )
             "ash" -> ThemeSpec(
                 key = "ash",
@@ -422,7 +424,7 @@ class MainActivity : AppCompatActivity() {
                 accentSecondaryColor = Color.parseColor("#DA702C"),
                 progressColor = Color.parseColor("#D0A215"),
                 isLight = false,
-                useCottonGradientProgress = false
+                useCinemaGradientProgress = false
             )
             "light", "paper", "flexoki-light" -> ThemeSpec(
                 key = "light",
@@ -436,10 +438,10 @@ class MainActivity : AppCompatActivity() {
                 accentSecondaryColor = Color.parseColor("#E05297"),
                 progressColor = Color.parseColor("#2E7CF6"),
                 isLight = true,
-                useCottonGradientProgress = false
+                useCinemaGradientProgress = false
             )
-            // Default fallback: Cotton Candy Clouds Night (#0A162E)
-            else -> cottonDarkThemeSpec()
+            // Default fallback: Frosted Cinema Light (#EEF1FB) matching tutienhoi.com
+            else -> cinemaLightThemeSpec()
         }
     }
 
@@ -448,7 +450,7 @@ class MainActivity : AppCompatActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
         window.statusBarColor = Color.TRANSPARENT
         window.navigationBarColor = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1 && spec.isLight) {
-            Color.parseColor("#55102446")
+            Color.parseColor("#551A1F3C")
         } else {
             Color.TRANSPARENT
         }
@@ -476,7 +478,7 @@ class MainActivity : AppCompatActivity() {
         rootContainer.setBackgroundColor(spec.canvasColor)
         webView.setBackgroundColor(spec.canvasColor)
 
-        val progressTint = if (spec.useCottonGradientProgress) {
+        val progressTint = if (spec.useCinemaGradientProgress) {
             null
         } else {
             ColorStateList.valueOf(spec.progressColor)
@@ -530,7 +532,7 @@ class MainActivity : AppCompatActivity() {
         oauthHostLabel.setTextColor(spec.inkMutedColor)
         oauthLockIcon.imageTintList = ColorStateList.valueOf(spec.accentPrimaryColor)
         btnCloseOAuth.imageTintList = ColorStateList.valueOf(spec.inkPrimaryColor)
-        oauthProgressBar.progressTintList = if (spec.useCottonGradientProgress) {
+        oauthProgressBar.progressTintList = if (spec.useCinemaGradientProgress) {
             null
         } else {
             ColorStateList.valueOf(spec.progressColor)
@@ -551,7 +553,7 @@ class MainActivity : AppCompatActivity() {
         settings.displayZoomControls = false
         settings.textZoom = settings.textZoom.coerceIn(90, 110)
 
-        // Prevent OEM Force-Dark / Android 13+ algorithmic darkening from inverting Cotton Candy UI
+        // Prevent OEM Force-Dark / Android 13+ algorithmic darkening from inverting Frosted Cinema / custom UI
         if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
             WebSettingsCompat.setAlgorithmicDarkeningAllowed(settings, false)
         }

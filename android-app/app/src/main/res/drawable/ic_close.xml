@@ -7,14 +7,14 @@
     <path
         android:fillColor="#00000000"
         android:pathData="M18,6 L6,18"
-        android:strokeColor="@color/hyu_cotton_dark_ink"
+        android:strokeColor="@color/hyu_light_ink"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:strokeWidth="2.2" />
     <path
         android:fillColor="#00000000"
         android:pathData="M6,6 L18,18"
-        android:strokeColor="@color/hyu_cotton_dark_ink"
+        android:strokeColor="@color/hyu_light_ink"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:strokeWidth="2.2" />

@@ -486,10 +486,18 @@
     }
     .hub-actions-row {
       width: 100%;
+      flex-wrap: wrap;
+      gap: 8px;
     }
     .hub-actions-row > button {
-      flex: 1;
+      flex: 1 1 calc(50% - 4px);
+      min-width: 0;
+      padding: 0 10px;
+      font-size: 0.78rem;
       justify-content: center;
+    }
+    #btnHubLongSearch {
+      flex: 1 1 100%;
     }
     .filter-tags-row {
       flex-direction: column;

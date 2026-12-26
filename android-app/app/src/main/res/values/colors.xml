@@ -1,6 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Cotton Candy Clouds Cinema — Night Default ("cotton-dark") Tokens -->
+    <!-- Frosted Cinema (tutienhoi.com) — Bright Pastel Light Default ("cinema-light") Tokens -->
+    <color name="hyu_light_canvas">#EEF1FB</color>
+    <color name="hyu_light_surface">#FFFFFF</color>
+    <color name="hyu_light_elevated">#F4F6FC</color>
+    <color name="hyu_light_border">#E2E5F2</color>
+    <color name="hyu_light_ink">#1A1F3C</color>
+    <color name="hyu_light_muted">#646B8C</color>
+
+    <!-- Frosted Cinema Progress Gradient, Retry Pill & Soft Translucent Accents -->
+    <color name="hyu_cinema_accent_indigo">#5B4CF0</color>
+    <color name="hyu_cinema_accent_purple">#8F5CF7</color>
+    <color name="hyu_cinema_accent_violet">#8F80FF</color>
+    <color name="hyu_cinema_accent_rose">#EC5F9B</color>
+    <color name="hyu_cinema_progress_start">#5B4CF0</color>
+    <color name="hyu_cinema_progress_mid">#8F5CF7</color>
+    <color name="hyu_cinema_progress_end">#EC5F9B</color>
+    <color name="hyu_cinema_retry_start">#5B4CF0</color>
+    <color name="hyu_cinema_retry_end">#7654F4</color>
+    <color name="hyu_cinema_retry_stroke">#80D0CCFF</color>
+    <color name="hyu_cinema_retry_ink">#FFFFFF</color>
+    <color name="hyu_cinema_rose_wash">#1CEC5F9B</color>
+    <color name="hyu_cinema_rose_border">#59EC5F9B</color>
+    <color name="hyu_cinema_close_fill">#145B4CF0</color>
+    <color name="hyu_cinema_frosted_border">#445B4CF0</color>
+    <color name="hyu_ripple_on_indigo">#33FFFFFF</color>
+
+    <!-- Cotton Candy Clouds Cinema — Night ("cotton-dark") Tokens -->
     <color name="hyu_cotton_dark_canvas">#0A162E</color>
     <color name="hyu_cotton_dark_surface">#122449</color>
     <color name="hyu_cotton_dark_elevated">#18305E</color>
@@ -39,12 +65,12 @@
     <color name="hyu_cotton_sky_wash">#227CC4FF</color>
     <color name="hyu_cotton_close_fill">#187CC4FF</color>
 
-    <!-- Active Shell Aliases (Mapped to Cotton Candy Clouds Night Default) -->
-    <color name="hyu_canvas">#0A162E</color>
-    <color name="hyu_surface">#122449</color>
-    <color name="hyu_surface_elevated">#18305E</color>
-    <color name="hyu_surface_inset">#0D1D3B</color>
-    <color name="hyu_border">#3A5A8C</color>
+    <!-- Active Shell Aliases (Mapped to Frosted Cinema Light Default) -->
+    <color name="hyu_canvas">#EEF1FB</color>
+    <color name="hyu_surface">#FFFFFF</color>
+    <color name="hyu_surface_elevated">#F4F6FC</color>
+    <color name="hyu_surface_inset">#E6EAF7</color>
+    <color name="hyu_border">#E2E5F2</color>
     <color name="hyu_midnight_canvas">#0A101D</color>
 
     <!-- Backward-Compatible Celestial Cinema & Warm Paper Tokens -->
@@ -60,9 +86,6 @@
     <color name="hyu_cinema_dark_ink_primary">#EDEDEF</color>
     <color name="hyu_cinema_dark_ink_muted">#9898A6</color>
 
-    <color name="hyu_cinema_accent_indigo">#5B4CF0</color>
-    <color name="hyu_cinema_accent_violet">#8F80FF</color>
-    <color name="hyu_cinema_accent_rose">#EC5F9B</color>
     <color name="hyu_accent_cyan">#7CC4FF</color>
     <color name="hyu_accent_cyan_wash">#227CC4FF</color>
     <color name="hyu_accent_amber">#DA702C</color>
@@ -72,15 +95,15 @@
     <color name="hyu_accent_light_blue">#2E7CF6</color>
 
     <!-- Backward-Compatible Ink & Paper Aliases -->
-    <color name="hyu_ink_primary">#F4F8FF</color>
-    <color name="hyu_ink_muted">#9CBBE6</color>
+    <color name="hyu_ink_primary">#1A1F3C</color>
+    <color name="hyu_ink_muted">#646B8C</color>
     <color name="hyu_paper_light">#FCF9F2</color>
     <color name="hyu_paper_surface">#F3EFE4</color>
     <color name="hyu_paper_border">#E0DACB</color>
-    <color name="hyu_ink_light">#102446</color>
-    <color name="hyu_ink_light_muted">#466492</color>
+    <color name="hyu_ink_light">#1A1F3C</color>
+    <color name="hyu_ink_light_muted">#646B8C</color>
 
     <!-- Interactive Ripple Highlights -->
     <color name="hyu_ripple_on_cyan">#3309162E</color>
-    <color name="hyu_ripple_on_surface">#2E7CC4FF</color>
+    <color name="hyu_ripple_on_surface">#265B4CF0</color>
 </resources>

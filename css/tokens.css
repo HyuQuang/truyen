@@ -55,7 +55,160 @@
     --z-toast: 220;
     --z-grain: 240;
 
-    /* ---------- DEFAULT THEME: COTTON CANDY CLOUDS COZY NIGHT (cotton-dark) ---------- */
+    /* ---------- DEFAULT THEME: CELESTIAL FROSTED CINEMA LIGHT (tutienhoi.com — cinema-light) ---------- */
+    --tp-bg-rgb: 238, 241, 251;
+    --bg-canvas: #EEF1FB;
+    --bg-rail: rgba(255, 255, 255, 0.86);
+    --bg-sidebar: rgba(255, 255, 255, 0.86);
+    --bg-surface: #FFFFFF;
+    --bg-elevated: #F5F7FE;
+    --bg-input: rgba(255, 255, 255, 0.84);
+    --bg-hover: rgba(91, 76, 240, 0.06);
+    --bg-active: rgba(91, 76, 240, 0.11);
+
+    --glass-bg: rgba(255, 255, 255, 0.68);
+    --glass-hi: rgba(255, 255, 255, 0.90);
+    --glass-stroke: rgba(255, 255, 255, 0.90);
+    --glass-blur: blur(18px) saturate(170%);
+
+    --card-tilt-surface: rgba(255, 255, 255, 0.96);
+    --card-backplate-bg: linear-gradient(135deg, rgba(139, 124, 248, 0.34), rgba(236, 95, 155, 0.28));
+    --cotton-border: rgba(132, 146, 248, 0.36);
+    --cotton-glow: 0 12px 30px -12px rgba(91, 76, 240, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+    --cotton-cloud-fill: #FFFFFF;
+    --cotton-cloud-shade: #E3E8FF;
+    --cotton-sparkle: #7C6BFF;
+
+    --ink-strong: #1A1F3C;
+    --ink-primary: #1A1F3C;
+    --ink-secondary: #4A5072;
+    --ink-muted: #646B8C;
+    --ink-on-accent: #FFFFFF;
+
+    --border-subtle: rgba(26, 31, 60, 0.09);
+    --border-strong: rgba(26, 31, 60, 0.16);
+    --inner-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.94);
+
+    --tp-grad: linear-gradient(115deg, #5B4CF0 0%, #8F5CF7 48%, #EC5F9B 100%);
+    --accent-primary: #5B4CF0;
+    --accent-hover: #4A3BD6;
+    --accent-pink: #EC5F9B;
+    --accent-amber: #C2610C;
+    --accent-emerald: #14A368;
+    --accent-danger: #E11D48;
+    --accent-soft: rgba(91, 76, 240, 0.11);
+
+    --accent-primary-soft: rgba(91, 76, 240, 0.11);
+    --accent-primary-border: rgba(91, 76, 240, 0.28);
+    --accent-warm: #C2610C;
+    --accent-warm-soft: rgba(194, 97, 12, 0.11);
+    --accent-info: #2563EB;
+    --accent-info-soft: rgba(37, 99, 235, 0.11);
+    --accent-success: #14A368;
+    --accent-success-soft: rgba(20, 163, 104, 0.12);
+    --accent-danger-soft: rgba(225, 29, 72, 0.11);
+    --accent-warning: #C2610C;
+
+    --shadow-sm: 0 6px 18px -8px rgba(44, 52, 120, 0.16);
+    --shadow-md: 0 18px 45px -20px rgba(44, 52, 120, 0.28), 0 2px 6px rgba(44, 52, 120, 0.05);
+    --shadow-lg: 0 26px 60px -22px rgba(44, 52, 120, 0.40), 0 4px 10px rgba(44, 52, 120, 0.08);
+    --top-drop-shadow: drop-shadow(0 14px 18px rgba(44, 52, 120, 0.20));
+
+    --spotlight-color: rgba(91, 76, 240, 0.14);
+    --grain-opacity: 0.015;
+    --dock-fill: rgba(255, 255, 255, 0.94);
+    --dock-stroke: rgba(91, 76, 240, 0.18);
+    --dock-orb-grad: linear-gradient(135deg, #5B4CF0 0%, #8F5CF7 52%, #EC5F9B 100%);
+    --dock-orb-shadow: 0 10px 24px -4px rgba(91, 76, 240, 0.44);
+    --dock-shadow: drop-shadow(0 14px 28px rgba(44, 52, 120, 0.22));
+    --veil-bg: rgba(26, 31, 60, 0.36);
+
+    color-scheme: light;
+  }
+
+  /* ========================================================================
+     THEME 1: CELESTIAL FROSTED CINEMA LIGHT (tutienhoi.com — Calibrated Default)
+     ======================================================================== */
+  body[data-theme="cinema-light"] {
+    color-scheme: light;
+    --tp-bg-rgb: 238, 241, 251;
+    --bg-canvas: #EEF1FB;
+    --bg-rail: rgba(255, 255, 255, 0.86);
+    --bg-sidebar: rgba(255, 255, 255, 0.86);
+    --bg-surface: #FFFFFF;
+    --bg-elevated: #F5F7FE;
+    --bg-input: rgba(255, 255, 255, 0.84);
+    --bg-hover: rgba(91, 76, 240, 0.06);
+    --bg-active: rgba(91, 76, 240, 0.11);
+
+    --glass-bg: rgba(255, 255, 255, 0.68);
+    --glass-hi: rgba(255, 255, 255, 0.90);
+    --glass-stroke: rgba(255, 255, 255, 0.90);
+    --glass-blur: blur(18px) saturate(170%);
+
+    --card-tilt-surface: rgba(255, 255, 255, 0.96);
+    --card-backplate-bg: linear-gradient(135deg, rgba(139, 124, 248, 0.34), rgba(236, 95, 155, 0.28));
+    --cotton-border: rgba(132, 146, 248, 0.36);
+    --cotton-glow: 0 12px 30px -12px rgba(91, 76, 240, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+    --cotton-cloud-fill: #FFFFFF;
+    --cotton-cloud-shade: #E3E8FF;
+    --cotton-sparkle: #7C6BFF;
+
+    --ink-strong: #1A1F3C;
+    --ink-primary: #1A1F3C;
+    --ink-secondary: #4A5072;
+    --ink-muted: #646B8C;
+    --ink-on-accent: #FFFFFF;
+
+    --border-subtle: rgba(26, 31, 60, 0.09);
+    --border-strong: rgba(26, 31, 60, 0.16);
+    --inner-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.94);
+
+    --tp-grad: linear-gradient(115deg, #5B4CF0 0%, #8F5CF7 48%, #EC5F9B 100%);
+    --accent-primary: #5B4CF0;
+    --accent-hover: #4A3BD6;
+    --accent-pink: #EC5F9B;
+    --accent-amber: #C2610C;
+    --accent-emerald: #14A368;
+    --accent-danger: #E11D48;
+    --accent-soft: rgba(91, 76, 240, 0.11);
+
+    --accent-primary-soft: rgba(91, 76, 240, 0.11);
+    --accent-primary-border: rgba(91, 76, 240, 0.28);
+    --accent-warm: #C2610C;
+    --accent-warm-soft: rgba(194, 97, 12, 0.11);
+    --accent-info: #2563EB;
+    --accent-info-soft: rgba(37, 99, 235, 0.11);
+    --accent-success: #14A368;
+    --accent-success-soft: rgba(20, 163, 104, 0.12);
+    --accent-danger-soft: rgba(225, 29, 72, 0.11);
+    --accent-warning: #C2610C;
+
+    --shadow-sm: 0 6px 18px -8px rgba(44, 52, 120, 0.16);
+    --shadow-md: 0 18px 45px -20px rgba(44, 52, 120, 0.28), 0 2px 6px rgba(44, 52, 120, 0.05);
+    --shadow-lg: 0 26px 60px -22px rgba(44, 52, 120, 0.40), 0 4px 10px rgba(44, 52, 120, 0.08);
+    --top-drop-shadow: drop-shadow(0 14px 18px rgba(44, 52, 120, 0.20));
+
+    --spotlight-color: rgba(91, 76, 240, 0.14);
+    --grain-opacity: 0.015;
+    --dock-fill: rgba(255, 255, 255, 0.94);
+    --dock-stroke: rgba(91, 76, 240, 0.18);
+    --dock-orb-grad: linear-gradient(135deg, #5B4CF0 0%, #8F5CF7 52%, #EC5F9B 100%);
+    --dock-orb-shadow: 0 10px 24px -4px rgba(91, 76, 240, 0.44);
+    --dock-shadow: drop-shadow(0 14px 28px rgba(44, 52, 120, 0.22));
+    --veil-bg: rgba(26, 31, 60, 0.36);
+
+    background-image:
+      radial-gradient(760px 440px at 12% 6%, rgba(216, 226, 255, 0.72) 0%, transparent 66%),
+      radial-gradient(680px 420px at 90% 10%, rgba(232, 223, 255, 0.68) 0%, transparent 64%),
+      radial-gradient(780px 480px at 66% 96%, rgba(252, 228, 241, 0.66) 0%, transparent 68%);
+  }
+
+  /* ========================================================================
+     THEME 2: COTTON CANDY CLOUDS COZY NIGHT (cotton-dark)
+     ======================================================================== */
+  body[data-theme="cotton-dark"] {
+    color-scheme: dark;
     --tp-bg-rgb: 10, 22, 46;
     --bg-canvas: #0A162E;
     --bg-rail: rgba(13, 28, 58, 0.86);
@@ -123,80 +276,6 @@
     --dock-shadow: drop-shadow(0 16px 28px rgba(4, 12, 32, 0.66));
     --veil-bg: rgba(5, 13, 30, 0.68);
 
-    color-scheme: dark;
-  }
-
-  /* ========================================================================
-     THEME 1: COTTON CANDY CLOUDS COZY NIGHT (cotton-dark — Calibrated Default)
-     ======================================================================== */
-  body[data-theme="cotton-dark"] {
-    color-scheme: dark;
-    --tp-bg-rgb: 10, 22, 46;
-    --bg-canvas: #0A162E;
-    --bg-rail: rgba(13, 28, 58, 0.86);
-    --bg-sidebar: rgba(12, 26, 54, 0.88);
-    --bg-surface: #122449;
-    --bg-elevated: #18305E;
-    --bg-input: rgba(17, 35, 70, 0.84);
-    --bg-hover: rgba(142, 197, 255, 0.11);
-    --bg-active: rgba(124, 196, 255, 0.18);
-
-    --glass-bg: rgba(15, 31, 64, 0.74);
-    --glass-hi: rgba(20, 40, 80, 0.90);
-    --glass-stroke: rgba(168, 206, 255, 0.34);
-
-    --card-tilt-surface: rgba(18, 36, 72, 0.95);
-    --card-backplate-bg: linear-gradient(135deg, rgba(142, 197, 255, 0.42), rgba(255, 168, 214, 0.36));
-    --cotton-border: rgba(168, 206, 255, 0.56);
-    --cotton-glow: 0 0 24px -4px rgba(132, 188, 255, 0.34), inset 0 1px 0 rgba(235, 246, 255, 0.22);
-    --cotton-cloud-fill: #EBF5FF;
-    --cotton-cloud-shade: #B8D8FF;
-    --cotton-sparkle: #FFFFFF;
-
-    --ink-strong: #F4F8FF;
-    --ink-primary: #DCEAFF;
-    --ink-secondary: #9CBBE6;
-    --ink-muted: #7093C4;
-    --ink-on-accent: #09162E;
-
-    --border-subtle: rgba(168, 206, 255, 0.16);
-    --border-strong: rgba(168, 206, 255, 0.32);
-    --inner-highlight: inset 0 1px 0 rgba(220, 238, 255, 0.14);
-
-    --tp-grad: linear-gradient(115deg, #6EB6FF 0%, #8FA8FF 52%, #FF9ECE 100%);
-    --accent-primary: #7CC4FF;
-    --accent-hover: #A6D8FF;
-    --accent-pink: #FF9ECE;
-    --accent-amber: #FFD97D;
-    --accent-emerald: #5EEAD4;
-    --accent-danger: #FB7185;
-    --accent-soft: rgba(124, 196, 255, 0.16);
-
-    --accent-primary-soft: rgba(124, 196, 255, 0.16);
-    --accent-primary-border: rgba(168, 206, 255, 0.42);
-    --accent-warm: #FFD97D;
-    --accent-warm-soft: rgba(255, 217, 125, 0.16);
-    --accent-info: #7CC4FF;
-    --accent-info-soft: rgba(124, 196, 255, 0.16);
-    --accent-success: #5EEAD4;
-    --accent-success-soft: rgba(94, 234, 212, 0.15);
-    --accent-danger-soft: rgba(251, 113, 133, 0.16);
-    --accent-warning: #FFD97D;
-
-    --shadow-sm: 0 6px 18px -6px rgba(4, 12, 32, 0.52);
-    --shadow-md: 0 18px 44px -18px rgba(4, 12, 32, 0.72), 0 2px 6px rgba(4, 12, 32, 0.32);
-    --shadow-lg: 0 28px 64px -20px rgba(3, 10, 26, 0.86);
-    --top-drop-shadow: drop-shadow(0 16px 22px rgba(4, 12, 32, 0.64));
-
-    --spotlight-color: rgba(158, 208, 255, 0.22);
-    --grain-opacity: 0.022;
-    --dock-fill: rgba(16, 33, 68, 0.94);
-    --dock-stroke: rgba(168, 206, 255, 0.42);
-    --dock-orb-grad: linear-gradient(135deg, #6EB6FF 0%, #98AEFF 54%, #FF9ECE 100%);
-    --dock-orb-shadow: 0 10px 24px -4px rgba(124, 196, 255, 0.56);
-    --dock-shadow: drop-shadow(0 16px 28px rgba(4, 12, 32, 0.66));
-    --veil-bg: rgba(5, 13, 30, 0.68);
-
     background-image:
       radial-gradient(640px 380px at 14% 8%, rgba(124, 196, 255, 0.16) 0%, transparent 66%),
       radial-gradient(560px 340px at 88% 12%, rgba(255, 158, 206, 0.12) 0%, transparent 64%),
@@ -204,10 +283,11 @@
   }
 
   /* ========================================================================
-     THEME 2: PASTEL COTTON CANDY DAY (cotton-light)
+     THEME 3: PASTEL COTTON CANDY DAY (cotton-light)
      ======================================================================== */
   body[data-theme="cotton-light"] {
     color-scheme: light;
+    background-image: none;
     --tp-bg-rgb: 236, 245, 255;
     --bg-canvas: #ECF5FF;
     --bg-sidebar: rgba(255, 255, 255, 0.88);
@@ -221,6 +301,7 @@
     --glass-bg: rgba(255, 255, 255, 0.72);
     --glass-hi: rgba(255, 255, 255, 0.92);
     --glass-stroke: rgba(132, 184, 252, 0.45);
+    --glass-blur: blur(18px) saturate(170%);
 
     --card-tilt-surface: rgba(255, 255, 255, 0.96);
     --card-backplate-bg: linear-gradient(135deg, rgba(138, 196, 255, 0.55), rgba(255, 178, 218, 0.48));
@@ -276,83 +357,12 @@
   }
 
   /* ========================================================================
-     THEME 3: CELESTIAL FROSTED CINEMA LIGHT (cinema-light)
-     ======================================================================== */
-  body[data-theme="cinema-light"] {
-    color-scheme: light;
-    --tp-bg-rgb: 238, 241, 251;
-    --bg-canvas: #EEF1FB;
-    --bg-rail: rgba(255, 255, 255, 0.84);
-    --bg-sidebar: rgba(255, 255, 255, 0.84);
-    --bg-surface: #FFFFFF;
-    --bg-elevated: #F5F7FE;
-    --bg-input: rgba(255, 255, 255, 0.78);
-    --bg-hover: rgba(91, 76, 240, 0.06);
-    --bg-active: rgba(91, 76, 240, 0.11);
-
-    --glass-bg: rgba(255, 255, 255, 0.64);
-    --glass-hi: rgba(255, 255, 255, 0.88);
-    --glass-stroke: rgba(255, 255, 255, 0.86);
-
-    --card-tilt-surface: rgba(255, 255, 255, 0.94);
-    --card-backplate-bg: linear-gradient(135deg, rgba(143, 92, 247, 0.34), rgba(236, 95, 155, 0.30));
-    --cotton-border: rgba(143, 132, 248, 0.38);
-    --cotton-glow: 0 12px 28px -10px rgba(91, 76, 240, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.94);
-    --cotton-cloud-fill: #FFFFFF;
-    --cotton-cloud-shade: #DFE3FA;
-    --cotton-sparkle: #8F5CF7;
-
-    --ink-strong: #1A1F3C;
-    --ink-primary: #1A1F3C;
-    --ink-secondary: #4A5072;
-    --ink-muted: #646B8C;
-    --ink-on-accent: #FFFFFF;
-
-    --border-subtle: rgba(26, 31, 60, 0.09);
-    --border-strong: rgba(26, 31, 60, 0.16);
-    --inner-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.92);
-
-    --tp-grad: linear-gradient(115deg, #5B4CF0 0%, #8F5CF7 48%, #EC5F9B 100%);
-    --accent-primary: #5B4CF0;
-    --accent-hover: #4A3BD6;
-    --accent-pink: #EC5F9B;
-    --accent-amber: #C2610C;
-    --accent-emerald: #14A368;
-    --accent-danger: #E11D48;
-    --accent-soft: rgba(91, 76, 240, 0.11);
-
-    --accent-primary-soft: rgba(91, 76, 240, 0.11);
-    --accent-primary-border: rgba(91, 76, 240, 0.30);
-    --accent-warm: #C2610C;
-    --accent-warm-soft: rgba(194, 97, 12, 0.11);
-    --accent-info: #2563EB;
-    --accent-info-soft: rgba(37, 99, 235, 0.11);
-    --accent-success: #14A368;
-    --accent-success-soft: rgba(20, 163, 104, 0.12);
-    --accent-danger-soft: rgba(225, 29, 72, 0.11);
-    --accent-warning: #C2610C;
-
-    --shadow-sm: 0 6px 18px -8px rgba(44, 52, 120, 0.18);
-    --shadow-md: 0 18px 45px -20px rgba(44, 52, 120, 0.30), 0 2px 6px rgba(44, 52, 120, 0.05);
-    --shadow-lg: 0 26px 60px -22px rgba(44, 52, 120, 0.44), 0 4px 10px rgba(44, 52, 120, 0.08);
-    --top-drop-shadow: drop-shadow(0 14px 18px rgba(44, 52, 120, 0.22));
-
-    --spotlight-color: rgba(91, 76, 240, 0.14);
-    --grain-opacity: 0.016;
-    --dock-fill: rgba(255, 255, 255, 0.88);
-    --dock-stroke: rgba(91, 76, 240, 0.14);
-    --dock-orb-grad: linear-gradient(135deg, #5B4CF0 0%, #8F5CF7 52%, #EC5F9B 100%);
-    --dock-orb-shadow: 0 10px 22px -4px rgba(91, 76, 240, 0.50);
-    --dock-shadow: drop-shadow(0 14px 28px rgba(44, 52, 120, 0.24));
-    --veil-bg: rgba(26, 31, 60, 0.38);
-  }
-
-  /* ========================================================================
      THEME 4: VELVET DARK CINEMA (cinema-dark & legacy onyx alias)
      ======================================================================== */
   body[data-theme="cinema-dark"],
   body[data-theme="onyx"] {
     color-scheme: dark;
+    background-image: none;
     --tp-bg-rgb: 15, 15, 17;
     --bg-canvas: #0F0F11;
     --bg-rail: rgba(22, 22, 28, 0.86);
@@ -425,6 +435,7 @@
      ======================================================================== */
   body[data-theme="midnight"] {
     color-scheme: dark;
+    background-image: none;
     --tp-bg-rgb: 10, 16, 29;
     --bg-canvas: #0A101D;
     --bg-rail: rgba(14, 23, 41, 0.88);
@@ -497,6 +508,7 @@
      ======================================================================== */
   body[data-theme="light"] {
     color-scheme: light;
+    background-image: none;
     --tp-bg-rgb: 252, 249, 242;
     --bg-canvas: #FCF9F2;
     --bg-rail: rgba(255, 253, 247, 0.88);
@@ -583,7 +595,7 @@
   }
 
   /* ========================================================================
-     CLEAN RESET, BASE TYPOGRAPHY & COTTON CANDY STARRY AMBIENT MESHES
+     CLEAN RESET, BASE TYPOGRAPHY & CELESTIAL PASTEL AMBIENT SKY MESHES
      ======================================================================== */
   *, *::before, *::after {
     box-sizing: border-box;
@@ -601,6 +613,10 @@
   body {
     font-family: var(--font-sans);
     background-color: var(--bg-canvas);
+    background-image:
+      radial-gradient(760px 440px at 12% 6%, rgba(216, 226, 255, 0.72) 0%, transparent 66%),
+      radial-gradient(680px 420px at 90% 10%, rgba(232, 223, 255, 0.68) 0%, transparent 64%),
+      radial-gradient(780px 480px at 66% 96%, rgba(252, 228, 241, 0.66) 0%, transparent 68%);
     color: var(--ink-primary);
     line-height: 1.55;
     min-height: 100vh;
@@ -612,14 +628,25 @@
                 color var(--dur-fast) var(--ease-out);
   }
 
-  /* Fixed Cotton Candy Clouds Starry Twilight Sky Mesh (cotton-dark default) */
+  /* Fixed Celestial Frosted Cinema Light Pastel Aurora Mesh (tutienhoi.com default) */
   body::before,
-  body[data-theme="cotton-dark"]::before {
+  body[data-theme="cinema-light"]::before {
     content: "";
     position: fixed;
     inset: 0;
     z-index: var(--z-pattern);
     pointer-events: none;
+    background:
+      radial-gradient(920px 540px at 8% -6%, #D8E2FF 0%, transparent 62%),
+      radial-gradient(820px 500px at 96% 4%, #E8DFFF 0%, transparent 60%),
+      radial-gradient(840px 560px at 72% 104%, #FCE4F1 0%, transparent 62%),
+      radial-gradient(620px 420px at 0% 100%, rgba(212, 245, 234, 0.72) 0%, transparent 60%),
+      #EEF1FB;
+    transition: opacity var(--dur-normal) var(--ease-out);
+  }
+
+  /* Fixed Cotton Candy Clouds Starry Twilight Sky Mesh (cotton-dark) */
+  body[data-theme="cotton-dark"]::before {
     background:
       radial-gradient(2px 2px at 16% 18%, rgba(255, 255, 255, 0.72) 0%, transparent 100%),
       radial-gradient(1.5px 1.5px at 34% 12%, rgba(214, 236, 255, 0.65) 0%, transparent 100%),
@@ -632,7 +659,6 @@
       radial-gradient(880px 560px at 66% 104%, rgba(143, 168, 255, 0.22) 0%, transparent 62%),
       radial-gradient(640px 440px at 4% 96%, rgba(94, 234, 212, 0.10) 0%, transparent 58%),
       #0A162E;
-    transition: opacity var(--dur-normal) var(--ease-out);
   }
 
   /* Pastel Cotton Candy Day Sky Clouds Mesh */
@@ -643,16 +669,6 @@
       radial-gradient(820px 540px at 70% 104%, rgba(190, 214, 255, 0.50) 0%, transparent 62%),
       radial-gradient(620px 420px at 0% 98%, rgba(186, 242, 232, 0.40) 0%, transparent 58%),
       #ECF5FF;
-  }
-
-  /* Celestial Frosted Cinema Light Pastel Mesh */
-  body[data-theme="cinema-light"]::before {
-    background:
-      radial-gradient(900px 520px at 6% -8%, #d8d1ff 0%, transparent 62%),
-      radial-gradient(760px 480px at 100% 4%, #cde8ff 0%, transparent 58%),
-      radial-gradient(820px 560px at 72% 104%, #ffdbe8 0%, transparent 60%),
-      radial-gradient(620px 420px at 0% 100%, #d4f5ea 0%, transparent 60%),
-      #eef1fb;
   }
 
   /* Velvet Dark Cinema Atmospheric Aurora Wash */

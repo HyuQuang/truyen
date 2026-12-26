@@ -1,0 +1,1593 @@
+/* ==========================================================================
+   HYU MULTIVERSE — LONG-FORM DEEP SEARCH HUB & CHANNEL BATCH QUICK-ADD UI
+   Layer: @layer modals + @layer mobile
+   Unified 1:1 class contract with index.html, js/app.js & js/long-search.js
+   Strict GPU-Only Motion + Full Light/Dark/Cotton WCAG AA Contrast
+   ========================================================================== */
+
+@layer modals {
+  /* ========================================================================
+     1. TOPBAR QUICK-LAUNCH TRIGGER (DOCKED INSIDE .dc-topbar-search-wrap)
+     ======================================================================== */
+  .dc-topbar-search-wrap {
+    position: relative;
+  }
+  .dc-topbar-search-wrap .dc-topbar-search {
+    padding-right: 38px;
+  }
+  .topbar-long-search-btn,
+  #btnTopbarLongSearch {
+    position: absolute;
+    right: 5px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-primary-border);
+    color: var(--accent-primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+    z-index: 2;
+    transition: transform var(--dur-fast) var(--ease-out),
+                background-color var(--dur-fast) var(--ease-out),
+                color var(--dur-fast) var(--ease-out),
+                box-shadow var(--dur-fast) var(--ease-out);
+  }
+  .dc-topbar-search-wrap .topbar-long-search-btn svg,
+  .dc-topbar-search-wrap #btnTopbarLongSearch svg {
+    position: static;
+    left: auto;
+    width: 14px;
+    height: 14px;
+    color: currentColor;
+    pointer-events: none;
+  }
+  .topbar-long-search-btn:hover,
+  #btnTopbarLongSearch:hover {
+    background: var(--accent-primary);
+    color: var(--ink-on-accent, #FFFFFF);
+    transform: translateY(-50%) scale(1.06);
+    box-shadow: 0 4px 12px -2px var(--accent-soft);
+  }
+  .topbar-long-search-btn:active,
+  #btnTopbarLongSearch:active {
+    transform: translateY(-50%) scale(0.95);
+  }
+
+  /* Repo Control Hub Long-Search CTA */
+  .btn-long-search-hub,
+  #btnHubLongSearch {
+    height: 38px;
+    padding: 0 13px;
+    border-radius: var(--radius-pill);
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-primary-border);
+    color: var(--accent-primary);
+    font-size: 0.79rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: transform var(--dur-fast) var(--ease-out),
+                background-color var(--dur-fast) var(--ease-out),
+                color var(--dur-fast) var(--ease-out);
+  }
+  .btn-long-search-hub:hover,
+  #btnHubLongSearch:hover {
+    background: var(--accent-primary);
+    color: var(--ink-on-accent, #FFFFFF);
+    transform: translateY(-1px);
+  }
+
+  /* ========================================================================
+     2. INLINE CHANNEL BATCH QUICK-ADD BAR (.ch-batch-bar)
+     ======================================================================== */
+  .ch-batch-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 7px;
+    padding: 10px 12px;
+    margin-top: 2px;
+    border-radius: 14px;
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-primary-border);
+  }
+  .ch-batch-label {
+    font-size: 0.76rem;
+    font-weight: 800;
+    color: var(--accent-primary);
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    margin-right: 2px;
+  }
+  .ch-batch-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 12px;
+    border-radius: var(--radius-pill);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    color: var(--ink-primary);
+    font-family: var(--font-sans);
+    font-size: 0.76rem;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    box-shadow: var(--shadow-sm);
+    transition: transform var(--dur-fast) var(--ease-out),
+                background-color var(--dur-fast) var(--ease-out),
+                border-color var(--dur-fast) var(--ease-out),
+                color var(--dur-fast) var(--ease-out);
+  }
+  .ch-batch-pill:hover {
+    border-color: var(--accent-primary);
+    color: var(--accent-primary);
+    transform: translateY(-1px);
+  }
+  .ch-batch-pill:active {
+    transform: scale(0.97);
+  }
+  .ch-batch-pill.is-primary {
+    background: var(--tp-grad);
+    border-color: transparent;
+    color: var(--ink-on-accent, #FFFFFF);
+  }
+  .ch-batch-pill.is-primary:hover {
+    color: var(--ink-on-accent, #FFFFFF);
+    filter: brightness(1.06);
+  }
+  .ch-batch-pill.is-mega {
+    background: var(--accent-warm-soft);
+    border-color: rgba(194, 97, 12, 0.36);
+    color: var(--accent-amber);
+  }
+  .ch-batch-pill.is-mega:hover {
+    background: var(--accent-amber);
+    color: var(--ink-on-accent, #FFFFFF);
+    border-color: transparent;
+  }
+  .ch-batch-pill.is-epic {
+    background: var(--accent-soft);
+    border-color: var(--accent-primary-border);
+    color: var(--accent-primary);
+  }
+  .ch-batch-pill.is-epic:hover {
+    background: var(--accent-primary);
+    color: var(--ink-on-accent, #FFFFFF);
+    border-color: transparent;
+  }
+  .ch-batch-pill.is-full {
+    background: var(--accent-success-soft);
+    border-color: rgba(20, 163, 104, 0.34);
+    color: var(--accent-emerald);
+  }
+  .ch-batch-pill.is-full:hover {
+    background: var(--accent-emerald);
+    color: var(--ink-on-accent, #FFFFFF);
+    border-color: transparent;
+  }
+  .ch-batch-pill.is-custom {
+    background: var(--bg-elevated);
+    border-style: dashed;
+    border-color: var(--border-strong);
+  }
+
+  /* ========================================================================
+     3. MODAL OVERLAYS & SHELL (#longSearchModalOverlay, #channelBatchAddModalOverlay)
+     ======================================================================== */
+  #longSearchModalOverlay,
+  #channelBatchAddModalOverlay {
+    z-index: calc(var(--z-modal, 165) + 4);
+    padding: 16px;
+  }
+  #modalVideoOverlay.active {
+    z-index: calc(var(--z-modal, 165) + 18) !important;
+  }
+
+  .ls-modal-shell {
+    position: relative;
+    width: min(1080px, calc(100vw - 32px));
+    height: min(90dvh, 880px);
+    max-height: 90dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 24px;
+    background: var(--glass-hi);
+    -webkit-backdrop-filter: blur(24px) saturate(165%);
+    backdrop-filter: blur(24px) saturate(165%);
+    border: 1.5px solid var(--cotton-border);
+    box-shadow: var(--shadow-lg), var(--cotton-glow);
+    color: var(--ink-primary);
+  }
+  .ls-modal-shell.is-batch {
+    width: min(1020px, calc(100vw - 32px));
+  }
+  .ls-modal-body-root {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  /* ========================================================================
+     4. MODAL HEADER, CLOSE BUTTON, CHANNEL BANNER & 3-ENGINE TABS
+     ======================================================================== */
+  .ls-header {
+    padding: 18px 20px 14px;
+    border-bottom: 1px solid var(--border-subtle);
+    background:
+      radial-gradient(ellipse 64% 90% at 6% 0%, var(--accent-soft), transparent 64%),
+      var(--glass-bg);
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .ls-header-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+  }
+  .ls-title-group {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .ls-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(1.08rem, 1.8vw, 1.34rem);
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    color: var(--ink-strong);
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    line-height: 1.25;
+  }
+  .ls-title-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: var(--radius-pill);
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-primary-border);
+    color: var(--accent-primary);
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+  .ls-subtitle {
+    margin: 0;
+    font-size: 0.82rem;
+    color: var(--ink-secondary);
+    line-height: 1.45;
+  }
+  .ls-close-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    color: var(--ink-primary);
+    font-size: 1rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    cursor: pointer;
+    box-shadow: var(--shadow-sm);
+    transition: transform var(--dur-fast) var(--ease-out),
+                background-color var(--dur-fast) var(--ease-out),
+                color var(--dur-fast) var(--ease-out),
+                border-color var(--dur-fast) var(--ease-out);
+  }
+  .ls-close-btn:hover {
+    background: var(--accent-danger-soft);
+    border-color: rgba(225, 29, 72, 0.36);
+    color: var(--accent-danger);
+    transform: rotate(90deg);
+  }
+
+  /* Channel Banner inside Channel Batch Modal */
+  .ls-ch-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px 14px;
+    padding: 10px 14px;
+    border-radius: 16px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--shadow-sm);
+  }
+  .ls-ch-identity {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+  }
+  .ls-ch-avatar {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    object-fit: cover;
+    flex-shrink: 0;
+    background: var(--tp-grad);
+    color: var(--ink-on-accent, #FFFFFF);
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: 1.05rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid var(--cotton-border);
+  }
+  .ls-ch-meta {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .ls-ch-name {
+    font-family: var(--font-display);
+    font-size: 0.94rem;
+    font-weight: 800;
+    color: var(--ink-strong);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ls-ch-stats {
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    color: var(--ink-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 3-Engine Segmented Tabs */
+  .ls-engine-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    padding: 4px;
+    border-radius: 16px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+  }
+  .ls-engine-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 9px 12px;
+    border-radius: 12px;
+    font-size: 0.81rem;
+    font-weight: 700;
+    color: var(--ink-secondary);
+    cursor: pointer;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: background-color var(--dur-fast) var(--ease-out),
+                color var(--dur-fast) var(--ease-out),
+                transform var(--dur-instant) var(--ease-out),
+                box-shadow var(--dur-fast) var(--ease-out);
+  }
+  .ls-engine-tab:hover {
+    background: var(--bg-hover);
+    color: var(--ink-strong);
+  }
+  .ls-engine-tab.active {
+    background: var(--tp-grad);
+    color: var(--ink-on-accent, #FFFFFF);
+    box-shadow: 0 8px 18px -6px rgba(91, 76, 240, 0.45);
+  }
+  .ls-engine-count {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    padding: 2px 7px;
+    border-radius: var(--radius-pill);
+    background: rgba(26, 31, 60, 0.08);
+    color: inherit;
+    flex-shrink: 0;
+  }
+  .ls-engine-tab.active .ls-engine-count {
+    background: rgba(255, 255, 255, 0.24);
+    color: var(--ink-on-accent, #FFFFFF);
+  }
+
+  /* ========================================================================
+     5. SEARCH COMMAND BAR, FILTER CHIPS, HOUR RANGE & SELECTS
+     ======================================================================== */
+  .ls-controls-bar {
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border-subtle);
+    background: var(--bg-elevated);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  .ls-search-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .ls-search-input-wrap {
+    position: relative;
+    flex: 1 1 280px;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+  }
+  .ls-search-icon {
+    position: absolute;
+    left: 13px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 17px;
+    height: 17px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--ink-muted);
+    pointer-events: none;
+  }
+  .ls-search-icon svg {
+    width: 17px;
+    height: 17px;
+    display: block;
+  }
+  .ls-search-input {
+    width: 100%;
+    height: 44px;
+    padding: 0 38px 0 40px;
+    border-radius: 14px;
+    background: var(--bg-surface);
+    border: 1.5px solid var(--border-subtle);
+    color: var(--ink-primary);
+    font-family: var(--font-sans);
+    font-size: 0.88rem;
+    font-weight: 500;
+    outline: none;
+    transition: border-color var(--dur-fast) var(--ease-out),
+                box-shadow var(--dur-fast) var(--ease-out);
+  }
+  .ls-search-input:focus {
+    border-color: var(--accent-primary);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+  .ls-search-input::placeholder {
+    color: var(--ink-muted);
+  }
+  .ls-search-clear {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--bg-hover);
+    color: var(--ink-muted);
+    font-size: 0.78rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+  }
+  .ls-search-clear:hover {
+    background: var(--accent-danger-soft);
+    color: var(--accent-danger);
+  }
+
+  .ls-depth-select,
+  .ls-sort-select,
+  .ls-repo-select {
+    width: auto;
+    height: 36px;
+    padding: 0 30px 0 12px;
+    border-radius: 12px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    color: var(--ink-primary);
+    font-family: var(--font-sans);
+    font-size: 0.79rem;
+    font-weight: 600;
+    cursor: pointer;
+    outline: none;
+    max-width: 100%;
+    transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+  }
+  .ls-repo-select {
+    min-width: 165px;
+    max-width: 240px;
+  }
+  .ls-depth-select {
+    height: 44px;
+    border-radius: 14px;
+    font-size: 0.81rem;
+  }
+  .ls-depth-select:focus,
+  .ls-sort-select:focus,
+  .ls-repo-select:focus {
+    border-color: var(--accent-primary);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+
+  .ls-scan-btn {
+    height: 44px;
+    padding: 0 20px;
+    border-radius: 14px;
+    background: var(--tp-grad);
+    color: var(--ink-on-accent, #FFFFFF);
+    font-family: var(--font-sans);
+    font-size: 0.85rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    white-space: nowrap;
+    cursor: pointer;
+    box-shadow: 0 10px 22px -8px rgba(91, 76, 240, 0.52);
+    transition: transform var(--dur-fast) var(--ease-out), filter var(--dur-fast) var(--ease-out);
+  }
+  .ls-scan-btn:hover {
+    filter: brightness(1.07);
+    transform: translateY(-1px);
+  }
+  .ls-scan-btn:active {
+    transform: scale(0.97);
+  }
+  .ls-scan-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  .ls-filter-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .ls-filter-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .ls-filter-label {
+    font-size: 0.75rem;
+    font-weight: 800;
+    color: var(--ink-secondary);
+    white-space: nowrap;
+  }
+  .ls-filter-group {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .ls-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 11px;
+    border-radius: var(--radius-pill);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    color: var(--ink-secondary);
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: transform var(--dur-instant) var(--ease-out),
+                background-color var(--dur-fast) var(--ease-out),
+                border-color var(--dur-fast) var(--ease-out),
+                color var(--dur-fast) var(--ease-out);
+  }
+  .ls-chip:hover {
+    border-color: var(--accent-primary-border);
+    color: var(--accent-primary);
+    background: var(--accent-soft);
+  }
+  .ls-chip.active {
+    background: var(--tp-grad);
+    border-color: transparent;
+    color: var(--ink-on-accent, #FFFFFF);
+    box-shadow: 0 6px 14px -5px rgba(91, 76, 240, 0.48);
+  }
+  .ch-batch-count {
+    opacity: 0.85;
+    font-size: 0.7rem;
+  }
+
+  .ls-hour-range {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: var(--radius-pill);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: var(--ink-muted);
+  }
+  .ls-hour-input {
+    width: 48px;
+    height: 24px;
+    padding: 0 6px;
+    border-radius: 8px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    color: var(--ink-strong);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    outline: none;
+  }
+  .ls-hour-input:focus {
+    border-color: var(--accent-primary);
+  }
+
+  .ls-kw-input {
+    flex: 1 1 200px;
+    min-width: 140px;
+    height: 34px;
+    padding: 0 12px;
+    border-radius: var(--radius-pill);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    color: var(--ink-primary);
+    font-size: 0.79rem;
+    outline: none;
+  }
+  .ls-kw-input:focus {
+    border-color: var(--accent-primary);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+
+  .ls-toggle-chip,
+  .ls-yt-push-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 11px;
+    border-radius: var(--radius-pill);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    color: var(--ink-primary);
+    font-size: 0.76rem;
+    font-weight: 700;
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+    transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+  }
+  .ls-toggle-chip:hover,
+  .ls-yt-push-toggle:hover {
+    border-color: var(--accent-primary-border);
+    background: var(--accent-soft);
+  }
+  .ls-toggle-chip.is-emerald:has(input:checked) {
+    background: var(--accent-success-soft);
+    border-color: rgba(20, 163, 104, 0.42);
+    color: var(--accent-emerald);
+  }
+  .ls-toggle-chip:has(input:checked) {
+    background: var(--accent-soft);
+    border-color: var(--accent-primary-border);
+    color: var(--accent-primary);
+  }
+  .ls-toggle-chip input,
+  .ls-yt-push-toggle input {
+    accent-color: var(--accent-primary);
+    width: 14px;
+    height: 14px;
+    margin: 0;
+    cursor: pointer;
+  }
+
+  /* ========================================================================
+     6. LIVE SCAN PROGRESS BAR (GPU-ONLY scaleX, CLEANLY HIDDEN WHEN IDLE!)
+     ======================================================================== */
+  .ls-progress-wrap {
+    padding: 10px 20px;
+    border-bottom: 1px solid var(--border-subtle);
+    background: var(--accent-soft);
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    flex-shrink: 0;
+  }
+  .ls-progress-wrap.is-hidden {
+    display: none !important;
+  }
+  .ls-progress-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .ls-progress-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.79rem;
+    font-weight: 700;
+    color: var(--ink-strong);
+    min-width: 0;
+  }
+  .ls-progress-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent-primary);
+    flex-shrink: 0;
+    animation: lsDotPulse 1.1s ease-in-out infinite;
+  }
+  @keyframes lsDotPulse {
+    0%, 100% { opacity: 0.45; transform: scale(0.85); }
+    50% { opacity: 1; transform: scale(1.2); }
+  }
+  .ls-progress-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .ls-progress-pct {
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    font-weight: 800;
+    color: var(--accent-primary);
+    font-variant-numeric: tabular-nums;
+  }
+  .ls-cancel-btn {
+    padding: 4px 11px;
+    border-radius: var(--radius-pill);
+    background: var(--accent-danger-soft);
+    border: 1px solid rgba(225, 29, 72, 0.36);
+    color: var(--accent-danger);
+    font-size: 0.74rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+  }
+  .ls-cancel-btn:hover {
+    background: var(--accent-danger);
+    color: #FFFFFF;
+  }
+  .ls-progress-track {
+    width: 100%;
+    height: 6px;
+    border-radius: var(--radius-pill);
+    background: var(--border-subtle);
+    overflow: hidden;
+  }
+  .ls-progress-fill {
+    width: 100%;
+    height: 100%;
+    border-radius: var(--radius-pill);
+    background: var(--tp-grad);
+    transform-origin: left center;
+    transform: scaleX(var(--ls-progress, 0));
+    transition: transform 220ms var(--ease-out);
+    will-change: transform;
+  }
+
+  /* ========================================================================
+     7. SUMMARY STATS BAR
+     ======================================================================== */
+  .ls-summary-bar {
+    padding: 9px 20px;
+    border-bottom: 1px solid var(--border-subtle);
+    background: var(--bg-surface);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    flex-shrink: 0;
+  }
+  .ls-summary-stats {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .ls-stat-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: var(--radius-pill);
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    color: var(--ink-secondary);
+    font-family: var(--font-mono);
+    font-size: 0.73rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .ls-stat-pill.is-accent {
+    background: var(--accent-soft);
+    border-color: var(--accent-primary-border);
+    color: var(--accent-primary);
+  }
+  .ls-stat-pill.is-emerald {
+    background: var(--accent-success-soft);
+    border-color: rgba(20, 163, 104, 0.34);
+    color: var(--accent-emerald);
+  }
+
+  /* ========================================================================
+     8. RESULTS SCROLL AREA, CARDS, BADGES & ACTIONS (ZERO OVERLAP!)
+     ======================================================================== */
+  .ls-results-scroll {
+    flex: 1 1 auto;
+    min-height: 220px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 16px 20px 20px;
+  }
+  .ls-results-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 276px), 1fr));
+    gap: 14px;
+  }
+
+  .ls-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    border-radius: 18px;
+    background: var(--bg-surface);
+    border: 1.5px solid var(--border-subtle);
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+    min-width: 0;
+    transition: transform var(--dur-fast) var(--ease-out),
+                border-color var(--dur-fast) var(--ease-out),
+                box-shadow var(--dur-fast) var(--ease-out);
+  }
+  .ls-card:hover {
+    transform: translateY(-3px);
+    border-color: var(--accent-primary-border);
+    box-shadow: var(--shadow-md);
+  }
+  .ls-card.is-selected {
+    border-color: var(--accent-primary);
+    box-shadow: 0 0 0 2px var(--accent-soft), var(--shadow-md);
+  }
+  .ls-card.is-saved {
+    opacity: 0.92;
+  }
+
+  .ls-thumb-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    background: #141936;
+    overflow: hidden;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .ls-thumb {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 320ms var(--ease-out);
+  }
+  .ls-card:hover .ls-thumb {
+    transform: scale(1.04);
+  }
+
+  /* Four non-colliding corner slots on thumbnail:
+     Top-Left: Checkbox | Top-Right: Saved/Source | Bottom-Left: FULL | Bottom-Right: Duration */
+  .ls-check-btn {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    z-index: 4;
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    background: rgba(15, 22, 48, 0.78);
+    border: 1.5px solid rgba(255, 255, 255, 0.52);
+    color: #FFFFFF;
+    font-size: 0.8rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    transition: transform var(--dur-instant) var(--ease-out),
+                background-color var(--dur-fast) var(--ease-out),
+                border-color var(--dur-fast) var(--ease-out);
+  }
+  .ls-check-btn:hover {
+    transform: scale(1.08);
+    border-color: #FFFFFF;
+  }
+  .ls-check-btn.is-checked {
+    background: var(--accent-primary);
+    border-color: var(--accent-primary);
+    color: var(--ink-on-accent, #FFFFFF);
+  }
+
+  .ls-saved-pill,
+  .ls-source-pill {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 3;
+    max-width: calc(100% - 54px);
+    padding: 3px 9px;
+    border-radius: var(--radius-pill);
+    font-size: 0.68rem;
+    font-weight: 800;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    pointer-events: none;
+  }
+  .ls-saved-pill {
+    background: rgba(20, 163, 104, 0.90);
+    color: #FFFFFF;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+  }
+  .ls-source-pill {
+    background: rgba(15, 22, 48, 0.82);
+    color: #F4F7FF;
+    border: 1px solid rgba(255, 255, 255, 0.20);
+  }
+
+  .ls-full-badge {
+    position: absolute;
+    bottom: 8px;
+    left: 8px;
+    z-index: 3;
+    padding: 3px 8px;
+    border-radius: 8px;
+    background: rgba(91, 76, 240, 0.92);
+    color: #FFFFFF;
+    font-size: 0.66rem;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    border: 1px solid rgba(255, 255, 255, 0.26);
+    pointer-events: none;
+  }
+
+  .ls-dur-badge {
+    position: absolute;
+    bottom: 8px;
+    right: 8px;
+    z-index: 3;
+    padding: 4px 9px;
+    border-radius: 9px;
+    background: rgba(18, 24, 48, 0.88);
+    color: #FFFFFF;
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    pointer-events: none;
+  }
+  .ls-dur-badge.is-long {
+    background: rgba(37, 99, 235, 0.92);
+  }
+  .ls-dur-badge.is-epic {
+    background: linear-gradient(115deg, #5B4CF0 0%, #8F5CF7 100%);
+    box-shadow: 0 4px 12px rgba(91, 76, 240, 0.45);
+  }
+  .ls-dur-badge.is-mega {
+    background: linear-gradient(115deg, #EA580C 0%, #EC4899 100%);
+    box-shadow: 0 4px 14px rgba(236, 72, 153, 0.48);
+  }
+
+  .ls-card-body {
+    padding: 12px 13px 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    flex: 1;
+    min-width: 0;
+  }
+  .ls-card-title {
+    margin: 0;
+    font-family: var(--font-sans);
+    font-size: 0.85rem;
+    font-weight: 700;
+    line-height: 1.38;
+    color: var(--ink-strong);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    cursor: pointer;
+    transition: color var(--dur-fast) var(--ease-out);
+  }
+  .ls-card-title:hover {
+    color: var(--accent-primary);
+  }
+  .ls-card-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 0.73rem;
+    color: var(--ink-muted);
+  }
+  .ls-card-channel {
+    font-weight: 700;
+    color: var(--ink-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ls-card-stats {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ls-card-actions {
+    margin-top: auto;
+    padding-top: 6px;
+    border-top: 1px solid var(--border-subtle);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .ls-act-btn {
+    flex: 1 1 auto;
+    padding: 6px 9px;
+    border-radius: 10px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    color: var(--ink-primary);
+    font-size: 0.73rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: transform var(--dur-instant) var(--ease-out),
+                background-color var(--dur-fast) var(--ease-out),
+                border-color var(--dur-fast) var(--ease-out),
+                color var(--dur-fast) var(--ease-out);
+  }
+  .ls-act-btn:hover:not(:disabled) {
+    border-color: var(--accent-primary-border);
+    background: var(--accent-soft);
+    color: var(--accent-primary);
+  }
+  .ls-act-btn.is-play {
+    background: var(--accent-soft);
+    border-color: var(--accent-primary-border);
+    color: var(--accent-primary);
+  }
+  .ls-act-btn.is-play:hover {
+    background: var(--accent-primary);
+    color: var(--ink-on-accent, #FFFFFF);
+    border-color: transparent;
+  }
+  .ls-act-btn.is-save {
+    background: var(--tp-grad);
+    border-color: transparent;
+    color: var(--ink-on-accent, #FFFFFF);
+  }
+  .ls-act-btn.is-save:hover {
+    filter: brightness(1.07);
+    color: var(--ink-on-accent, #FFFFFF);
+  }
+  .ls-act-btn.is-saved {
+    background: var(--accent-success-soft);
+    border-color: rgba(20, 163, 104, 0.32);
+    color: var(--accent-emerald);
+    cursor: default;
+  }
+
+  /* ========================================================================
+     9. BANNERS, EMPTY STATES, STARTER SUGGESTIONS, SKELETONS & LOAD MORE
+     ======================================================================== */
+  .ls-success-banner {
+    padding: 11px 14px;
+    margin-bottom: 12px;
+    border-radius: 14px;
+    background: var(--accent-success-soft);
+    border: 1px solid rgba(20, 163, 104, 0.36);
+    color: var(--accent-emerald);
+    font-size: 0.82rem;
+    font-weight: 700;
+  }
+  .ls-error-banner,
+  .ls-quota-banner {
+    padding: 13px 16px;
+    margin-bottom: 14px;
+    border-radius: 16px;
+    background: var(--accent-danger-soft);
+    border: 1px solid rgba(225, 29, 72, 0.34);
+    color: var(--accent-danger);
+    font-size: 0.82rem;
+    line-height: 1.5;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .ls-error-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .ls-empty-state {
+    padding: 34px 20px;
+    text-align: center;
+    border-radius: 20px;
+    border: 1.5px dashed var(--border-strong);
+    background: var(--bg-elevated);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+  .ls-empty-icon {
+    font-size: 2.2rem;
+    line-height: 1;
+  }
+  .ls-empty-title {
+    font-family: var(--font-display);
+    font-size: 1rem;
+    font-weight: 800;
+    color: var(--ink-strong);
+  }
+  .ls-empty-desc {
+    font-size: 0.83rem;
+    color: var(--ink-secondary);
+    max-width: 52ch;
+    line-height: 1.5;
+  }
+  .ls-suggestions-row {
+    margin-top: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 7px;
+  }
+  .ls-suggestion-chip {
+    padding: 7px 13px;
+    border-radius: var(--radius-pill);
+    background: var(--bg-surface);
+    border: 1px solid var(--accent-primary-border);
+    color: var(--accent-primary);
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform var(--dur-fast) var(--ease-out),
+                background-color var(--dur-fast) var(--ease-out),
+                color var(--dur-fast) var(--ease-out);
+  }
+  .ls-suggestion-chip:hover {
+    background: var(--accent-primary);
+    color: var(--ink-on-accent, #FFFFFF);
+    transform: translateY(-1px);
+  }
+
+  .ls-skeleton-card {
+    border-radius: 18px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    overflow: hidden;
+    animation: lsSkelPulse 1.3s ease-in-out infinite;
+  }
+  .ls-skeleton-thumb {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    background: var(--bg-elevated);
+  }
+  .ls-skeleton-body {
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .ls-skeleton-line {
+    height: 11px;
+    border-radius: 6px;
+    background: var(--bg-elevated);
+  }
+  .ls-skeleton-line.w-80 { width: 80%; }
+  .ls-skeleton-line.w-55 { width: 55%; }
+  @keyframes lsSkelPulse {
+    0%, 100% { opacity: 0.6; }
+    50% { opacity: 1; }
+  }
+
+  .ls-load-more-wrap {
+    margin-top: 16px;
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  /* ========================================================================
+     10. STICKY BATCH IMPORT FOOTER (.ls-batch-footer)
+     ======================================================================== */
+  .ls-batch-footer {
+    padding: 10px 18px;
+    border-top: 1px solid var(--border-subtle);
+    background: var(--glass-hi);
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    flex-shrink: 0;
+  }
+  .ls-batch-summary {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    min-width: 0;
+  }
+  .ls-batch-summary-main {
+    font-family: var(--font-display);
+    font-size: 0.88rem;
+    font-weight: 800;
+    color: var(--ink-strong);
+  }
+  .ls-batch-summary-sub {
+    font-size: 0.74rem;
+    color: var(--ink-muted);
+  }
+  .ls-batch-controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .ls-batch-sel-btns {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .ls-batch-sub-btn {
+    height: 36px;
+    padding: 0 12px;
+    border-radius: var(--radius-pill);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    color: var(--ink-primary);
+    font-size: 0.76rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: border-color var(--dur-fast) var(--ease-out),
+                background-color var(--dur-fast) var(--ease-out),
+                color var(--dur-fast) var(--ease-out);
+  }
+  .ls-batch-sub-btn:hover {
+    border-color: var(--accent-primary-border);
+    background: var(--accent-soft);
+    color: var(--accent-primary);
+  }
+  .ls-batch-import-btn {
+    height: 40px;
+    padding: 0 18px;
+    border-radius: var(--radius-pill);
+    background: var(--tp-grad);
+    color: var(--ink-on-accent, #FFFFFF);
+    font-family: var(--font-sans);
+    font-size: 0.82rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    white-space: nowrap;
+    cursor: pointer;
+    box-shadow: 0 10px 22px -8px rgba(91, 76, 240, 0.52);
+    transition: transform var(--dur-fast) var(--ease-out), filter var(--dur-fast) var(--ease-out);
+  }
+  .ls-batch-import-btn:hover:not(:disabled) {
+    filter: brightness(1.07);
+    transform: translateY(-1px);
+  }
+  .ls-batch-import-btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  .ls-batch-import-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    box-shadow: none;
+    transform: none;
+  }
+}
+
+/* ==========================================================================
+   MOBILE & SHORT-VIEWPORT BOTTOM-SHEET POLISH (ZERO 0px SCROLL COLLAPSE!)
+   ========================================================================== */
+@layer mobile {
+  @media (max-width: 900px) {
+    #longSearchModalOverlay,
+    #channelBatchAddModalOverlay {
+      padding: 0;
+      align-items: flex-end;
+    }
+    .ls-modal-shell,
+    .ls-modal-shell.is-batch {
+      width: 100%;
+      height: 94dvh;
+      max-height: 94dvh;
+      border-radius: 22px 22px 0 0;
+    }
+    /* Single unified vertical scroll container on mobile so .ls-results-scroll NEVER collapses to 0px! */
+    .ls-modal-body-root {
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
+    }
+    .ls-results-scroll {
+      flex: 1 0 auto;
+      min-height: 180px;
+      overflow: visible;
+      padding: 12px 14px 16px;
+    }
+    .ls-batch-footer {
+      position: sticky;
+      bottom: 0;
+      z-index: 6;
+      padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px));
+    }
+  }
+
+  @media (max-width: 640px) {
+    .ch-batch-bar {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .ch-batch-bar::-webkit-scrollbar {
+      display: none;
+    }
+    .ls-header {
+      padding: 11px 14px 9px;
+      gap: 8px;
+    }
+    .ls-title-group h2 {
+      font-size: 1rem;
+    }
+    .ls-subtitle {
+      font-size: 0.74rem;
+      line-height: 1.35;
+    }
+    .ls-controls-bar {
+      padding: 8px 14px;
+      gap: 7px;
+    }
+    .ls-summary-bar {
+      padding: 7px 14px;
+    }
+    .ls-engine-tabs {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 4px;
+    }
+    .ls-engine-tab {
+      flex-direction: column;
+      justify-content: center;
+      gap: 3px;
+      padding: 6px 5px;
+      font-size: 0.69rem;
+      line-height: 1.22;
+      white-space: normal;
+      text-align: center;
+      overflow-wrap: break-word;
+    }
+    .ls-search-input,
+    .ls-depth-select,
+    .ls-sort-select,
+    .ls-repo-select,
+    .ls-hour-input,
+    .ls-kw-input {
+      font-size: 16px;
+    }
+    .ls-search-row {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: stretch;
+      gap: 6px;
+    }
+    .ls-search-input-wrap {
+      flex: 1 1 170px;
+      min-width: 0;
+    }
+    .ls-search-input {
+      height: 40px;
+    }
+    .ls-depth-select {
+      flex: 1 1 130px;
+      height: 38px;
+    }
+    .ls-scan-btn {
+      flex: 0 0 auto;
+      height: 40px;
+      padding: 0 14px;
+      font-size: 0.8rem;
+    }
+    #cbPresetBar,
+    #lsDurationChips .ls-filter-group {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      padding-bottom: 2px;
+    }
+    #cbPresetBar::-webkit-scrollbar,
+    #lsDurationChips .ls-filter-group::-webkit-scrollbar {
+      display: none;
+    }
+    .ls-results-grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 12px;
+    }
+    .ls-batch-footer {
+      flex-direction: column;
+      align-items: stretch;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
+      overflow: hidden;
+      gap: 6px;
+      padding: 8px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+    }
+    .ls-batch-summary {
+      flex-direction: row;
+      flex-wrap: nowrap;
+      align-items: center;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      gap: 6px;
+    }
+    .ls-batch-summary::-webkit-scrollbar {
+      display: none;
+    }
+    .ls-batch-summary-main {
+      white-space: nowrap;
+      flex-shrink: 0;
+      font-size: 0.78rem;
+    }
+    .ls-batch-summary-sub {
+      flex-shrink: 0;
+    }
+    .ls-batch-summary-sub .ls-filter-row {
+      flex-wrap: nowrap;
+    }
+    .ls-batch-controls {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) max-content;
+      align-items: center;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      gap: 6px;
+    }
+    .ls-batch-sel-btns {
+      grid-column: 1 / -1;
+      display: flex;
+      gap: 6px;
+      min-width: 0;
+    }
+    .ls-batch-sel-btns .ls-batch-sub-btn {
+      flex: 1 1 0;
+      height: 32px;
+      min-width: 0;
+    }
+    .ls-repo-select {
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+      height: 36px;
+      padding: 0 26px 0 10px;
+      font-size: 14px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .ls-yt-push-toggle {
+      height: 36px;
+      padding: 0 10px;
+      font-size: 0.73rem;
+      white-space: nowrap;
+      min-width: 0;
+    }
+    .ls-batch-import-btn {
+      grid-column: 1 / -1;
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+      box-sizing: border-box;
+      white-space: normal;
+      text-align: center;
+      height: auto;
+      min-height: 38px;
+      padding: 8px 12px;
+      font-size: 0.8rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ls-progress-dot,
+    .ls-skeleton-card {
+      animation: none !important;
+    }
+    .ls-card,
+    .ls-thumb,
+    .ls-progress-fill,
+    .ls-close-btn {
+      transition: none !important;
+    }
+  }
+}

@@ -79,14 +79,14 @@ jobs:
       - name: Publish APK to GitHub Release (latest)
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.1.0
-          name: "Hyu Multiverse Android App v1.1.0 — Cotton Candy Clouds Cinema"
+          tag_name: v1.2.0
+          name: "Hyu Multiverse Android App v1.2.0 — Frosted Cinema"
           body: |
-            ## 📲 App Android Gốc — Hyu Multiverse v1.1.0 (Cotton Candy Clouds Cinema + Android 15 Edge-to-Edge)
+            ## 📲 App Android Gốc — Hyu Multiverse v1.2.0 (Frosted Cinema + Android 15 Edge-to-Edge)
             - Tải file **`HyuMultiverse.apk`** bên dưới và cài trực tiếp trên điện thoại Android (Android 7.0+ / tối ưu Android 15 `targetSdk 35`).
-            - **Cotton Candy Clouds Cinema**: Đồng bộ màu sắc 1:1 với bản web (`cotton-dark` `#0A162E` & `cotton-light` `#ECF5FF`), lưu chủ đề gần nhất trong `SharedPreferences` giúp khởi động lạnh không bị chớp sáng/tối, cùng màn hình chờ & thẻ mất mạng kính mờ bầu trời mây kẹo bông.
-            - **Android 15 Edge-to-Edge chuẩn mực (`WindowInsetsCompat`)**: Thanh pill trên không đè vào nốt ruồi/thanh trạng thái, Magic Dock dưới không đè vào thanh cử chỉ, bàn phím IME tự đẩy mượt ô nhập liệu, và xem YouTube xoay ngang tràn viền không đen tai thỏ (`shortEdges` + giữ sáng màn hình).
-            - **Chống OEM Force-Dark & tối ưu WebView**: Chặn tự động đảo màu trên MIUI/OneUI/Android 13+, khóa zoom & giới hạn `textZoom` 90–110%, cơ chế cache thông minh tự lấy bản deploy web mới nhất, xử lý mượt lỗi HTTP 503 Offline, watchdog splash 4.5s chống treo, cùng đăng nhập Google OAuth nội bộ hỗ trợ nút Back từng bước.
+            - **Mặc định Frosted Cinema sáng pastel (`cinema-light`)**: Nền khởi động lạnh `#EEF1FB`, dải nhấn `#5B4CF0 → #8F5CF7 → #EC5F9B`, biểu tượng thanh trạng thái & điều hướng sáng (`windowLightStatusBar` / `windowLightNavigationBar`) không còn chớp tối khi mở app.
+            - **Đồng bộ trọn bộ 6 chủ đề (`HyuAndroidBridge` + `SharedPreferences`)**: Hỗ trợ đầy đủ `cinema-light`, `cinema-dark`, `cotton-dark`, `cotton-light`, `midnight` và `light` (cùng `ash`), tự ghi nhớ lựa chọn của người dùng trong FX Studio qua mỗi lần khởi động lại.
+            - **Android 15 Edge-to-Edge (`WindowInsetsCompat`) & tối ưu WebView**: Bảo vệ vùng tai thỏ/nốt ruồi và thanh cử chỉ, bàn phím IME đẩy ô nhập mượt, xem YouTube xoay ngang tràn viền (`shortEdges`), chống OEM Force-Dark trên MIUI/OneUI/Android 13+, Smart Cache Freshness và đăng nhập Google OAuth nội bộ mượt mà.
           files: dist/HyuMultiverse.apk
           make_latest: true
         env:
