@@ -722,8 +722,18 @@
   function classifyYouTubeApiError(err) {
     const status = err && (err.httpStatus || err.status);
     const reason = String((err && err.reason) || '').toLowerCase();
-    const msg = String((err && err.message) || err || 'Lỗi kết nối YouTube API');
+    const msg = String((err && err.message) || err || 'Lỗi kết nối Cầu Nối YouTube');
     const lowerMsg = msg.toLowerCase();
+
+    const isBridgeUpgrade =
+      reason === 'bridge_upgrade_needed' ||
+      status === 426 ||
+      lowerMsg.includes('hành động không hợp lệ: ytapi');
+
+    const isBridgeMissing =
+      reason === 'bridge_not_configured' ||
+      lowerMsg.includes('chưa kết nối cầu nối') ||
+      lowerMsg.includes('chưa cấu hình cầu nối');
 
     const isQuota =
       reason.includes('quota') ||
@@ -733,6 +743,8 @@
       lowerMsg.includes('exceeded');
 
     const isApiDisabled =
+      isBridgeUpgrade ||
+      isBridgeMissing ||
       status === 403 ||
       reason === 'api_disabled' ||
       reason === 'forbidden' ||
@@ -742,7 +754,7 @@
       lowerMsg.includes('chưa cấu hình') ||
       lowerMsg.includes('not been used');
 
-    return { isQuota, isApiDisabled, status, reason, message: msg };
+    return { isQuota, isApiDisabled, isBridgeUpgrade, isBridgeMissing, status, reason, message: msg };
   }
 
   function buildTargetRepoOptionsHtml(selectedKey) {
@@ -1081,7 +1093,7 @@
       } else if (reachedEnd) {
         scanBtns.innerHTML = `<span class="ls-stat-pill is-emerald">✓ Đã quét hết kênh (${cbState.totalChannelLoaded} video)</span>`;
       } else {
-        scanBtns.innerHTML = `<span class="ls-stat-pill">⚠️ Cần YouTube API Key để quét sâu</span>`;
+        scanBtns.innerHTML = `<button type="button" class="ch-batch-pill is-primary" data-action="cb-open-bridge">⚡ Kết nối Cầu Nối v2 để Quét sâu kênh</button>`;
       }
     }
 
@@ -1246,6 +1258,13 @@
 
       if (action === 'cb-close') {
         HyuChannelBatch.close();
+      } else if (action === 'cb-open-bridge') {
+        HyuChannelBatch.close();
+        if (window.HyuVaultApi && typeof window.HyuVaultApi.openYouTubeBridgeModal === 'function') {
+          window.HyuVaultApi.openYouTubeBridgeModal();
+        } else if (typeof window.openYouTubeHub === 'function') {
+          window.openYouTubeHub('yt-bridge');
+        }
       } else if (action === 'cb-preset') {
         HyuChannelBatch.selectPreset(btn.dataset.preset || '20h');
       } else if (action === 'cb-scan-250') {
@@ -1386,7 +1405,11 @@
       const maxPages = Math.max(1, Math.min(20, parseInt(pages, 10) || 10));
       if (cbState.scanning || !cbState.channelName) return;
       if (!apiHasYouTubeApiReady()) {
-        notifyToast('Cần cài Khóa YouTube API hoặc đăng nhập Google để quét sâu kênh!', '⚠️');
+        notifyToast('⚡ Hãy kết nối Cầu Nối YouTube Vĩnh Viễn v2 để quét sâu kênh!', '⚡');
+        if (window.HyuVaultApi && typeof window.HyuVaultApi.openYouTubeBridgeModal === 'function') {
+          HyuChannelBatch.close();
+          window.HyuVaultApi.openYouTubeBridgeModal();
+        }
         return;
       }
 
@@ -1766,7 +1789,9 @@
       lsState.errorInfo = {
         isQuota: false,
         isApiDisabled: true,
-        message: 'Chưa cấu hình YouTube API Key hoặc chưa đăng nhập Google. Bạn có thể chuyển ngay sang tìm trong Kho Đã Lưu (0 Quota)!'
+        isBridgeMissing: true,
+        isBridgeUpgrade: false,
+        message: 'Chưa kết nối Cầu Nối YouTube Vĩnh Viễn v2. Hãy bấm nút bên dưới để nối 1 lần dùng trọn đời, hoặc tìm ngay trong Kho Đã Lưu (0 Quota)!'
       };
       lsState.loading = false;
       lsState.loadingMore = false;
@@ -1817,13 +1842,38 @@
     try {
       const publishedAfter = computePublishedAfterIso(lsState.dateFilter);
       const collectedIds = [];
+      const preHydratedItems = [];
+      let usedWebFallback = false;
       const seenIds = new Set(appendMore ? lsState.rawResults.map((x) => x.vid_id) : []);
 
-      const pushSearchItems = (items) => {
+      const pushSearchItems = (items, fromWebFallback) => {
+        if (fromWebFallback) usedWebFallback = true;
         for (let i = 0; i < items.length; i++) {
-          const vid = items[i] && items[i].id && items[i].id.videoId;
-          if (vid && !seenIds.has(vid)) {
-            seenIds.add(vid);
+          const it = items[i];
+          const vid = it && it.id && it.id.videoId;
+          if (!vid || seenIds.has(vid)) continue;
+          seenIds.add(vid);
+          if (fromWebFallback && Number(it._durationSeconds) > 0) {
+            const sn = it.snippet || {};
+            const sec = Number(it._durationSeconds) || 0;
+            const thumb = (sn.thumbnails && (sn.thumbnails.high?.url || sn.thumbnails.medium?.url)) || `https://i.ytimg.com/vi/${vid}/hqdefault.jpg`;
+            preHydratedItems.push({
+              vid_id: vid,
+              title: sn.title || 'Video YouTube',
+              channel: sn.channelTitle || 'YouTube',
+              channelId: sn.channelId || '',
+              desc: sn.description || '',
+              publishedAt: sn.publishedAt || '',
+              thumb,
+              seconds: sec,
+              duration: formatDurationHms(sec),
+              viewCount: Number(it._viewCount) || 0,
+              likeCount: 0,
+              commentCount: 0,
+              isShort: sec > 0 && sec <= 65,
+              genre: 'Review Truyện'
+            });
+          } else {
             collectedIds.push(vid);
           }
         }
@@ -1845,7 +1895,7 @@
           pageToken: lsState.ytNextPageToken
         });
         if (runId !== lsState.searchRunId || lsState.scanCancelled) return;
-        pushSearchItems((res && res.items) || []);
+        pushSearchItems((res && res.items) || [], Boolean(res && res._fromWebFallback));
         lsState.ytNextPageToken = (res && res.nextPageToken) || '';
       } else {
         const pagesToFetch = Math.max(1, Math.min(5, Number(lsState.ytDepth) || 3));
@@ -1856,7 +1906,7 @@
         let pageToken = '';
         for (let p = 0; p < pagesToFetch; p++) {
           if (runId !== lsState.searchRunId || lsState.scanCancelled) return;
-          lsState.progressText = `Đang tìm trang ${p + 1}/${pagesToFetch} trên YouTube (đã gom ${collectedIds.length} ứng viên)...`;
+          lsState.progressText = `Đang tìm trang ${p + 1}/${pagesToFetch} trên YouTube (đã gom ${collectedIds.length + preHydratedItems.length} ứng viên)...`;
           lsState.progressPct = Math.round((++stepDone / totalSteps) * 75);
           updateLongSearchProgressDom();
 
@@ -1864,7 +1914,7 @@
           if (pageToken) params.pageToken = pageToken;
           const res = await apiYtFetchPublic('search', params);
           if (runId !== lsState.searchRunId || lsState.scanCancelled) return;
-          pushSearchItems((res && res.items) || []);
+          pushSearchItems((res && res.items) || [], Boolean(res && res._fromWebFallback));
           pageToken = (res && res.nextPageToken) || '';
           lsState.ytNextPageToken = pageToken;
           if (!pageToken) break;
@@ -1872,7 +1922,7 @@
 
         // Companion "full trọn bộ" search expansion to unearth 30h-150h marathons
         if (shouldExpandFull && !lsState.scanCancelled && runId === lsState.searchRunId) {
-          lsState.progressText = `⚡ Đang mở rộng tìm "${q} full trọn bộ" (đã gom ${collectedIds.length} ứng viên)...`;
+          lsState.progressText = `⚡ Đang mở rộng tìm "${q} full trọn bộ" (đã gom ${collectedIds.length + preHydratedItems.length} ứng viên)...`;
           lsState.progressPct = Math.round((++stepDone / totalSteps) * 80);
           updateLongSearchProgressDom();
           try {
@@ -1881,21 +1931,25 @@
               q: `${q} full trọn bộ`
             });
             if (runId !== lsState.searchRunId || lsState.scanCancelled) return;
-            pushSearchItems((compRes && compRes.items) || []);
+            pushSearchItems((compRes && compRes.items) || [], Boolean(compRes && compRes._fromWebFallback));
           } catch (compErr) {
-            if (collectedIds.length === 0) throw compErr;
+            if (collectedIds.length === 0 && preHydratedItems.length === 0) throw compErr;
           }
         }
       }
 
       if (runId !== lsState.searchRunId || lsState.scanCancelled) return;
 
-      lsState.progressText = `⏱ Đang lấy thời lượng chính xác & thống kê cho ${collectedIds.length} video...`;
-      lsState.progressPct = 88;
-      updateLongSearchProgressDom();
-
-      const detailed = await hydrateVideoDetailsBatch(collectedIds);
-      if (runId !== lsState.searchRunId || lsState.scanCancelled) return;
+      let detailed = preHydratedItems.slice();
+      if (collectedIds.length > 0) {
+        lsState.progressText = `⏱ Đang lấy thời lượng chính xác & thống kê cho ${collectedIds.length} video...`;
+        lsState.progressPct = 88;
+        updateLongSearchProgressDom();
+        const hydrated = await hydrateVideoDetailsBatch(collectedIds);
+        if (runId !== lsState.searchRunId || lsState.scanCancelled) return;
+        detailed = detailed.concat(hydrated);
+      }
+      lsState.usedWebFallback = usedWebFallback;
 
       if (appendMore) {
         const existingMap = new Set(lsState.rawResults.map((x) => x.vid_id));
@@ -1929,7 +1983,9 @@
       lsState.errorInfo = {
         isQuota: false,
         isApiDisabled: true,
-        message: 'Cần có YouTube API Key hoặc đăng nhập Google để quét các kênh đã lưu. Hãy thử Kho Đã Lưu (0 Quota)!'
+        isBridgeMissing: true,
+        isBridgeUpgrade: false,
+        message: 'Cần kết nối Cầu Nối YouTube Vĩnh Viễn v2 để quét các kênh đã lưu. Hãy bấm mở Cầu Nối hoặc tìm ngay trong Kho Đã Lưu (0 Quota)!'
       };
       lsState.loading = false;
       updateLongSearchDynamicRegions();
@@ -2108,21 +2164,34 @@
   function renderLongSearchErrorHtml() {
     if (!lsState.errorInfo) return '';
     const vaultCount = getTotalVaultVideoCount();
-    const title = lsState.errorInfo.isQuota
-      ? '⚠️ YouTube Data API đã chạm giới hạn Quota hôm nay'
-      : (lsState.errorInfo.isApiDisabled
-        ? '🔑 YouTube API chưa sẵn sàng hoặc chưa kích hoạt'
-        : '⚠️ Không thể tìm kiếm trên YouTube lúc này');
+    const isUpgrade = Boolean(lsState.errorInfo.isBridgeUpgrade);
+    const isMissing = Boolean(lsState.errorInfo.isBridgeMissing);
+    const title = isUpgrade
+      ? '⬆️ Cần cập nhật Script Cầu Nối Vĩnh Viễn lên bản v2 (20 giây)'
+      : (isMissing
+        ? '⚡ Chưa kết nối Cầu Nối YouTube Vĩnh Viễn v2'
+        : (lsState.errorInfo.isQuota
+          ? '⚠️ Cầu Nối YouTube đã chạm giới hạn Quota hôm nay'
+          : (lsState.errorInfo.isApiDisabled
+            ? '⚡ Cầu Nối YouTube chưa sẵn sàng'
+            : '⚠️ Không thể tìm kiếm trên YouTube lúc này')));
     const cleanRawMsg = String(lsState.errorInfo.message || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
-    const displayMsg = lsState.errorInfo.isQuota
-      ? 'Key YouTube API hiện tại đã chạm giới hạn miễn phí trong ngày (tự reset vào 14:00 giờ VN). Bạn có thể chuyển ngay sang "Quét chéo Kênh Đã Lưu" (tiết kiệm 100× Quota) hoặc "Tất Cả Kho Đã Lưu" (0 Quota) ngay bên dưới!'
-      : (cleanRawMsg || 'Vui lòng thử lại sau hoặc chuyển sang chế độ Quét chéo Kênh / Kho Đã Lưu.');
+    const displayMsg = isUpgrade
+      ? 'Cầu Nối Apps Script của bạn đang ở bản v1 cũ. Hãy bấm "⚡ Mở Cầu Nối → Copy Code v2" dán đè vào dự án cũ → chọn Triển khai phiên bản mới (giữ nguyên URL cũ, mất đúng 20 giây) để chạy Săn Video Siêu Dài & Quét Kênh!'
+      : (lsState.errorInfo.isQuota
+        ? 'Hạn mức YouTube Data API trên Apps Script đã chạm trần hôm nay (tự reset 14:00 giờ VN). Bạn có thể chuyển ngay sang "Quét chéo Kênh Đã Lưu" (tiết kiệm 100×) hoặc "Tất Cả Kho Đã Lưu" (0 Quota) bên dưới!'
+        : (cleanRawMsg || 'Vui lòng thử lại sau hoặc chuyển sang chế độ Quét chéo Kênh / Kho Đã Lưu.'));
 
     return `
       <div class="ls-error-banner" style="margin-bottom:14px;">
         <strong>${escHtml(title)}</strong>
         <div>${escHtml(displayMsg)}</div>
         <div class="ls-error-actions">
+          ${(isUpgrade || isMissing || lsState.errorInfo.isApiDisabled) ? `
+            <button type="button" class="ch-batch-pill is-primary" data-action="ls-open-bridge">
+              ${isUpgrade ? '⬆️ Mở Cầu Nối & Copy Code v2 (20s)' : '⚡ Kết Nối Cầu Nối Vĩnh Viễn v2'}
+            </button>
+          ` : ''}
           ${lsState.engine !== 'saved_channels' ? `
             <button type="button" class="ch-batch-pill is-primary" data-action="ls-switch-engine" data-engine="saved_channels">
               📡 Quét chéo Kênh Đã Lưu (tiết kiệm 100× Quota)
@@ -2146,7 +2215,9 @@
     const ultraCount = lsState.filteredResults.filter((v) => (Number(v.seconds) || 0) >= 20 * 3600).length;
     const cacheTag = (lsState.engine === 'youtube' && lsState.ytCacheHit)
       ? '<span class="ls-stat-pill is-emerald">⚡ Cache 15p (0 Quota)</span>'
-      : '';
+      : ((lsState.engine === 'youtube' && lsState.usedWebFallback)
+        ? '<span class="ls-stat-pill is-emerald">🌐 Web Fallback (0 Quota)</span>'
+        : '');
 
     return `
       <div class="ls-summary-stats">
@@ -2669,6 +2740,13 @@
 
       if (action === 'ls-close') {
         HyuLongSearch.close();
+      } else if (action === 'ls-open-bridge') {
+        HyuLongSearch.close();
+        if (window.HyuVaultApi && typeof window.HyuVaultApi.openYouTubeBridgeModal === 'function') {
+          window.HyuVaultApi.openYouTubeBridgeModal();
+        } else if (typeof window.openYouTubeHub === 'function') {
+          window.openYouTubeHub('yt-bridge');
+        }
       } else if (action === 'ls-switch-engine') {
         HyuLongSearch.setEngine(btn.dataset.engine || 'youtube');
       } else if (action === 'ls-clear-query') {

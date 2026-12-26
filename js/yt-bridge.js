@@ -11,6 +11,7 @@
   const PIN_KEY = 'hyu_yt_bridge_pin_v1';
   const AUTOPUSH_KEY = 'hyu_yt_bridge_autopush_v1';
   const CHANNEL_KEY = 'hyu_yt_bridge_channel_v1';
+  const VERSION_KEY = 'hyu_yt_bridge_version_v2';
   const QUEUE_KEY = 'hyu_yt_push_queue_v1';
   const SYNCED_IDS_KEY = 'hyu_yt_synced_ids_v1';
   const EXPLICIT_UNSYNCED_KEY = 'hyu_yt_explicit_unsynced_v1';
@@ -19,6 +20,7 @@
   let bridgePin = '';
   let autoPushEnabled = true;
   let bridgeChannel = null;
+  let bridgeVersion = 0; // 0 = unknown, 1 = legacy v1 (playlists only), 2 = v2 Toàn Năng (ytApi + web search fallback)
   let pushQueue = [];
   let syncedIdsByRepo = {}; // repoKey -> { playlistId, syncedAt, ids: [] }
   let explicitUnsyncedByRepo = {}; // repoKey -> string[]
@@ -39,6 +41,8 @@
     autoPushEnabled = ap === null ? true : ap === 'true';
     const ch = JSON.parse(localStorage.getItem(CHANNEL_KEY) || 'null');
     if (ch && typeof ch === 'object') bridgeChannel = ch;
+    const bv = Number(localStorage.getItem(VERSION_KEY) || 0);
+    if (Number.isFinite(bv) && bv > 0) bridgeVersion = bv;
     const q = JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]');
     if (Array.isArray(q)) pushQueue = q;
     const sn = JSON.parse(localStorage.getItem(SYNCED_IDS_KEY) || '{}');
@@ -60,6 +64,8 @@
       localStorage.setItem(AUTOPUSH_KEY, String(autoPushEnabled));
       if (bridgeChannel) localStorage.setItem(CHANNEL_KEY, JSON.stringify(bridgeChannel));
       else localStorage.removeItem(CHANNEL_KEY);
+      if (bridgeVersion > 0) localStorage.setItem(VERSION_KEY, String(bridgeVersion));
+      else localStorage.removeItem(VERSION_KEY);
     } catch (e) {}
   }
 
@@ -194,19 +200,18 @@
   function getAppsScriptCode(customPin) {
     const pin = (customPin || bridgePin || 'hyu_secret_pin_123').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
     return `/**
- * HYU MULTIVERSE — CẦU NỐI YOUTUBE VĨNH VIỄN (GOOGLE APPS SCRIPT)
- * Chạy 100% trong tài khoản Google của chính bạn — KHÔNG cần xác minh App, KHÔNG hết hạn 1 tiếng!
+ * HYU MULTIVERSE — CẦU NỐI YOUTUBE VĨNH VIỄN v2 (TOÀN NĂNG • GOOGLE APPS SCRIPT)
+ * Chạy 100% bằng tài khoản Google của chính bạn — KHÔNG cần API Key lẻ, KHÔNG xác minh App, KHÔNG hết hạn 1 tiếng!
+ * Hỗ trợ trọn bộ: Săn Video Siêu Dài (có tự động fallback YouTube Web 0 Quota), Kênh Live, Quét Kênh Hàng Loạt,
+ * Mô tả & Bình luận, Đồng bộ Playlist Riêng tư/Liked & Tự đẩy video từ web lên Playlist YouTube!
  *
- * HƯỚNG DẪN CÀI 1 LẦN DUY NHẤT (~1 PHÚT):
- * 1. Vào https://script.google.com -> Dự án mới -> Dán toàn bộ code này.
- * 2. Cột trái chọn "Dịch vụ" (Services +) -> Thêm "YouTube Data API v3" -> Bấm Thêm.
- * 3. Góc phải bấm "Triển khai" (Deploy) -> "Tùy chọn triển khai mới" -> chọn "Ứng dụng web" (Web app):
- *      - Thực thi dưới danh nghĩa (Execute as): Tôi (Me)
- *      - Ai có quyền truy cập (Who has access): Bất kỳ ai (Anyone)
- * 4. Cấp quyền 1 lần cho tài khoản của bạn -> Copy URL ứng dụng web (.../exec) dán vào web Hyu Multiverse!
+ * HƯỚNG DẪN CÀI / NÂNG CẤP (~20 GIÂY):
+ * - Nếu đã có bản v1: Dán đè toàn bộ code này -> Ctrl+S -> Triển khai -> Quản lý triển khai -> ✏️ -> Phiên bản mới -> Triển khai (giữ nguyên URL /exec cũ!).
+ * - Nếu cài mới: Vào https://script.google.com -> Dự án mới -> Dán code -> Dịch vụ (+) thêm "YouTube Data API v3" -> Triển khai Ứng dụng web (Me / Anyone) -> Copy URL /exec.
  */
 
 const SECRET_PIN = '${pin}';
+const BRIDGE_VERSION = 2;
 
 function doPost(e) {
   try {
@@ -214,17 +219,19 @@ function doPost(e) {
     const body = JSON.parse(raw);
 
     if (!body || body.secret !== SECRET_PIN) {
-      return jsonOut({ ok: false, error: 'Sai Mã PIN bí mật (Unauthorized).' });
+      return jsonOut({ ok: false, error: 'Sai Mã PIN bí mật (Unauthorized).', httpStatus: 401, reason: 'unauthorized' });
     }
 
     const action = body.action || '';
 
-    // 1. Kiểm tra kết nối & lấy tên kênh YouTube của bạn
+    // 1. Kiểm tra kết nối & lấy thông tin kênh + phiên bản Cầu Nối v2
     if (action === 'ping') {
       const chRes = YouTube.Channels.list('snippet,contentDetails', { mine: true });
       const ch = (chRes.items && chRes.items[0]) || null;
       return jsonOut({
         ok: true,
+        bridgeVersion: BRIDGE_VERSION,
+        capabilities: ['playlists', 'push', 'ytApi', 'searchWebFallback'],
         channelTitle: ch && ch.snippet ? ch.snippet.title : 'Tài khoản YouTube',
         channelId: ch ? ch.id : '',
         likesPlaylistId: (ch && ch.contentDetails && ch.contentDetails.relatedPlaylists && ch.contentDetails.relatedPlaylists.likes) || 'LL'
@@ -246,7 +253,6 @@ function doPost(e) {
         return jsonOut({ ok: true, action: 'liked', videoId: videoId });
       }
 
-      // Kiểm tra trùng trước khi thêm (tốn chỉ 1 unit quota)
       try {
         const dup = YouTube.PlaylistItems.list('id', {
           playlistId: playlistId,
@@ -305,6 +311,7 @@ function doPost(e) {
 
       return jsonOut({
         ok: true,
+        bridgeVersion: BRIDGE_VERSION,
         channelTitle: channelTitle,
         channelId: channelId,
         likesPlaylistId: likesPlaylistId,
@@ -338,14 +345,192 @@ function doPost(e) {
       });
     }
 
-    return jsonOut({ ok: false, error: 'Hành động không hợp lệ: ' + action });
+    // 6. [v2 TOÀN NĂNG] Proxy đa năng cho Săn Video Dài, Kênh Live, Mô tả & Bình luận (0 API Key ngoài!)
+    if (action === 'ytApi') {
+      return handleUniversalYtApi_(body.endpoint, body.params || {});
+    }
+
+    return jsonOut({ ok: false, error: 'Hành động không hợp lệ: ' + action, reason: 'invalid_action' });
   } catch (err) {
-    return jsonOut({ ok: false, error: err && err.message ? err.message : String(err) });
+    return jsonOut(formatBridgeError_(err));
   }
 }
 
+function handleUniversalYtApi_(endpoint, rawParams) {
+  const ep = String(endpoint || '').trim();
+  const params = rawParams && typeof rawParams === 'object' ? rawParams : {};
+  const part = String(params.part || 'snippet').trim();
+  const opts = {};
+  Object.keys(params).forEach(function (k) {
+    if (k === 'part' || k === 'key') return;
+    const v = params[k];
+    if (v === undefined || v === null || v === '') return;
+    if (k === 'maxResults') {
+      const n = Number(v);
+      if (!isNaN(n) && n > 0) opts[k] = n;
+    } else {
+      opts[k] = v;
+    }
+  });
+
+  try {
+    let res = null;
+    if (ep === 'videos') {
+      res = YouTube.Videos.list(part, opts);
+    } else if (ep === 'channels') {
+      res = YouTube.Channels.list(part, opts);
+    } else if (ep === 'playlistItems') {
+      res = YouTube.PlaylistItems.list(part, opts);
+    } else if (ep === 'playlists') {
+      res = YouTube.Playlists.list(part, opts);
+    } else if (ep === 'commentThreads') {
+      res = YouTube.CommentThreads.list(part, opts);
+    } else if (ep === 'comments') {
+      res = YouTube.Comments.list(part, opts);
+    } else if (ep === 'search') {
+      try {
+        res = YouTube.Search.list(part, opts);
+      } catch (searchErr) {
+        const se = formatBridgeError_(searchErr);
+        if (se.reason === 'quotaExceeded' || se.reason === 'dailyLimitExceeded') {
+          const webItems = searchYouTubeWebFallback_(opts.q || '', opts.videoDuration || 'long');
+          if (webItems.length > 0) {
+            return jsonOut({
+              ok: true,
+              bridgeVersion: BRIDGE_VERSION,
+              items: webItems,
+              nextPageToken: '',
+              _fromWebFallback: true
+            });
+          }
+        }
+        throw searchErr;
+      }
+    } else {
+      return jsonOut({ ok: false, error: 'Endpoint không được hỗ trợ: ' + ep, reason: 'invalid_endpoint' });
+    }
+
+    return jsonOut({
+      ok: true,
+      bridgeVersion: BRIDGE_VERSION,
+      items: (res && res.items) || [],
+      nextPageToken: (res && res.nextPageToken) || '',
+      pageInfo: (res && res.pageInfo) || {}
+    });
+  } catch (err) {
+    return jsonOut(formatBridgeError_(err));
+  }
+}
+
+// Tự động tìm kiếm YouTube Web (>20 phút) bằng UrlFetchApp nếu YouTube.Search chạm Quota (0 Quota!)
+function searchYouTubeWebFallback_(query, videoDuration) {
+  const q = String(query || '').trim();
+  if (!q) return [];
+  try {
+    const sp = videoDuration === 'long' ? '&sp=EgIYAg%3D%3D' : '';
+    const url = 'https://www.youtube.com/results?hl=vi&gl=VN&search_query=' + encodeURIComponent(q) + sp;
+    const resp = UrlFetchApp.fetch(url, {
+      muteHttpExceptions: true,
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+        'Accept-Language': 'vi-VN,vi;q=0.9,en;q=0.8'
+      }
+    });
+    if (resp.getResponseCode() !== 200) return [];
+    const html = resp.getContentText() || '';
+    const m = html.match(/var ytInitialData\\s*=\\s*(\\{[\\s\\S]*?\\});\\s*<\\/script>/);
+    if (!m || !m[1]) return [];
+    const data = JSON.parse(m[1]);
+    const out = [];
+    const seen = {};
+    collectVideoRenderers_(data, out, seen, 45);
+    return out;
+  } catch (e) {
+    return [];
+  }
+}
+
+function collectVideoRenderers_(node, out, seen, maxCount) {
+  if (!node || typeof node !== 'object' || out.length >= maxCount) return;
+  if (node.videoRenderer && node.videoRenderer.videoId) {
+    const vr = node.videoRenderer;
+    const vid = String(vr.videoId);
+    if (!seen[vid]) {
+      seen[vid] = true;
+      const title = (vr.title && (vr.title.simpleText || (vr.title.runs && vr.title.runs.map(function (r) { return r.text; }).join('')))) || 'Video YouTube';
+      const chRun = vr.ownerText && vr.ownerText.runs && vr.ownerText.runs[0];
+      const chTitle = (chRun && chRun.text) || (vr.longBylineText && vr.longBylineText.runs && vr.longBylineText.runs[0] && vr.longBylineText.runs[0].text) || 'YouTube';
+      const chId = (chRun && chRun.navigationEndpoint && chRun.navigationEndpoint.browseEndpoint && chRun.navigationEndpoint.browseEndpoint.browseId) || '';
+      const lenStr = (vr.lengthText && vr.lengthText.simpleText) || '';
+      const sec = parseClockDuration_(lenStr);
+      const thumbArr = (vr.thumbnail && vr.thumbnail.thumbnails) || [];
+      const thumbUrl = (thumbArr.length > 0 ? thumbArr[thumbArr.length - 1].url : '') || ('https://i.ytimg.com/vi/' + vid + '/hqdefault.jpg');
+      const viewsRaw = (vr.viewCountText && (vr.viewCountText.simpleText || (vr.viewCountText.runs && vr.viewCountText.runs.map(function (r) { return r.text; }).join('')))) || '';
+      const viewDigits = viewsRaw.replace(/[^0-9]/g, '');
+      out.push({
+        id: { videoId: vid },
+        snippet: {
+          title: title,
+          channelTitle: chTitle,
+          channelId: chId,
+          description: '',
+          publishedAt: '',
+          thumbnails: { high: { url: thumbUrl }, medium: { url: thumbUrl } }
+        },
+        _durationSeconds: sec,
+        _viewCount: viewDigits ? Number(viewDigits) : 0
+      });
+    }
+    return;
+  }
+  if (Array.isArray(node)) {
+    for (var i = 0; i < node.length; i++) {
+      if (out.length >= maxCount) break;
+      collectVideoRenderers_(node[i], out, seen, maxCount);
+    }
+  } else {
+    var keys = Object.keys(node);
+    for (var j = 0; j < keys.length; j++) {
+      if (out.length >= maxCount) break;
+      var val = node[keys[j]];
+      if (val && typeof val === 'object') collectVideoRenderers_(val, out, seen, maxCount);
+    }
+  }
+}
+
+function parseClockDuration_(str) {
+  if (!str) return 0;
+  var parts = String(str).trim().split(':').map(function (x) { return parseInt(x, 10); });
+  if (parts.some(function (n) { return isNaN(n); })) return 0;
+  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  if (parts.length === 2) return parts[0] * 60 + parts[1];
+  return parts[0] || 0;
+}
+
+function formatBridgeError_(err) {
+  const rawMsg = (err && err.message) ? String(err.message) : String(err || 'Lỗi không xác định');
+  const cleanMsg = rawMsg.replace(/<[^>]+>/g, '').replace(/\\s+/g, ' ').trim();
+  const lower = cleanMsg.toLowerCase();
+  let reason = '';
+  let httpStatus = 500;
+  if (lower.indexOf('commentsdisabled') !== -1 || lower.indexOf('disabled comments') !== -1) {
+    reason = 'comments_disabled';
+    httpStatus = 403;
+  } else if (lower.indexOf('quotaexceeded') !== -1 || lower.indexOf('exceeded your quota') !== -1 || lower.indexOf('dailylimitexceeded') !== -1) {
+    reason = 'quotaExceeded';
+    httpStatus = 403;
+  } else if (lower.indexOf('forbidden') !== -1 || lower.indexOf('not configured') !== -1) {
+    reason = 'forbidden';
+    httpStatus = 403;
+  } else if (lower.indexOf('not found') !== -1 || lower.indexOf('404') !== -1) {
+    reason = 'notFound';
+    httpStatus = 404;
+  }
+  return { ok: false, error: cleanMsg, reason: reason, httpStatus: httpStatus };
+}
+
 function doGet() {
-  return jsonOut({ ok: true, service: 'Hyu Multiverse YouTube Bridge', status: 'ready' });
+  return jsonOut({ ok: true, service: 'Hyu Multiverse YouTube Bridge', version: BRIDGE_VERSION, status: 'ready' });
 }
 
 function jsonOut(obj) {
@@ -396,8 +581,29 @@ function jsonOut(obj) {
         if (!json || json.ok === false) {
           const msg = (json && json.error) || 'Cầu nối trả về lỗi không xác định.';
           const jErr = new Error(msg);
-          jErr.isTransient = /service invoked too many times|backend|temporarily|rate|limit|timeout|503|500/i.test(msg);
+          if (json && json.httpStatus) jErr.httpStatus = Number(json.httpStatus);
+          if (json && json.reason) jErr.reason = String(json.reason);
+          if (!jErr.reason && /commentsdisabled|disabled comments/i.test(msg)) {
+            jErr.reason = 'comments_disabled';
+            jErr.httpStatus = 403;
+          } else if (!jErr.reason && /quotaexceeded|exceeded.*quota|dailylimitexceeded/i.test(msg)) {
+            jErr.reason = 'quotaExceeded';
+            jErr.httpStatus = 403;
+          }
+          const nonRetryable = Boolean(
+            jErr.reason === 'comments_disabled' ||
+            jErr.reason === 'quotaExceeded' ||
+            jErr.reason === 'unauthorized' ||
+            jErr.reason === 'invalid_action' ||
+            jErr.reason === 'invalid_endpoint' ||
+            /Hành động không hợp lệ|Sai Mã PIN|commentsDisabled|quotaExceeded|exceeded.*quota/i.test(msg)
+          );
+          jErr.isTransient = !nonRetryable && /service invoked too many times|backend|temporarily|rateLimit|timeout|503|500/i.test(msg);
           throw jErr;
+        }
+        if (json.bridgeVersion && Number(json.bridgeVersion) > bridgeVersion) {
+          bridgeVersion = Number(json.bridgeVersion);
+          saveConfigLocal();
         }
         return json;
       } catch (err) {
@@ -423,18 +629,20 @@ function jsonOut(obj) {
     const pingRes = await callBridge('ping', {}, cleanUrl, cleanPin);
     bridgeUrl = cleanUrl;
     bridgePin = cleanPin;
+    bridgeVersion = Number(pingRes.bridgeVersion) >= 2 ? Number(pingRes.bridgeVersion) : 1;
     bridgeChannel = {
       title: pingRes.channelTitle || 'Tài khoản YouTube',
       id: pingRes.channelId || '',
       likesPlaylistId: pingRes.likesPlaylistId || 'LL'
     };
     saveConfigLocal();
-    return { ...pingRes, channel: bridgeChannel };
+    return { ...pingRes, bridgeVersion, channel: bridgeChannel };
   }
 
   function disconnect() {
     bridgeUrl = '';
     bridgeChannel = null;
+    bridgeVersion = 0;
     saveConfigLocal();
   }
 
@@ -536,6 +744,53 @@ function jsonOut(obj) {
     return await callBridge('videosBatch', { ids: idsCsv });
   }
 
+  // [v2 Toàn Năng] Universal YouTube Data API proxy via Permanent Apps Script Bridge
+  async function ytApiViaBridge(endpoint, params = {}) {
+    const ep = String(endpoint || '').trim();
+    const safeParams = params && typeof params === 'object' ? params : {};
+
+    try {
+      const res = await callBridge('ytApi', { endpoint: ep, params: safeParams });
+      if (bridgeVersion < 2) {
+        bridgeVersion = 2;
+        saveConfigLocal();
+      }
+      return res;
+    } catch (err) {
+      const msg = String(err && err.message || '');
+      const isLegacyV1 = err.reason === 'invalid_action' || /Hành động không hợp lệ:\s*ytApi/i.test(msg);
+      if (!isLegacyV1) throw err;
+
+      // Mark legacy v1 so UI shows a crisp 20-second upgrade guide instead of repeating broken calls!
+      if (bridgeVersion !== 1) {
+        bridgeVersion = 1;
+        saveConfigLocal();
+      }
+
+      // Graceful legacy v1 fallback for playlistItems & simple videos metadata!
+      if (ep === 'playlistItems' && safeParams.playlistId) {
+        return await fetchPlaylistItemsViaBridge(safeParams.playlistId, safeParams.pageToken || '');
+      }
+      if (ep === 'videos' && safeParams.id && !/statistics|liveStreamingDetails/i.test(String(safeParams.part || ''))) {
+        return await fetchVideosBatchViaBridge(safeParams.id);
+      }
+
+      const upErr = new Error('Cầu Nối Vĩnh Viễn trên Google Apps Script của bạn đang ở bản v1 cũ. Hãy bấm "⚡ Mở Cầu Nối → Copy Code v2" dán đè và Triển khai phiên bản mới (~20 giây, giữ nguyên URL cũ) để chạy Săn Video Siêu Dài, Kênh Live & Bình luận không cần API Key!');
+      upErr.reason = 'bridge_upgrade_needed';
+      upErr.httpStatus = 426;
+      upErr.isTransient = false;
+      throw upErr;
+    }
+  }
+
+  function getBridgeVersion() {
+    return bridgeVersion;
+  }
+
+  function isV2Ready() {
+    return isConfigured() && bridgeVersion !== 1;
+  }
+
   // ---- Offline Pending Push Queue ----
   function enqueuePush(item) {
     if (!item || !item.playlistId || !item.vidId) return;
@@ -600,16 +855,20 @@ function jsonOut(obj) {
 
   window.HyuYtBridge = {
     isConfigured,
+    getBridgeVersion,
+    isV2Ready,
     getConfig: () => ({
       url: bridgeUrl,
       pin: bridgePin,
       autoPushEnabled,
-      channel: bridgeChannel
+      channel: bridgeChannel,
+      bridgeVersion
     }),
     setAutoPushEnabled,
     setLocalPinDraft,
     getAppsScriptCode,
     callBridge,
+    ytApiViaBridge,
     testAndSave,
     disconnect,
     pushVideoToYouTube,
