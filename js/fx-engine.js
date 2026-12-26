@@ -1,23 +1,27 @@
 /* ==========================================================================
-   HYU MULTIVERSE v2 — 60FPS GPU CANVAS FX ENGINE & MOTION CONTROLLER
-   - 4 Atmospheric Particle Modes (Snow / Sakura / Starlight / Rain / Off)
+   HYU MULTIVERSE v3 — COTTON CANDY NIGHT SKY & SPATIAL 3D FX ENGINE
+   - Cotton Candy Starlight 4-Point Diamond Stars + Soft Glowing Orbs
+   - 4 Atmospheric Particle Modes (Starlight / Snow / Sakura / Rain / Off)
    - Object-Pooled Click Ripple + Micro-Spark Burst (0 DOM allocations)
    - Optional Stardust Cursor Trail
    - Scroll-Driven Parallax Artwork, Ambient Backdrop & Progress Ribbon
-   - Staggered Spring Card Entrance + Cursor Spotlight + Micro 3D Tilt
+   - Staggered Spring Card Entrance (zero lingering transform transition!)
+   - True SpatialVideoCard 3D Spring Perspective Engine (live pointermove,
+     hybrid-laptop safe, ±12deg, Z-depth, dynamic shadows & specular glare)
    - Auto Pause on Hidden Tab + Auto FPS Guard + FX Studio Controls
    ========================================================================== */
 (function () {
-  const PREFS_KEY = 'hyu_fx_prefs_v3';
-  const VALID_THEMES = new Set(['cinema-light', 'cinema-dark', 'midnight', 'light']);
+  const PREFS_KEY = 'hyu_fx_prefs_v4';
+  const VALID_THEMES = new Set(['cotton-dark', 'cotton-light', 'cinema-light', 'cinema-dark', 'midnight', 'light']);
   const DEFAULT_PREFS = {
-    theme: 'cinema-light', // 'cinema-light' | 'cinema-dark' | 'midnight' | 'light'
-    particles: 'snow',     // 'snow' | 'sakura' | 'starlight' | 'rain' | 'off'
-    density: 'low',        // 'low' | 'medium' | 'high'
-    loaderStyle: 'arc',    // 'arc' | 'orbit' | 'dual' | 'bounce' (css-loader-pm)
+    theme: 'cotton-dark',   // 'cotton-dark' | 'cotton-light' | 'cinema-light' | 'cinema-dark' | 'midnight' | 'light'
+    particles: 'starlight', // 'starlight' | 'snow' | 'sakura' | 'rain' | 'off'
+    density: 'low',         // 'low' | 'medium' | 'high'
+    loaderStyle: 'arc',     // 'arc' | 'orbit' | 'dual' | 'bounce' (css-loader-pm)
     scrollMotion: true,
     clickSparks: true,
     spotlight: true,
+    spatialOverride: false, // Explicit user 3D button opt-in even if OS reduced-motion is enabled
     cursorTrail: false,
     fpsGuard: true
   };
@@ -33,16 +37,25 @@
     }
   } catch (e) {}
 
-  const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reducedMotion = Boolean(
+    window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
   if (reducedMotion) {
     prefs.particles = 'off';
     prefs.scrollMotion = false;
     prefs.clickSparks = false;
     prefs.cursorTrail = false;
+    if (!prefs.spatialOverride) {
+      prefs.spotlight = false;
+    }
   }
 
   function savePrefs() {
     try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch (e) {}
+  }
+
+  function isLightTheme(theme) {
+    return theme === 'cotton-light' || theme === 'cinema-light' || theme === 'light';
   }
 
   // ---- DOM & Canvas Setup ----
@@ -50,7 +63,7 @@
   let ctx = null;
   let vw = window.innerWidth;
   let vh = window.innerHeight;
-  let dpr = 1; // Cap ambient FX canvas at 1x DPR -> 4x lower GPU fillrate & VRAM with identical soft particles!
+  let dpr = 1; // Cap ambient FX canvas at 1x DPR -> 4x lower GPU fillrate & VRAM with crisp soft stars!
 
   let rafId = null;
   let lastFrameTs = 0;
@@ -63,12 +76,19 @@
   let lowFpsStreak = 0;
   let fpsScaleFactor = 1.0;
 
-  // Pointer state (for wind breeze & trail)
+  // Pointer state (for wind breeze, trail & live mouse/touch detection)
   let mouseX = vw * 0.5;
   let mouseY = vh * 0.5;
   let mouseVx = 0;
   let lastMouseX = mouseX;
   let lastTrailTs = 0;
+
+  // Live pointer mode: only start marked as touch on pure coarse-only devices;
+  // the instant any real mouse/pen moves, touch mode is cleared immediately!
+  let lastPointerWasTouch = Boolean(
+    (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) &&
+    !(window.matchMedia && window.matchMedia('(pointer: fine)').matches)
+  );
 
   // Particle arrays (object pools!)
   let particles = [];
@@ -78,6 +98,10 @@
   const clickRings = Array.from({ length: CLICK_RING_POOL_SIZE }, () => ({ active: false }));
   const TRAIL_POOL_SIZE = 36;
   const trailDots = Array.from({ length: TRAIL_POOL_SIZE }, () => ({ active: false }));
+
+  // Cotton Candy Starlight palettes (Sky-Blue #A8D4FF, Pure White #FFFFFF, Pastel Rose #FFB6DC)
+  const COTTON_STAR_DARK_TINTS = ['168, 212, 255', '255, 255, 255', '255, 182, 220'];
+  const COTTON_STAR_LIGHT_TINTS = ['75, 158, 255', '128, 174, 248', '244, 114, 182'];
 
   function getTargetParticleCount() {
     if (prefs.particles === 'off') return 0;
@@ -108,13 +132,17 @@
       p.alpha = 0.36 + p.depth * 0.40;
       p.hue = 334 + Math.random() * 20;
     } else if (mode === 'starlight') {
-      p.y = randomY ? Math.random() * vh : vh + 10 + Math.random() * 30;
-      p.r = 1.15 + p.depth * 2.0;
-      p.vy = -(9 + p.depth * 16);
-      p.vx = (Math.random() - 0.5) * 11;
-      p.alpha = 0.22 + p.depth * 0.52;
-      p.tint = Math.random() > 0.46 ? '167, 139, 250' : '251, 191, 36';
-      p.lightTint = Math.random() > 0.45 ? '99, 102, 241' : '168, 85, 247';
+      p.y = randomY ? Math.random() * vh : vh + 10 + Math.random() * 34;
+      p.isDiamond = Math.random() > 0.42; // Crisp 4-point diamond stars (✦) + soft Cotton Candy orbs
+      p.r = p.isDiamond ? (2.6 + p.depth * 3.6) : (1.2 + p.depth * 2.2);
+      p.vy = -(7 + p.depth * 14);
+      p.vx = (Math.random() - 0.5) * 10;
+      p.alpha = 0.32 + p.depth * 0.54;
+      p.twinkleSpeed = 1.6 + Math.random() * 1.4;
+      const pick = Math.random();
+      const idx = pick < 0.46 ? 0 : (pick < 0.78 ? 1 : 2);
+      p.tint = COTTON_STAR_DARK_TINTS[idx];
+      p.lightTint = COTTON_STAR_LIGHT_TINTS[idx];
     } else if (mode === 'rain') {
       p.r = 1.0;
       p.len = 12 + p.depth * 15;
@@ -123,6 +151,17 @@
       p.alpha = 0.14 + p.depth * 0.22;
     }
     return p;
+  }
+
+  function drawDiamondStar(c, x, y, outerR, innerR) {
+    c.beginPath();
+    c.moveTo(x, y - outerR);
+    c.quadraticCurveTo(x + innerR, y - innerR, x + outerR, y);
+    c.quadraticCurveTo(x + innerR, y + innerR, x, y + outerR);
+    c.quadraticCurveTo(x - innerR, y + innerR, x - outerR, y);
+    c.quadraticCurveTo(x - innerR, y - innerR, x, y - outerR);
+    c.closePath();
+    c.fill();
   }
 
   function rebuildParticles() {
@@ -145,14 +184,16 @@
     ring.life = 0;
     ring.maxLife = 0.38;
 
-    // 2. 8 micro-sparks harmonized to active Celestial Cinema / Flexoki theme
+    // 2. 8 micro-sparks harmonized to active Cotton Candy / Cinema / Flexoki theme
     const palettes = {
+      'cotton-dark': ['#A8D4FF', '#FFFFFF', '#FFB6DC', '#7CC4FF'],
+      'cotton-light': ['#4B9EFF', '#8CC8FF', '#F472B6', '#38BDF8'],
       'cinema-light': ['#5B4CF0', '#8B5CF6', '#EC4899', '#10B981'],
       'cinema-dark': ['#818CF8', '#C084FC', '#F472B6', '#38BDF8'],
       midnight: ['#4385BE', '#3AA99F', '#DA702C', '#E1ECEB'],
       light: ['#205EA6', '#BC5215', '#24837B', '#AD8301']
     };
-    const palette = palettes[prefs.theme] || palettes['cinema-light'];
+    const palette = palettes[prefs.theme] || palettes['cotton-dark'];
     const count = 8;
     let spawned = 0;
     for (let i = 0; i < CLICK_SPARK_POOL_SIZE && spawned < count; i++) {
@@ -198,15 +239,18 @@
   }
 
   function resizeCanvas() {
-    if (!canvas) return;
     vw = window.innerWidth;
     vh = window.innerHeight;
+    if (vw <= 900 && activeSpatialCards.size > 0) {
+      releaseAllSpatialCards(true);
+    }
+    cachedSpotlightCard = null;
+    cachedSpotlightRect = null;
+    if (!canvas || !ctx) return;
     dpr = 1;
     canvas.width = Math.floor(vw * dpr);
     canvas.height = Math.floor(vh * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    cachedSpotlightCard = null;
-    cachedSpotlightRect = null;
     rebuildParticles();
   }
 
@@ -251,12 +295,19 @@
     mouseVx *= 0.92;
     const breeze = Math.max(-45, Math.min(45, mouseVx * 1.4));
 
+    const isCottonDark = prefs.theme === 'cotton-dark';
+    const isCottonLight = prefs.theme === 'cotton-light';
     const isCinemaLight = prefs.theme === 'cinema-light';
     const isCinemaDark = prefs.theme === 'cinema-dark';
-    const isLight = isCinemaLight || prefs.theme === 'light';
-    const fxRgb = isCinemaLight
-      ? '91, 76, 240'
-      : (isCinemaDark ? '167, 139, 250' : (prefs.theme === 'midnight' ? '67, 133, 190' : '32, 94, 166'));
+    const isLight = isLightTheme(prefs.theme);
+
+    const fxRgb = isCottonDark
+      ? '168, 212, 255'
+      : (isCottonLight
+        ? '75, 158, 255'
+        : (isCinemaLight
+          ? '91, 76, 240'
+          : (isCinemaDark ? '167, 139, 250' : (prefs.theme === 'midnight' ? '67, 133, 190' : '32, 94, 166'))));
 
     // 1. Draw atmospheric background particles
     const mode = prefs.particles;
@@ -274,7 +325,15 @@
           }
           ctx.beginPath();
           ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-          if (isCinemaLight) {
+          if (isCottonDark) {
+            ctx.fillStyle = p.crystal
+              ? `rgba(255, 255, 255, ${(p.alpha * 0.80).toFixed(2)})`
+              : `rgba(168, 212, 255, ${(p.alpha * 0.56).toFixed(2)})`;
+          } else if (isCottonLight) {
+            ctx.fillStyle = p.crystal
+              ? `rgba(255, 255, 255, ${(p.alpha * 0.85).toFixed(2)})`
+              : `rgba(104, 174, 255, ${(p.alpha * 0.42).toFixed(2)})`;
+          } else if (isCinemaLight) {
             ctx.fillStyle = p.crystal
               ? `rgba(255, 255, 255, ${(p.alpha * 0.78).toFixed(2)})`
               : `rgba(116, 128, 224, ${(p.alpha * 0.34).toFixed(2)})`;
@@ -303,31 +362,55 @@
           ctx.scale(1, 0.55 + Math.abs(Math.cos(p.phase)) * 0.45);
           ctx.beginPath();
           ctx.ellipse(0, 0, p.r, p.r * 0.58, 0, 0, Math.PI * 2);
-          ctx.fillStyle = isCinemaLight
-            ? `hsla(${p.hue}, 78%, 74%, ${(p.alpha * 0.64).toFixed(2)})`
-            : (isLight
-              ? `hsla(${p.hue}, 70%, 64%, ${(p.alpha * 0.68).toFixed(2)})`
-              : `hsla(${p.hue}, 84%, 80%, ${(p.alpha * 0.86).toFixed(2)})`);
+          ctx.fillStyle = isLight
+            ? `hsla(${p.hue}, 78%, 72%, ${(p.alpha * 0.66).toFixed(2)})`
+            : `hsla(${p.hue}, 86%, 82%, ${(p.alpha * 0.86).toFixed(2)})`;
           ctx.fill();
           ctx.restore();
         } else if (mode === 'starlight') {
-          p.x += (p.vx + Math.sin(p.phase) * 14 + breeze * 0.25) * dt;
+          p.x += (p.vx + Math.sin(p.phase) * 12 + breeze * 0.22) * dt;
           p.y += p.vy * dt;
-          if (p.y < -15 || p.x < -20 || p.x > vw + 20) {
+          if (p.y < -18 || p.x < -24 || p.x > vw + 24) {
             initParticle(p, false);
             continue;
           }
-          const twinkle = 0.52 + 0.48 * Math.sin(p.phase * 2.2);
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-          if (isCinemaLight) {
-            ctx.fillStyle = `rgba(${p.lightTint || '99, 102, 241'}, ${(p.alpha * twinkle * 0.56).toFixed(2)})`;
-          } else if (isLight) {
-            ctx.fillStyle = `rgba(188, 82, 21, ${(p.alpha * twinkle * 0.65).toFixed(2)})`;
+          const twinkle = 0.42 + 0.58 * (0.5 + 0.5 * Math.sin(p.phase * (p.twinkleSpeed || 2.1)));
+          const rgb = isLight ? (p.lightTint || '75, 158, 255') : (p.tint || '168, 212, 255');
+          const alphaScale = isLight ? 0.62 : 0.92;
+          const a = Math.min(1, p.alpha * twinkle * alphaScale);
+
+          if (p.isDiamond) {
+            // Soft ambient halo behind 4-point diamond star
+            const haloR = p.r * (1.2 + twinkle * 0.45);
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, haloR, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(${rgb}, ${(a * 0.18).toFixed(3)})`;
+            ctx.fill();
+
+            // Crisp 4-point Cotton Candy diamond sparkle (✦)
+            const starR = p.r * (0.8 + twinkle * 0.35);
+            ctx.fillStyle = `rgba(${rgb}, ${a.toFixed(3)})`;
+            drawDiamondStar(ctx, p.x, p.y, starR, starR * 0.22);
+
+            // Bright white center glint on dark skies
+            if (!isLight && twinkle > 0.65) {
+              ctx.beginPath();
+              ctx.arc(p.x, p.y, Math.max(0.7, starR * 0.16), 0, Math.PI * 2);
+              ctx.fillStyle = `rgba(255, 255, 255, ${(a * 0.95).toFixed(3)})`;
+              ctx.fill();
+            }
           } else {
-            ctx.fillStyle = `rgba(${p.tint || '167, 139, 250'}, ${(p.alpha * twinkle * 0.88).toFixed(2)})`;
+            // Soft glowing Cotton Candy orb (halo + crisp core)
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.r * 2.1, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(${rgb}, ${(a * 0.16).toFixed(3)})`;
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(${rgb}, ${a.toFixed(3)})`;
+            ctx.fill();
           }
-          ctx.fill();
         } else if (mode === 'rain') {
           p.x += (p.vx + breeze * 0.4) * dt;
           p.y += p.vy * dt;
@@ -339,13 +422,17 @@
           ctx.beginPath();
           ctx.moveTo(p.x, p.y);
           ctx.lineTo(p.x + p.vx * 0.032, p.y + p.len);
-          ctx.strokeStyle = isCinemaLight
-            ? `rgba(99, 102, 241, ${(p.alpha * 0.48).toFixed(2)})`
-            : (isCinemaDark
-              ? `rgba(167, 139, 250, ${(p.alpha * 0.72).toFixed(2)})`
-              : (isLight
-                ? `rgba(32, 94, 166, ${(p.alpha * 0.68).toFixed(2)})`
-                : `rgba(58, 169, 159, ${p.alpha.toFixed(2)})`));
+          ctx.strokeStyle = isCottonDark
+            ? `rgba(168, 212, 255, ${(p.alpha * 0.72).toFixed(2)})`
+            : (isCottonLight
+              ? `rgba(75, 158, 255, ${(p.alpha * 0.52).toFixed(2)})`
+              : (isCinemaLight
+                ? `rgba(99, 102, 241, ${(p.alpha * 0.48).toFixed(2)})`
+                : (isCinemaDark
+                  ? `rgba(167, 139, 250, ${(p.alpha * 0.72).toFixed(2)})`
+                  : (isLight
+                    ? `rgba(32, 94, 166, ${(p.alpha * 0.68).toFixed(2)})`
+                    : `rgba(58, 169, 159, ${p.alpha.toFixed(2)})`))));
           ctx.lineWidth = 1;
           ctx.stroke();
         }
@@ -487,19 +574,19 @@
     }
   }
 
-  // ---- Staggered Spring Card Entrance Observer ----
+  // ---- Staggered Spring Card Entrance Observer (clears .fx-revealing after settle so hover/3D stays instant!) ----
   let cardRevealObserver = null;
   function observeNewCards(rootEl) {
     if (!rootEl) return;
     const cards = rootEl.querySelectorAll(
-      '.card:not([data-fx-bound]), .comic-card:not([data-fx-bound]), .portal-card:not([data-fx-bound]), .cinema-media-card:not([data-fx-bound]), .cinema-top-card:not([data-fx-bound]), .story-hub-card:not([data-fx-bound])'
+      '.card:not([data-fx-bound]), .comic-card:not([data-fx-bound]), .portal-card:not([data-fx-bound]), .cinema-media-card:not([data-fx-bound]), .cinema-top-card:not([data-fx-bound]), .story-group-card:not([data-fx-bound]), .story-hub-card:not([data-fx-bound]), .cinema-topic-card:not([data-fx-bound])'
     );
     if (cards.length === 0) return;
 
     if (!prefs.scrollMotion || typeof IntersectionObserver === 'undefined') {
       cards.forEach(c => {
         c.dataset.fxBound = '1';
-        c.classList.remove('fx-reveal-pending');
+        c.classList.remove('fx-reveal-pending', 'fx-revealing');
         c.classList.add('fx-revealed');
       });
       return;
@@ -512,10 +599,15 @@
           if (!entry.isIntersecting) return;
           const el = entry.target;
           cardRevealObserver.unobserve(el);
-          el.style.transitionDelay = `${Math.min(idx * 28, 160)}ms`;
+          const delayMs = Math.min(idx * 28, 160);
+          el.style.transitionDelay = `${delayMs}ms`;
+          el.classList.add('fx-revealing');
           el.classList.remove('fx-reveal-pending');
           el.classList.add('fx-revealed');
-          setTimeout(() => { el.style.transitionDelay = ''; }, 520);
+          setTimeout(() => {
+            el.style.transitionDelay = '';
+            el.classList.remove('fx-revealing');
+          }, 480 + delayMs);
           idx++;
         });
       }, { rootMargin: '60px 0px', threshold: 0.06 });
@@ -533,15 +625,13 @@
     });
   }
 
-  // ---- SpatialVideoCard 3D Spring Perspective Engine (stiffness: 260, damping: 24, ±6deg, Z-depth + Optical Glare) ----
-  const SPATIAL_SELECTOR = '.card, .comic-card, .cinema-media-card, .cinema-top-card, .story-hub-card, .cinema-topic-card, .portal-card';
-  const SPRING_STIFFNESS = 260;
-  const SPRING_DAMPING = 24;
-  const MAX_TILT_DEG = 6;
-  const isTouchDevice = Boolean(
-    (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
-    (navigator.maxTouchPoints > 0 && !(window.matchMedia && window.matchMedia('(pointer: fine)').matches))
-  );
+  // ---- SpatialVideoCard 3D Spring Perspective Engine (stiffness: 240, damping: 20, ±12deg, Z-depth + Cotton Glare) ----
+  const SPATIAL_SELECTOR = '.card, .comic-card, .cinema-media-card, .cinema-top-card, .story-group-card, .story-hub-card, .cinema-topic-card, .portal-card';
+  const SPRING_STIFFNESS = 240;
+  const SPRING_DAMPING = 20;
+  const MAX_TILT_DEG = 12;
+  const HOVER_LIFT_PX = -6;
+  const HOVER_SCALE = 1.028;
 
   const activeSpatialCards = new Map(); // stageEl -> SpringState
   let currentHoveredSpatialEl = null;
@@ -550,18 +640,46 @@
   let spatialLastTs = 0;
   let cachedSpotlightCard = null;
   let cachedSpotlightRect = null;
-  let pendingMouseEvent = null;
-  let mouseRafPending = false;
+  let pendingPointerEvent = null;
+  let pointerRafPending = false;
+
+  function isSpatialPreferenceActive() {
+    return Boolean(prefs.spotlight && (!reducedMotion || prefs.spatialOverride));
+  }
+
+  function canRunSpatialNow() {
+    return Boolean(
+      isSpatialPreferenceActive() &&
+      !lastPointerWasTouch &&
+      window.innerWidth > 900
+    );
+  }
 
   function resolveSpatialStage(card) {
     if (!card) return null;
-    if (card.classList.contains('cinema-media-card')) {
-      return card.querySelector('.cinema-media-art') || card;
-    }
+    // Tilt the full .cinema-media-card so hovering the title area below never clamps py=+0.5!
     if (card.classList.contains('cinema-top-card')) {
       return card.querySelector('.cinema-top-frame') || card;
     }
     return card;
+  }
+
+  function getCardMaxTiltDeg(card) {
+    if (card.classList.contains('cinema-topic-card')) return 9.5;
+    if (card.classList.contains('story-group-card') || card.classList.contains('story-hub-card')) return 10.5;
+    return MAX_TILT_DEG;
+  }
+
+  function measureUntransformedRect(el) {
+    const prevTransform = el.style.transform;
+    if (prevTransform) {
+      el.style.transform = 'none';
+    }
+    const rect = el.getBoundingClientRect();
+    if (prevTransform) {
+      el.style.transform = prevTransform;
+    }
+    return rect;
   }
 
   function ensureSpatialState(stageEl, cardEl) {
@@ -572,13 +690,29 @@
         rx: 0, ry: 0, vx: 0, vy: 0,
         tx: 0, ty: 0,
         lift: 0, vLift: 0, tLift: 0,
+        sc: 1, vSc: 0, tSc: 1,
         gx: 50, gy: 50, tgx: 50, tgy: 50,
         go: 0, tgo: 0,
         hovered: false
       };
       activeSpatialCards.set(stageEl, st);
+    } else {
+      st.cardEl = cardEl;
     }
     return st;
+  }
+
+  function clearSpatialElementStyles(el, cardEl) {
+    el.style.transform = '';
+    el.style.removeProperty('--sx');
+    el.style.removeProperty('--sy');
+    el.style.removeProperty('--sgx');
+    el.style.removeProperty('--sgy');
+    el.style.removeProperty('--sgo');
+    el.classList.remove('is-spatial-tilting', 'is-spatial-active');
+    if (cardEl && cardEl !== el) {
+      cardEl.classList.remove('is-spatial-active');
+    }
   }
 
   function releaseSpatialCard(stageEl) {
@@ -589,6 +723,7 @@
     st.tx = 0;
     st.ty = 0;
     st.tLift = 0;
+    st.tSc = 1;
     st.tgo = 0;
     stageEl.classList.remove('is-spatial-active');
     if (st.cardEl && st.cardEl !== stageEl) st.cardEl.classList.remove('is-spatial-active');
@@ -602,25 +737,21 @@
     cachedSpotlightRect = null;
     if (immediate) {
       activeSpatialCards.forEach((st, el) => {
-        el.style.transform = '';
-        el.style.removeProperty('--sgx');
-        el.style.removeProperty('--sgy');
-        el.style.removeProperty('--sgo');
-        el.classList.remove('is-spatial-tilting', 'is-spatial-active');
-        if (st.cardEl && st.cardEl !== el) st.cardEl.classList.remove('is-spatial-active');
+        clearSpatialElementStyles(el, st.cardEl);
       });
       activeSpatialCards.clear();
       if (spatialRafId) {
         cancelAnimationFrame(spatialRafId);
         spatialRafId = null;
       }
+      spatialLastTs = 0;
       return;
     }
     activeSpatialCards.forEach((_, el) => releaseSpatialCard(el));
   }
 
   function tickSpatialSprings(ts) {
-    if (isTabHidden || !prefs.spotlight || isTouchDevice || reducedMotion) {
+    if (isTabHidden || !canRunSpatialNow()) {
       releaseAllSpatialCards(true);
       return;
     }
@@ -639,37 +770,46 @@
         toRemove.push(el);
         return;
       }
-      // Sub-stepped semi-implicit Euler damped spring (Framer Motion stiffness:260, damping:24 — framerate independent!)
+      // Sub-stepped semi-implicit Euler damped spring (lively 240/20 on hover, crisp 240/28 on settle!)
+      const damp = st.hovered ? SPRING_DAMPING : 28;
       for (let s = 0; s < subSteps; s++) {
-        const ax = SPRING_STIFFNESS * (st.tx - st.rx) - SPRING_DAMPING * st.vx;
-        const ay = SPRING_STIFFNESS * (st.ty - st.ry) - SPRING_DAMPING * st.vy;
-        const al = SPRING_STIFFNESS * (st.tLift - st.lift) - SPRING_DAMPING * st.vLift;
+        const ax = SPRING_STIFFNESS * (st.tx - st.rx) - damp * st.vx;
+        const ay = SPRING_STIFFNESS * (st.ty - st.ry) - damp * st.vy;
+        const al = SPRING_STIFFNESS * (st.tLift - st.lift) - damp * st.vLift;
+        const as = SPRING_STIFFNESS * (st.tSc - st.sc) - damp * st.vSc;
 
         st.vx += ax * dt;
         st.vy += ay * dt;
         st.vLift += al * dt;
+        st.vSc += as * dt;
 
         st.rx += st.vx * dt;
         st.ry += st.vy * dt;
         st.lift += st.vLift * dt;
+        st.sc += st.vSc * dt;
       }
 
-      // Smooth glare tracking & opacity decay
+      // Smooth counter-moving optical glare tracking & opacity decay
       const gLerp = Math.min(1, rawDt * 15);
       st.gx += (st.tgx - st.gx) * gLerp;
       st.gy += (st.tgy - st.gy) * gLerp;
       st.go += (st.tgo - st.go) * Math.min(1, rawDt * (st.tgo === 0 ? 16 : 14));
 
+      const scStr = st.sc.toFixed(4);
       el.classList.add('is-spatial-tilting');
-      el.style.transform = `perspective(1000px) rotateX(${st.rx.toFixed(3)}deg) rotateY(${st.ry.toFixed(3)}deg) translate3d(0, ${st.lift.toFixed(2)}px, 0)`;
+      el.style.transform = `perspective(720px) rotateX(${st.rx.toFixed(3)}deg) rotateY(${st.ry.toFixed(3)}deg) translate3d(0, ${st.lift.toFixed(2)}px, 0) scale3d(${scStr}, ${scStr}, ${scStr})`;
+      // Opposite dynamic tilt shadows + specular glare coordinates
+      el.style.setProperty('--sx', `${(-st.ry * 1.4).toFixed(1)}px`);
+      el.style.setProperty('--sy', `${(st.rx * 1.4 + 18).toFixed(1)}px`);
       el.style.setProperty('--sgx', `${st.gx.toFixed(1)}%`);
       el.style.setProperty('--sgy', `${st.gy.toFixed(1)}%`);
       el.style.setProperty('--sgo', st.go.toFixed(3));
 
       const settled = !st.hovered &&
-        Math.abs(st.rx) < 0.035 && Math.abs(st.ry) < 0.035 &&
+        Math.abs(st.rx) < 0.04 && Math.abs(st.ry) < 0.04 &&
         Math.abs(st.vx) < 0.25 && Math.abs(st.vy) < 0.25 &&
         Math.abs(st.lift) < 0.08 && Math.abs(st.vLift) < 0.3 &&
+        Math.abs(st.sc - 1) < 0.001 && Math.abs(st.vSc) < 0.01 &&
         st.go < 0.02;
 
       if (settled) {
@@ -682,12 +822,7 @@
     for (let i = 0; i < toRemove.length; i++) {
       const el = toRemove[i];
       const st = activeSpatialCards.get(el);
-      el.style.transform = '';
-      el.style.removeProperty('--sgx');
-      el.style.removeProperty('--sgy');
-      el.style.removeProperty('--sgo');
-      el.classList.remove('is-spatial-tilting', 'is-spatial-active');
-      if (st && st.cardEl && st.cardEl !== el) st.cardEl.classList.remove('is-spatial-active');
+      clearSpatialElementStyles(el, st && st.cardEl);
       activeSpatialCards.delete(el);
     }
 
@@ -705,11 +840,27 @@
     spatialRafId = requestAnimationFrame(tickSpatialSprings);
   }
 
-  function processMouseMoveFrame() {
-    mouseRafPending = false;
-    const e = pendingMouseEvent;
+  function processPointerMoveFrame() {
+    pointerRafPending = false;
+    const e = pendingPointerEvent;
     if (!e) return;
-    pendingMouseEvent = null;
+    pendingPointerEvent = null;
+
+    if (e.pointerType === 'touch') {
+      if (!lastPointerWasTouch) {
+        lastPointerWasTouch = true;
+        document.body.classList.add('fx-touch-device');
+        releaseAllSpatialCards(true);
+      }
+      return;
+    }
+
+    // Real mouse or pen moved -> immediately unlock hybrid touch laptops!
+    if (lastPointerWasTouch || document.body.classList.contains('fx-touch-device')) {
+      lastPointerWasTouch = false;
+      document.body.classList.remove('fx-touch-device');
+      syncQuickSpatialToggle();
+    }
 
     mouseVx = e.clientX - lastMouseX;
     lastMouseX = e.clientX;
@@ -717,9 +868,10 @@
     mouseY = e.clientY;
     if (prefs.cursorTrail) spawnTrailDot(e.clientX, e.clientY);
 
-    if (!prefs.spotlight || isTouchDevice || reducedMotion) return;
+    if (!canRunSpatialNow()) return;
 
-    const card = e.target && e.target.closest && e.target.closest(SPATIAL_SELECTOR);
+    const target = e.target;
+    const card = target && target.closest ? target.closest(SPATIAL_SELECTOR) : null;
     if (card) {
       const stageEl = resolveSpatialStage(card);
       if (currentHoveredSpatialEl && currentHoveredSpatialEl !== stageEl) {
@@ -727,7 +879,7 @@
       }
       if (card !== cachedSpotlightCard || !cachedSpotlightRect) {
         cachedSpotlightCard = card;
-        cachedSpotlightRect = stageEl.getBoundingClientRect();
+        cachedSpotlightRect = measureUntransformedRect(stageEl);
       }
       const rect = cachedSpotlightRect;
       const rxPx = e.clientX - rect.left;
@@ -735,16 +887,17 @@
       card.style.setProperty('--mx', `${rxPx.toFixed(0)}px`);
       card.style.setProperty('--my', `${ryPx.toFixed(0)}px`);
 
-      // Normalized offset in [-0.5, +0.5] relative to card center
+      // Normalized offset in [-0.5, +0.5] relative to untransformed card center
       const px = Math.max(-0.5, Math.min(0.5, rxPx / Math.max(1, rect.width) - 0.5));
       const py = Math.max(-0.5, Math.min(0.5, ryPx / Math.max(1, rect.height) - 0.5));
-      const maxDeg = card.classList.contains('cinema-topic-card') ? 4.8 : MAX_TILT_DEG;
+      const maxDeg = getCardMaxTiltDeg(card);
 
       const st = ensureSpatialState(stageEl, card);
       st.hovered = true;
       st.tx = Math.max(-maxDeg, Math.min(maxDeg, -py * (maxDeg * 2)));
       st.ty = Math.max(-maxDeg, Math.min(maxDeg, px * (maxDeg * 2)));
-      st.tLift = -5;
+      st.tLift = HOVER_LIFT_PX;
+      st.tSc = HOVER_SCALE;
       // Counter-moving optical glare across card plane
       st.tgx = (0.5 - px) * 100;
       st.tgy = (0.5 - py) * 100;
@@ -764,16 +917,37 @@
     }
   }
 
-  function handleDelegatedMouseMove(e) {
-    pendingMouseEvent = e;
-    if (!mouseRafPending) {
-      mouseRafPending = true;
-      requestAnimationFrame(processMouseMoveFrame);
+  function handleDelegatedPointerMove(e) {
+    if (e.pointerType === 'touch') {
+      if (!lastPointerWasTouch) {
+        lastPointerWasTouch = true;
+        document.body.classList.add('fx-touch-device');
+        releaseAllSpatialCards(true);
+      }
+      return;
+    }
+    pendingPointerEvent = e;
+    if (!pointerRafPending) {
+      pointerRafPending = true;
+      requestAnimationFrame(processPointerMoveFrame);
+    }
+  }
+
+  function handleAnyScrollInvalidate() {
+    cachedSpotlightCard = null;
+    cachedSpotlightRect = null;
+    if (currentHoveredSpatialEl) {
+      const under = document.elementFromPoint(mouseX, mouseY);
+      if (!under || !currentHoveredSpatialCard || !currentHoveredSpatialCard.contains(under)) {
+        releaseAllSpatialCards(false);
+      }
     }
   }
 
   // ---- Apply Preferences to DOM & FX Studio UI ----
   const THEME_META_COLORS = {
+    'cotton-dark': '#0A162E',
+    'cotton-light': '#ECF5FF',
     'cinema-light': '#EEF1FB',
     'cinema-dark': '#0F0F11',
     midnight: '#0A101D',
@@ -781,9 +955,9 @@
   };
 
   function syncQuickThemeIcons(activeTheme) {
-    const isLightMode = activeTheme === 'cinema-light' || activeTheme === 'light';
-    const glyph = isLightMode ? '🌙' : '☀️';
-    const label = isLightMode ? 'Chuyển sang Điện Ảnh Tối' : 'Chuyển sang Thấu Kính Sáng';
+    const lightNow = isLightTheme(activeTheme);
+    const glyph = lightNow ? '🌙' : '☀️';
+    const label = lightNow ? 'Chuyển sang Mây Đêm Bông Đường' : 'Chuyển sang Mây Trời Ban Ngày';
     const deskIcon = document.getElementById('quickThemeIcon');
     if (deskIcon) deskIcon.textContent = glyph;
     const mobIcon = document.getElementById('mobileQuickThemeIcon');
@@ -791,40 +965,48 @@
     const deskBtn = document.getElementById('btnQuickThemeToggle');
     if (deskBtn) {
       deskBtn.title = label;
-      deskBtn.setAttribute('aria-pressed', String(!isLightMode));
+      deskBtn.setAttribute('aria-pressed', String(!lightNow));
     }
     const mobBtn = document.getElementById('btnMobileQuickTheme');
     if (mobBtn) {
       mobBtn.title = label;
-      mobBtn.setAttribute('aria-pressed', String(!isLightMode));
+      mobBtn.setAttribute('aria-pressed', String(!lightNow));
     }
   }
 
   function syncQuickSpatialToggle() {
     const btn = document.getElementById('btnQuickSpatialToggle');
     if (!btn) return;
-    const isOn = Boolean(prefs.spotlight && !reducedMotion && !isTouchDevice);
+    const isOn = Boolean(isSpatialPreferenceActive() && !lastPointerWasTouch);
     btn.classList.toggle('is-on', isOn);
     btn.setAttribute('aria-pressed', String(isOn));
     btn.title = isOn ? 'Spatial 3D Card đang BẬT (bấm để tắt)' : 'Spatial 3D Card đang TẮT (bấm để bật)';
   }
 
   function applyPrefsToDom() {
-    const activeTheme = VALID_THEMES.has(prefs.theme) ? prefs.theme : 'cinema-light';
+    const activeTheme = VALID_THEMES.has(prefs.theme) ? prefs.theme : DEFAULT_PREFS.theme;
     prefs.theme = activeTheme;
+    const spatialActive = isSpatialPreferenceActive();
+
     document.body.dataset.theme = activeTheme;
     document.body.dataset.loader = prefs.loaderStyle || 'arc';
     document.body.classList.toggle('fx-no-scroll', !prefs.scrollMotion);
-    document.body.classList.toggle('fx-no-spotlight', !prefs.spotlight);
-    document.body.classList.toggle('fx-touch-device', isTouchDevice);
-    if (!prefs.spotlight) {
+    document.body.classList.toggle('fx-no-spotlight', !spatialActive);
+    document.body.classList.toggle('fx-spatial-override', Boolean(prefs.spatialOverride && prefs.spotlight));
+    document.body.classList.toggle('fx-touch-device', lastPointerWasTouch);
+
+    if (!spatialActive) {
       releaseAllSpatialCards(true);
     }
 
     const metaTheme = document.querySelector('meta[name="theme-color"]');
-    if (metaTheme) metaTheme.setAttribute('content', THEME_META_COLORS[activeTheme] || '#EEF1FB');
+    if (metaTheme) metaTheme.setAttribute('content', THEME_META_COLORS[activeTheme] || '#0A162E');
     syncQuickThemeIcons(activeTheme);
     syncQuickSpatialToggle();
+
+    if (window.HyuScrollCraft && typeof window.HyuScrollCraft.setEnabled === 'function') {
+      window.HyuScrollCraft.setEnabled(Boolean(prefs.scrollMotion));
+    }
 
     if (window.HyuAndroidBridge && typeof window.HyuAndroidBridge.setSystemTheme === 'function') {
       try { window.HyuAndroidBridge.setSystemTheme(activeTheme); } catch (e) {}
@@ -844,7 +1026,16 @@
   }
 
   function toggleSpatial3D() {
-    prefs.spotlight = !prefs.spotlight;
+    const currentlyActive = isSpatialPreferenceActive();
+    if (!currentlyActive) {
+      prefs.spotlight = true;
+      prefs.spatialOverride = true;
+      lastPointerWasTouch = false;
+      document.body.classList.remove('fx-touch-device');
+    } else {
+      prefs.spotlight = false;
+      prefs.spatialOverride = false;
+    }
     savePrefs();
     applyPrefsToDom();
     if (typeof window.showToast === 'function') {
@@ -857,14 +1048,14 @@
   }
 
   function toggleCinemaMode() {
-    const isLightMode = prefs.theme === 'cinema-light' || prefs.theme === 'light';
-    prefs.theme = isLightMode ? 'cinema-dark' : 'cinema-light';
+    const lightNow = isLightTheme(prefs.theme);
+    prefs.theme = lightNow ? 'cotton-dark' : 'cotton-light';
     savePrefs();
     applyPrefsToDom();
     if (typeof window.showToast === 'function') {
       window.showToast(
-        prefs.theme === 'cinema-dark' ? 'Đã chuyển sang Điện Ảnh Tối' : 'Đã chuyển sang Thấu Kính Sáng',
-        prefs.theme === 'cinema-dark' ? '🌙' : '☀️'
+        prefs.theme === 'cotton-dark' ? 'Đã chuyển sang Mây Đêm Bông Đường' : 'Đã chuyển sang Mây Trời Ban Ngày',
+        prefs.theme === 'cotton-dark' ? '☁️' : '🌤️'
       );
     }
     return prefs.theme;
@@ -880,12 +1071,13 @@
       </div>
       <div class="fx-studio-body">
         <div>
-          <div class="fx-sec-label">Bảng Màu Thấu Kính Điện Ảnh</div>
+          <div class="fx-sec-label">Bảng Màu Mây Bông Đường &amp; Điện Ảnh</div>
           <div class="fx-pill-grid cols-5">
-            <button type="button" class="fx-opt-btn" data-fx-theme="cinema-light" onclick="HyuFX.setPref('theme','cinema-light')">🌸 Thấu Kính Sáng</button>
+            <button type="button" class="fx-opt-btn" data-fx-theme="cotton-dark" onclick="HyuFX.setPref('theme','cotton-dark')">☁️ Mây Đêm (Cotton)</button>
+            <button type="button" class="fx-opt-btn" data-fx-theme="cotton-light" onclick="HyuFX.setPref('theme','cotton-light')">🌤️ Mây Sáng (Cotton)</button>
+            <button type="button" class="fx-opt-btn" data-fx-theme="cinema-light" onclick="HyuFX.setPref('theme','cinema-light')">🌸 Kính Sáng</button>
             <button type="button" class="fx-opt-btn" data-fx-theme="cinema-dark" onclick="HyuFX.setPref('theme','cinema-dark')">🌙 Điện Ảnh Tối</button>
-            <button type="button" class="fx-opt-btn" data-fx-theme="midnight" onclick="HyuFX.setPref('theme','midnight')">🌌 Đêm Xanh</button>
-            <button type="button" class="fx-opt-btn" data-fx-theme="light" onclick="HyuFX.setPref('theme','light')">📜 Giấy Kem</button>
+            <button type="button" class="fx-opt-btn" style="grid-column:1/-1;" data-fx-theme="light" onclick="HyuFX.setPref('theme','light')">📜 Giấy Kem</button>
           </div>
         </div>
 
@@ -900,11 +1092,11 @@
         </div>
 
         <div>
-          <div class="fx-sec-label">Hiệu Ứng Thời Tiết / Hạt Rơi</div>
+          <div class="fx-sec-label">Hiệu Ứng Thời Tiết / Bầu Trời</div>
           <div class="fx-pill-grid cols-5">
+            <button type="button" class="fx-opt-btn" data-fx-part="starlight" onclick="HyuFX.setPref('particles','starlight')">✦ Sao Bông Đường</button>
             <button type="button" class="fx-opt-btn" data-fx-part="snow" onclick="HyuFX.setPref('particles','snow')">❄️ Tuyết rơi</button>
             <button type="button" class="fx-opt-btn" data-fx-part="sakura" onclick="HyuFX.setPref('particles','sakura')">🌸 Anh đào</button>
-            <button type="button" class="fx-opt-btn" data-fx-part="starlight" onclick="HyuFX.setPref('particles','starlight')">✨ Đom đóm</button>
             <button type="button" class="fx-opt-btn" data-fx-part="rain" onclick="HyuFX.setPref('particles','rain')">🌧️ Mưa đêm</button>
             <button type="button" class="fx-opt-btn" style="grid-column:1/-1;" data-fx-part="off" onclick="HyuFX.setPref('particles','off')">🚫 Tắt hạt rơi (0% GPU)</button>
           </div>
@@ -921,7 +1113,7 @@
 
         <div style="border-top:1px solid var(--dc-border); padding-top:8px;">
           <label class="fx-toggle-row">
-            <span>Chuyển động ảnh khi cuộn (Parallax)</span>
+            <span>Chuyển động cuộn ScrollCraft &amp; Parallax</span>
             <input type="checkbox" id="fxToggleScroll" onchange="HyuFX.setPref('scrollMotion', this.checked)">
           </label>
           <label class="fx-toggle-row">
@@ -943,7 +1135,7 @@
         </div>
       </div>
       <div class="fx-studio-foot">
-        <span>GPU Canvas Engine v2</span>
+        <span>Cotton Candy 3D Engine v3</span>
         <span class="fx-fps-pill" id="fxStudioFpsBadge">● 60 FPS</span>
       </div>
     `;
@@ -958,7 +1150,7 @@
     const map = {
       fxToggleScroll: prefs.scrollMotion,
       fxToggleClick: prefs.clickSparks,
-      fxToggleSpotlight: prefs.spotlight,
+      fxToggleSpotlight: isSpatialPreferenceActive(),
       fxToggleTrail: prefs.cursorTrail,
       fxToggleFpsGuard: prefs.fpsGuard
     };
@@ -992,16 +1184,23 @@
     window.addEventListener('resize', resizeCanvas, { passive: true });
     document.addEventListener('visibilitychange', () => {
       isTabHidden = document.hidden;
-      if (!isTabHidden && (prefs.particles !== 'off' || hasActiveTransientFx())) {
+      if (isTabHidden) {
+        releaseAllSpatialCards(true);
+      } else if (prefs.particles !== 'off' || hasActiveTransientFx()) {
         ensureLoopRunning();
       }
     });
 
-    if (!isTouchDevice && !reducedMotion) {
-      window.addEventListener('mousemove', handleDelegatedMouseMove, { passive: true });
-      document.addEventListener('mouseleave', () => releaseAllSpatialCards(false), { passive: true });
-      window.addEventListener('blur', () => releaseAllSpatialCards(false), { passive: true });
+    // Always attach live pointer delegation (supports hybrid touch+mouse laptops & explicit 3D opt-in!)
+    if ('PointerEvent' in window) {
+      window.addEventListener('pointermove', handleDelegatedPointerMove, { passive: true });
+      document.addEventListener('pointerleave', () => releaseAllSpatialCards(false), { passive: true });
+    } else {
+      window.addEventListener('mousemove', handleDelegatedPointerMove, { passive: true });
     }
+    document.addEventListener('mouseleave', () => releaseAllSpatialCards(false), { passive: true });
+    window.addEventListener('blur', () => releaseAllSpatialCards(false), { passive: true });
+
     window.addEventListener('mousedown', (e) => {
       if (e.button === 0) spawnClickBurst(e.clientX, e.clientY);
       const pop = document.getElementById('fxStudioPopout');
@@ -1012,15 +1211,11 @@
       }
     }, { passive: true });
 
+    // Capture ALL scroll events (window + horizontal .cinema-track + inner scrollers) to invalidate cached rects!
+    document.addEventListener('scroll', handleAnyScrollInvalidate, { capture: true, passive: true });
     window.addEventListener('scroll', () => {
       cachedSpotlightCard = null;
       cachedSpotlightRect = null;
-      if (currentHoveredSpatialEl) {
-        const under = document.elementFromPoint(mouseX, mouseY);
-        if (!under || !currentHoveredSpatialCard || !currentHoveredSpatialCard.contains(under)) {
-          releaseAllSpatialCards(false);
-        }
-      }
       if (!scrollRafPending) {
         scrollRafPending = true;
         requestAnimationFrame(updateScrollDrivenMotion);
@@ -1042,11 +1237,18 @@
     getPrefs: () => ({ ...prefs }),
     setPref(key, value) {
       prefs[key] = value;
+      if (key === 'spotlight') {
+        prefs.spatialOverride = Boolean(value);
+        if (value) {
+          lastPointerWasTouch = false;
+          document.body.classList.remove('fx-touch-device');
+        }
+      }
       savePrefs();
       applyPrefsToDom();
     },
     setTheme(theme) {
-      prefs.theme = VALID_THEMES.has(theme) ? theme : 'cinema-light';
+      prefs.theme = VALID_THEMES.has(theme) ? theme : DEFAULT_PREFS.theme;
       savePrefs();
       applyPrefsToDom();
     },

@@ -10,8 +10,9 @@
             <shape android:shape="rectangle">
                 <gradient
                     android:angle="0"
-                    android:endColor="@color/hyu_cinema_accent_rose"
-                    android:startColor="@color/hyu_cinema_accent_indigo"
+                    android:centerColor="@color/hyu_cotton_progress_mid"
+                    android:endColor="@color/hyu_cotton_progress_end"
+                    android:startColor="@color/hyu_cotton_progress_start"
                     android:type="linear" />
                 <corners
                     android:bottomRightRadius="2dp"

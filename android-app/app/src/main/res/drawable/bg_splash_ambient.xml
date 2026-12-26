@@ -1,18 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item>
-        <shape android:shape="rectangle">
-            <solid android:color="@color/hyu_canvas" />
-        </shape>
-    </item>
+    <!-- Cotton Candy Clouds Night Sky Base Gradient -->
     <item>
         <shape android:shape="rectangle">
             <gradient
-                android:centerX="0.5"
-                android:centerY="0.40"
-                android:endColor="#00100F0F"
+                android:angle="270"
+                android:centerColor="#12264D"
+                android:endColor="#1A366B"
+                android:startColor="#0A162E"
+                android:type="linear" />
+        </shape>
+    </item>
+    <!-- Soft Sky-Blue Upper Cloud Glow -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerX="0.28"
+                android:centerY="0.26"
+                android:endColor="#007CC4FF"
                 android:gradientRadius="280dp"
-                android:startColor="#183AA99F"
+                android:startColor="#2A7CC4FF"
+                android:type="radial" />
+        </shape>
+    </item>
+    <!-- Soft Cotton-Pink Lower Horizon Glow -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerX="0.76"
+                android:centerY="0.72"
+                android:endColor="#00FF9ECE"
+                android:gradientRadius="260dp"
+                android:startColor="#1EFF9ECE"
                 android:type="radial" />
         </shape>
     </item>

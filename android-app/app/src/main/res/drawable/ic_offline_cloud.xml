@@ -7,49 +7,49 @@
     <path
         android:fillColor="#00000000"
         android:pathData="M2,2 L22,22"
-        android:strokeColor="@color/hyu_accent_amber"
+        android:strokeColor="@color/hyu_cotton_pink"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:strokeWidth="2" />
     <path
         android:fillColor="#00000000"
         android:pathData="M8.5,16.43 C10.45,14.86 13.55,14.86 15.5,16.43"
-        android:strokeColor="@color/hyu_accent_amber"
+        android:strokeColor="@color/hyu_cotton_pink"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:strokeWidth="2" />
     <path
         android:fillColor="#00000000"
         android:pathData="M5,12.86 C6.72,11.46 8.85,10.67 11.1,10.55"
-        android:strokeColor="@color/hyu_accent_amber"
+        android:strokeColor="@color/hyu_cotton_pink"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:strokeWidth="2" />
     <path
         android:fillColor="#00000000"
         android:pathData="M16.72,11.06 C17.54,11.48 18.31,12.02 19,12.67"
-        android:strokeColor="@color/hyu_accent_amber"
+        android:strokeColor="@color/hyu_cotton_pink"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:strokeWidth="2" />
     <path
         android:fillColor="#00000000"
         android:pathData="M2,8.82 C3.89,7.14 6.23,5.97 8.8,5.42"
-        android:strokeColor="@color/hyu_accent_amber"
+        android:strokeColor="@color/hyu_cotton_pink"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:strokeWidth="2" />
     <path
         android:fillColor="#00000000"
         android:pathData="M13.55,5.12 C16.79,5.43 19.72,6.79 22,8.82"
-        android:strokeColor="@color/hyu_accent_amber"
+        android:strokeColor="@color/hyu_cotton_pink"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:strokeWidth="2" />
     <path
         android:fillColor="#00000000"
         android:pathData="M12,20 L12.01,20"
-        android:strokeColor="@color/hyu_accent_amber"
+        android:strokeColor="@color/hyu_cotton_pink"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:strokeWidth="2.5" />

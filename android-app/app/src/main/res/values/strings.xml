@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Hyu Multiverse</string>
-    <string name="splash_badge">ATELIER STUDIO</string>
+    <string name="splash_badge">COTTON CLOUD CINEMA</string>
     <string name="splash_wordmark">HYU MULTIVERSE</string>
     <string name="splash_subtitle">Đang mở kho truyện &amp; không gian YouTube…</string>
 
@@ -17,4 +17,5 @@
 
     <string name="toast_back_to_exit">Nhấn quay lại lần nữa để thoát Hyu Multiverse</string>
     <string name="toast_cannot_open_link">Không mở được liên kết này.</string>
+    <string name="toast_oauth_error">Không thể tải trang đăng nhập. Vui lòng thử lại.</string>
 </resources>

@@ -1,0 +1,266 @@
+/* ==========================================================================
+   HYU MULTIVERSE — MULTI-DEVICE SCROLLCRAFT CHOREOGRAPHY
+   Layer 8 (@layer scrollcraft):
+   - Device 1: Dimensional Layered Hero Depth + Cotton Candy Cloud Horizon
+   - Device 2: Kinetic Section Reveal (GPU opacity + translate3d)
+   - Device 3: Scrubbed Horizontal Parallax Pan + Staggered Repo Grid Columns
+   - Device 4: Floating Cotton Candy Chapter Scrubber Rail (#scChapterRail)
+   Strict GPU-Only Contract: transform, opacity, clip-path only!
+   ========================================================================== */
+
+@layer scrollcraft {
+  /* ========================================================================
+     DEVICE 1 — DIMENSIONAL LAYERED HERO DEPTH ([data-sc-act="hero-depth"])
+     ======================================================================== */
+  body:not(.fx-no-scroll) [data-sc-act="hero-depth"] .cinema-hero-bg {
+    transform: translate3d(0, calc(var(--sc-p, 0) * 56px), 0)
+               scale(calc(1.04 + var(--sc-p, 0) * 0.06));
+    will-change: transform;
+  }
+
+  body:not(.fx-no-scroll) [data-sc-act="hero-depth"] .cinema-hero-slide.is-active .cinema-hero-copy {
+    transform: translate3d(0, calc(var(--sc-p, 0) * -28px), 0);
+    opacity: clamp(0, calc(1 - max(0, (var(--sc-p, 0) - 0.56) * 2.15)), 1);
+  }
+
+  /* Foreground Cotton Candy Cloud Horizon Layer (rises opposite background for true multi-plane depth) */
+  .sc-cloud-horizon {
+    position: absolute;
+    left: -4%;
+    right: -4%;
+    bottom: -4px;
+    height: clamp(56px, 7vw, 96px);
+    z-index: 2;
+    pointer-events: none;
+    overflow: hidden;
+    --sc-cloud-back: rgba(124, 184, 255, 0.24);
+    --sc-cloud-mid: rgba(208, 232, 255, 0.32);
+    --sc-cloud-front: var(--bg-canvas);
+    transform: translate3d(0, calc(var(--sc-p, 0) * -28px), 0);
+    will-change: transform;
+  }
+  .sc-cloud-horizon svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  body[data-theme="cotton-dark"] .sc-cloud-horizon,
+  body[data-theme="cinema-dark"] .sc-cloud-horizon,
+  body[data-theme="midnight"] .sc-cloud-horizon {
+    --sc-cloud-back: rgba(114, 174, 255, 0.16);
+    --sc-cloud-mid: rgba(188, 218, 255, 0.20);
+    --sc-cloud-front: var(--bg-canvas);
+  }
+
+  body[data-theme="cotton-light"] .sc-cloud-horizon,
+  body[data-theme="cinema-light"] .sc-cloud-horizon,
+  body[data-theme="light"] .sc-cloud-horizon {
+    --sc-cloud-back: rgba(168, 212, 255, 0.42);
+    --sc-cloud-mid: rgba(255, 255, 255, 0.72);
+    --sc-cloud-front: var(--bg-canvas);
+  }
+
+  body.fx-no-scroll .sc-cloud-horizon {
+    transform: none;
+    will-change: auto;
+  }
+
+  /* ========================================================================
+     DEVICE 2 — KINETIC SECTION REVEAL ([data-sc-act="reveal"])
+     Always opacity:1 when settled, fx-no-scroll, or prefers-reduced-motion!
+     ======================================================================== */
+  body:not(.fx-no-scroll) [data-sc-act="reveal"]:not(.is-sc-settled) .cinema-shelf-head,
+  body:not(.fx-no-scroll) [data-sc-act="reveal"]:not(.is-sc-settled) .cinema-section-head,
+  body:not(.fx-no-scroll) [data-sc-act="reveal"]:not(.is-sc-settled) .cinema-topics-head {
+    opacity: calc(0.22 + var(--sc-rev, 1) * 0.78);
+    transform: translate3d(0, calc((1 - var(--sc-rev, 1)) * 22px), 0);
+  }
+
+  body:not(.fx-no-scroll) [data-sc-act="reveal"]:not(.is-sc-settled) .cinema-track-wrap,
+  body:not(.fx-no-scroll) [data-sc-act="reveal"]:not(.is-sc-settled) .cinema-topics-grid,
+  body:not(.fx-no-scroll) [data-sc-act="reveal"]:not(.is-sc-settled) .zenith-dash-left,
+  body:not(.fx-no-scroll) [data-sc-act="reveal"]:not(.is-sc-settled) .zenith-dash-right {
+    opacity: calc(0.28 + var(--sc-rev, 1) * 0.72);
+    transform: translate3d(0, calc((1 - var(--sc-rev, 1)) * 28px), 0);
+  }
+
+  [data-sc-act="reveal"].is-sc-settled .cinema-shelf-head,
+  [data-sc-act="reveal"].is-sc-settled .cinema-section-head,
+  [data-sc-act="reveal"].is-sc-settled .cinema-topics-head,
+  [data-sc-act="reveal"].is-sc-settled .cinema-track-wrap,
+  [data-sc-act="reveal"].is-sc-settled .cinema-topics-grid,
+  [data-sc-act="reveal"].is-sc-settled .zenith-dash-left,
+  [data-sc-act="reveal"].is-sc-settled .zenith-dash-right {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* ========================================================================
+     DEVICE 3 — SCRUBBED HORIZONTAL PARALLAX PAN ([data-sc-act="pan"])
+                & STAGGERED DESKTOP REPO GRID COLUMNS ([data-sc-grid])
+     ======================================================================== */
+  [data-sc-pan-dir="-1"] { --sc-pan-dir: -1; }
+  [data-sc-pan-dir="1"] { --sc-pan-dir: 1; }
+
+  @media (min-width: 901px) {
+    body:not(.fx-no-scroll) [data-sc-act="pan"] .cinema-section-head,
+    body:not(.fx-no-scroll) [data-sc-act="pan"] .cinema-shelf-head {
+      transform: translate3d(calc((var(--sc-p, 0.5) - 0.5) * var(--sc-pan-dir, -1) * 26px), 0, 0);
+    }
+
+    body:not(.fx-no-scroll) [data-sc-act="pan"] .cinema-track {
+      transform: translate3d(calc((var(--sc-p, 0.5) - 0.5) * var(--sc-pan-dir, -1) * -18px), 0, 0);
+    }
+  }
+
+  /* Staggered Parallax Columns on Desktop 3/4-Col Repo Grids (ONLY when not hovered or 3D-tilting!) */
+  @media (min-width: 1120px) {
+    body:not(.fx-no-scroll) .grid[data-sc-grid] > .card:nth-child(3n + 2):not(:hover):not(.is-spatial-tilting):not(.fx-reveal-pending),
+    body:not(.fx-no-scroll) .video-grid[data-sc-grid] > .card:nth-child(3n + 2):not(:hover):not(.is-spatial-tilting):not(.fx-reveal-pending),
+    body:not(.fx-no-scroll) .comic-grid[data-sc-grid] > .comic-card:nth-child(4n + 2):not(:hover):not(.is-spatial-tilting):not(.fx-reveal-pending),
+    body:not(.fx-no-scroll) .comic-grid[data-sc-grid] > .comic-card:nth-child(4n + 3):not(:hover):not(.is-spatial-tilting):not(.fx-reveal-pending) {
+      transform: translate3d(0, var(--sc-grid-shift, 0px), 0);
+    }
+  }
+
+  /* ========================================================================
+     DEVICE 4 — FLOATING COTTON CANDY CHAPTER SCRUBBER RAIL (#scChapterRail)
+     Desktop >= 1180px Home Mode Only — Auto-Hides when Channel Rail Opens!
+     ======================================================================== */
+  #scChapterRail {
+    position: fixed;
+    right: 14px;
+    top: 50%;
+    transform: translate3d(16px, -50%, 0);
+    z-index: 52;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 7px;
+    border-radius: 999px;
+    background: var(--glass-hi);
+    -webkit-backdrop-filter: blur(18px) saturate(165%);
+    backdrop-filter: blur(18px) saturate(165%);
+    border: 1.5px solid var(--cotton-border, rgba(164, 210, 255, 0.52));
+    box-shadow: var(--shadow-md), var(--cotton-glow, 0 0 24px rgba(124, 196, 255, 0.28));
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 260ms var(--ease-out), transform 260ms var(--ease-out);
+  }
+
+  @media (min-width: 1180px) {
+    #scChapterRail.is-visible {
+      display: flex;
+      opacity: 1;
+      transform: translate3d(0, -50%, 0);
+      pointer-events: auto;
+    }
+  }
+
+  #scChapterRail.is-rail-obscured,
+  body.fx-no-scroll #scChapterRail,
+  body:has(.channel-rail.open) #scChapterRail {
+    opacity: 0 !important;
+    transform: translate3d(18px, -50%, 0) !important;
+    pointer-events: none !important;
+  }
+
+  .sc-rail-track {
+    position: relative;
+    width: 3px;
+    height: 46px;
+    border-radius: 999px;
+    background: var(--border-strong);
+    overflow: hidden;
+  }
+  .sc-rail-fill {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--tp-grad);
+    transform-origin: top center;
+    transform: scaleY(var(--sc-page-p, 0));
+    will-change: transform;
+  }
+
+  .sc-rail-dots {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .sc-rail-dot {
+    position: relative;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--border-strong);
+    border: 1.5px solid transparent;
+    padding: 0;
+    transition: transform 200ms var(--ease-spring),
+                background-color 200ms ease,
+                box-shadow 200ms ease,
+                border-color 200ms ease;
+  }
+  .sc-rail-dot:hover {
+    background: var(--accent-primary);
+    transform: scale(1.25);
+  }
+  .sc-rail-dot.is-active {
+    background: var(--accent-primary);
+    border-color: #FFFFFF;
+    transform: scale(1.3);
+    box-shadow: 0 0 0 3px var(--accent-soft), 0 0 12px rgba(124, 196, 255, 0.72);
+  }
+
+  .sc-rail-tip {
+    position: absolute;
+    right: calc(100% + 12px);
+    top: 50%;
+    transform: translate3d(6px, -50%, 0);
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--glass-hi);
+    border: 1px solid var(--cotton-border, var(--border-strong));
+    box-shadow: var(--shadow-sm);
+    color: var(--ink-strong);
+    font-family: var(--font-sans);
+    font-size: 0.72rem;
+    font-weight: 700;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 160ms var(--ease-out), transform 180ms var(--ease-out);
+  }
+  .sc-rail-dot:hover .sc-rail-tip,
+  .sc-rail-dot:focus-visible .sc-rail-tip {
+    opacity: 1;
+    transform: translate3d(0, -50%, 0);
+  }
+
+  /* ========================================================================
+     REDUCED MOTION & DISABLED SCROLL MOTION GUARANTEE
+     ======================================================================== */
+  @media (prefers-reduced-motion: reduce) {
+    [data-sc-act="hero-depth"] .cinema-hero-bg,
+    [data-sc-act="hero-depth"] .cinema-hero-slide.is-active .cinema-hero-copy,
+    .sc-cloud-horizon,
+    [data-sc-act="reveal"] *,
+    [data-sc-act="pan"] .cinema-section-head,
+    [data-sc-act="pan"] .cinema-shelf-head,
+    [data-sc-act="pan"] .cinema-track,
+    .grid[data-sc-grid] > .card,
+    .video-grid[data-sc-grid] > .card,
+    .comic-grid[data-sc-grid] > .comic-card {
+      transform: none !important;
+      opacity: 1 !important;
+      clip-path: none !important;
+    }
+    #scChapterRail {
+      display: none !important;
+    }
+  }
+}

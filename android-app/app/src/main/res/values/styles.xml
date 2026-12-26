@@ -1,15 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Celestial Frosted Cinema Launch Theme: starts in Velvet Dark (#0F0F11) to avoid
-         blinding nighttime splash glare; MainActivity adapts bars to Cinema Light (#EEF1FB)
-         once the web document commits. -->
-    <style name="Theme.HyuMultiverse" parent="Theme.AppCompat.DayNight.NoActionBar">
-        <item name="android:windowBackground">@color/hyu_cinema_dark_canvas</item>
-        <item name="android:statusBarColor">@color/hyu_cinema_dark_canvas</item>
-        <item name="android:navigationBarColor">@color/hyu_cinema_dark_canvas</item>
+    <!-- Cotton Candy Clouds Cinema Launch Theme:
+         Inherits Theme.AppCompat.NoActionBar (NOT DayNight) to eliminate OEM/DayNight
+         auto-inversion conflicts. Uses transparent system bars for true Android 15
+         edge-to-edge rendering while MainActivity persists and restores the exact
+         active Cotton Candy Day/Night palette on cold start. -->
+    <style name="Base.Theme.HyuMultiverse" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/hyu_cotton_dark_canvas</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="colorPrimary">@color/hyu_cinema_accent_indigo</item>
-        <item name="colorPrimaryDark">@color/hyu_cinema_dark_canvas</item>
-        <item name="colorAccent">@color/hyu_cinema_accent_violet</item>
+        <item name="colorPrimary">@color/hyu_cotton_azure</item>
+        <item name="colorPrimaryDark">@color/hyu_cotton_dark_canvas</item>
+        <item name="colorAccent">@color/hyu_cotton_sky</item>
     </style>
+
+    <style name="Theme.HyuMultiverse" parent="Base.Theme.HyuMultiverse" />
 </resources>

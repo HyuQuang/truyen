@@ -996,7 +996,7 @@ function openCreateFavCategoryModal() {
 function closeCreateFavCategoryModal(e) {
   const modal = document.getElementById('createFavCategoryModal');
   if (modal) modal.classList.remove('active');
-  document.body.style.overflow = '';
+  if (!document.querySelector('.modal-overlay.active')) document.body.style.overflow = '';
 }
 
 function selectFavIcon(btn, icon) {
@@ -1125,6 +1125,8 @@ function renderSidebarRepos() {
   const container = document.getElementById('dynamicRepoNavList');
   if (!container) return;
   const keys = getContentRepoKeys();
+  const reposCountBadge = document.getElementById('badge-repos-count');
+  if (reposCountBadge) reposCountBadge.innerText = String(keys.length);
   container.innerHTML = keys.map(key => {
     const m = repoMeta[key];
     const data = getRepoData(key);
@@ -1133,7 +1135,7 @@ function renderSidebarRepos() {
     const badgeStyle = m.type === 'comic' ? 'background:#10b981; color:#06080e;' : '';
     const ytDot = (m.type === 'video' && m.youtubePlaylistId) ? ' title="Đã liên kết YouTube Playlist"' : '';
     return `
-      <div class="nav-item ${isActive ? 'active' : ''}" id="nav-${escapeAttr(key)}" onclick="switchRepo('${escapeAttr(key)}')"${ytDot}>
+      <div class="nav-item ${isActive ? 'active' : ''}" id="nav-${escapeAttr(key)}" role="button" tabindex="0" data-tooltip="${escapeAttr(m.name)}" onclick="switchRepo('${escapeAttr(key)}')"${ytDot}>
         <div class="nav-item-left" style="min-width:0; flex:1;">
           <span class="nav-icon">${escapeHtml(m.icon || (m.type === 'comic' ? '📚' : '🎬'))}</span>
           <div class="nav-text-col">
@@ -1149,13 +1151,17 @@ function renderSidebarRepos() {
       </div>
     `;
   }).join('');
+  if (typeof syncRepoSubNavCollapsedUi === 'function') syncRepoSubNavCollapsedUi();
   if (typeof renderStoryHubSidebarSubNav === 'function') renderStoryHubSidebarSubNav();
   if (typeof renderCinemaRepoDropdown === 'function') renderCinemaRepoDropdown();
 }
 
 function updateNavBadges() {
   let totalAll = 0;
-  for (let key of getContentRepoKeys()) {
+  const repoKeys = getContentRepoKeys();
+  const reposCountBadge = document.getElementById('badge-repos-count');
+  if (reposCountBadge) reposCountBadge.innerText = String(repoKeys.length);
+  for (let key of repoKeys) {
     const data = getRepoData(key);
     totalAll += data.length;
     const badge = document.getElementById('badge-' + key);
@@ -1181,6 +1187,311 @@ function updateNavBadges() {
   if (expBadge) expBadge.innerText = totalAll >= 1000 ? (totalAll / 1000).toFixed(1) + 'K' : String(totalAll);
   if (typeof updateStoryHubBadge === 'function') updateStoryHubBadge();
 }
+
+// ================== DESKTOP COLLAPSIBLE GLASS SIDEBAR & FLYOUT CONTROLLER ==================
+let repoSubNavCollapsed = false;
+try { repoSubNavCollapsed = localStorage.getItem('hyu_repo_subnav_collapsed') === 'true'; } catch (e) {}
+
+function syncRepoSubNavCollapsedUi() {
+  const listEl = document.getElementById('dynamicRepoNavList');
+  const btnEl = document.getElementById('btnToggleRepoSubList');
+  const trigEl = document.getElementById('nav-repos-group');
+  if (listEl) listEl.classList.toggle('collapsed', repoSubNavCollapsed);
+  if (btnEl) {
+    btnEl.textContent = repoSubNavCollapsed ? '▸' : '▾';
+    btnEl.setAttribute('aria-expanded', String(!repoSubNavCollapsed));
+  }
+  if (trigEl) trigEl.classList.toggle('is-collapsed', repoSubNavCollapsed);
+}
+
+function toggleRepoSubNavCollapsed(forceState) {
+  if (typeof forceState !== 'boolean' && document.body.classList.contains('sidebar-collapsed') && window.innerWidth > 900) {
+    const trigEl = document.getElementById('nav-repos-group');
+    if (trigEl) {
+      showSidebarCollapsedFlyout(trigEl);
+      return;
+    }
+  }
+  repoSubNavCollapsed = typeof forceState === 'boolean' ? forceState : !repoSubNavCollapsed;
+  try { localStorage.setItem('hyu_repo_subnav_collapsed', String(repoSubNavCollapsed)); } catch (e) {}
+  syncRepoSubNavCollapsedUi();
+}
+
+let sidebarFlyoutHideTimer = null;
+let sidebarFlyoutActiveTrigger = null;
+
+function hideSidebarCollapsedFlyout(immediate = false) {
+  if (sidebarFlyoutHideTimer) {
+    clearTimeout(sidebarFlyoutHideTimer);
+    sidebarFlyoutHideTimer = null;
+  }
+  const doHide = () => {
+    const flyout = document.getElementById('sidebarCollapsedFlyout');
+    if (flyout) {
+      flyout.classList.remove('is-open', 'has-menu');
+      flyout.setAttribute('aria-hidden', 'true');
+    }
+    sidebarFlyoutActiveTrigger = null;
+  };
+  if (immediate) {
+    doHide();
+  } else {
+    sidebarFlyoutHideTimer = setTimeout(doHide, 145);
+  }
+}
+
+function buildSidebarFlyoutMenuHtml(flyoutType) {
+  if (flyoutType === 'repos') {
+    const keys = getContentRepoKeys();
+    const rows = keys.map(k => {
+      const m = repoMeta[k];
+      if (!m) return '';
+      const cnt = getRepoData(k).length;
+      const isAct = (!showOnlyFav && currentRepo === k);
+      return `
+        <button type="button" class="scf-item ${isAct ? 'active' : ''}" onclick="hideSidebarCollapsedFlyout(true); switchRepo('${escapeAttr(k)}')">
+          <span class="scf-item-left">
+            <span class="scf-item-icon">${escapeHtml(m.icon || (m.type === 'comic' ? '📚' : '🎬'))}</span>
+            <span class="scf-item-label">${escapeHtml(m.name)}</span>
+          </span>
+          <span class="scf-item-right">
+            <span class="scf-item-count">${cnt.toLocaleString('vi-VN')}</span>
+            <span class="scf-item-arrow" aria-hidden="true">›</span>
+          </span>
+        </button>
+      `;
+    }).join('');
+    return `
+      <div class="scf-menu-card">
+        <div class="scf-menu-list">
+          ${rows}
+          <button type="button" class="scf-item" onclick="hideSidebarCollapsedFlyout(true); openRepoManagerModal()">
+            <span class="scf-item-left">
+              <span class="scf-item-icon">＋</span>
+              <span class="scf-item-label">Tạo kho mới</span>
+            </span>
+            <span class="scf-item-right">
+              <span class="scf-item-arrow" aria-hidden="true">›</span>
+            </span>
+          </button>
+        </div>
+      </div>
+    `;
+  }
+  if (flyoutType === 'stories') {
+    const videoKeys = getContentRepoKeys().filter(k => repoMeta[k] && repoMeta[k].type === 'video');
+    const fullCatalog = (window.HyuAiScanner && typeof getAllVideoEntriesForStoryHub === 'function')
+      ? window.HyuAiScanner.buildAggregatedStoryCatalog(getAllVideoEntriesForStoryHub(), ytVideoDetailCache)
+      : [];
+    const counts = (typeof getPerRepoStoryCounts === 'function') ? getPerRepoStoryCounts(fullCatalog) : {};
+    const isAllActive = (!showOnlyFav && currentRepo === 'story_hub' && (!storyHubRepoFilter || storyHubRepoFilter === 'all'));
+    const rows = videoKeys.map(k => {
+      const m = repoMeta[k];
+      const cnt = counts[k] || 0;
+      const isAct = (!showOnlyFav && currentRepo === 'story_hub' && storyHubRepoFilter === k);
+      return `
+        <button type="button" class="scf-item ${isAct ? 'active' : ''}" onclick="hideSidebarCollapsedFlyout(true); openStoryHubForRepo('${escapeAttr(k)}')">
+          <span class="scf-item-left">
+            <span class="scf-item-icon">${escapeHtml(m.icon || '📂')}</span>
+            <span class="scf-item-label">${escapeHtml(m.name)}</span>
+          </span>
+          <span class="scf-item-right">
+            <span class="scf-item-count">${cnt}</span>
+            <span class="scf-item-arrow" aria-hidden="true">›</span>
+          </span>
+        </button>
+      `;
+    }).join('');
+    return `
+      <div class="scf-menu-card">
+        <div class="scf-menu-list">
+          <button type="button" class="scf-item ${isAllActive ? 'active' : ''}" onclick="hideSidebarCollapsedFlyout(true); openStoryHubForRepo('all')">
+            <span class="scf-item-left">
+              <span class="scf-item-icon">📖</span>
+              <span class="scf-item-label">Tất cả kho truyện</span>
+            </span>
+            <span class="scf-item-right">
+              <span class="scf-item-count">${fullCatalog.length}</span>
+              <span class="scf-item-arrow" aria-hidden="true">›</span>
+            </span>
+          </button>
+          ${rows}
+        </div>
+      </div>
+    `;
+  }
+  return '';
+}
+
+function showSidebarCollapsedFlyout(trigger) {
+  if (!trigger || !document.body.classList.contains('sidebar-collapsed') || window.innerWidth <= 900) {
+    hideSidebarCollapsedFlyout(true);
+    return;
+  }
+  const flyout = document.getElementById('sidebarCollapsedFlyout');
+  if (!flyout) return;
+  if (sidebarFlyoutHideTimer) {
+    clearTimeout(sidebarFlyoutHideTimer);
+    sidebarFlyoutHideTimer = null;
+  }
+
+  const label = (
+    trigger.getAttribute('data-tooltip') ||
+    trigger.querySelector('.nav-name')?.textContent?.trim() ||
+    trigger.getAttribute('title') ||
+    ''
+  ).trim();
+  const flyoutType = trigger.getAttribute('data-flyout') || '';
+  if (!label && !flyoutType) {
+    hideSidebarCollapsedFlyout(true);
+    return;
+  }
+
+  sidebarFlyoutActiveTrigger = trigger;
+  const menuHtml = flyoutType ? buildSidebarFlyoutMenuHtml(flyoutType) : '';
+  flyout.innerHTML = `
+    <div class="scf-title-pill">${escapeHtml(label)}</div>
+    ${menuHtml}
+  `;
+
+  const rect = trigger.getBoundingClientRect();
+  flyout.style.left = `${Math.round(rect.right + 12)}px`;
+  flyout.classList.toggle('has-menu', Boolean(menuHtml));
+  flyout.classList.add('is-open');
+  flyout.setAttribute('aria-hidden', 'false');
+
+  const flyHeight = flyout.offsetHeight || 40;
+  const maxTop = Math.max(12, window.innerHeight - flyHeight - 14);
+  const idealTop = menuHtml ? (rect.top - 4) : (rect.top + (rect.height - flyHeight) / 2);
+  flyout.style.top = `${Math.round(Math.max(12, Math.min(idealTop, maxTop)))}px`;
+}
+
+function toggleDesktopSidebarCollapse(forceCollapsed) {
+  if (window.innerWidth <= 900) {
+    document.body.classList.remove('sidebar-collapsed');
+    hideSidebarCollapsedFlyout(true);
+    return false;
+  }
+  const next = typeof forceCollapsed === 'boolean'
+    ? forceCollapsed
+    : !document.body.classList.contains('sidebar-collapsed');
+  document.body.classList.toggle('sidebar-collapsed', next);
+  try { localStorage.setItem('hyu_sidebar_collapsed', next ? '1' : '0'); } catch (e) {}
+  const btn = document.getElementById('btnToggleDesktopSidebar');
+  if (btn) {
+    btn.setAttribute('aria-expanded', String(!next));
+    btn.setAttribute('aria-label', next ? 'Mở rộng sidebar' : 'Thu gọn sidebar');
+  }
+  hideSidebarCollapsedFlyout(true);
+  if (window.HyuScrollCraft && typeof window.HyuScrollCraft.refresh === 'function') {
+    setTimeout(() => window.HyuScrollCraft.refresh(), 260);
+  }
+  return next;
+}
+
+function restoreDesktopSidebarCollapseState() {
+  const btn = document.getElementById('btnToggleDesktopSidebar');
+  if (window.innerWidth <= 900) {
+    document.body.classList.remove('sidebar-collapsed');
+    hideSidebarCollapsedFlyout(true);
+    if (btn) btn.setAttribute('aria-expanded', 'true');
+    return;
+  }
+  let saved = false;
+  try { saved = localStorage.getItem('hyu_sidebar_collapsed') === '1'; } catch (e) {}
+  document.body.classList.toggle('sidebar-collapsed', saved);
+  if (btn) {
+    btn.setAttribute('aria-expanded', String(!saved));
+    btn.setAttribute('aria-label', saved ? 'Mở rộng sidebar' : 'Thu gọn sidebar');
+  }
+}
+
+let desktopSidebarFlyoutBound = false;
+function initDesktopSidebarCollapseAndFlyout() {
+  restoreDesktopSidebarCollapseState();
+  syncRepoSubNavCollapsedUi();
+  if (desktopSidebarFlyoutBound) return;
+  desktopSidebarFlyoutBound = true;
+
+  const sidebar = document.getElementById('mainSidebar');
+  const flyout = document.getElementById('sidebarCollapsedFlyout');
+  const navScroll = sidebar ? sidebar.querySelector('.nav-scrollable') : null;
+
+  if (sidebar) {
+    sidebar.addEventListener('mouseover', (e) => {
+      if (!document.body.classList.contains('sidebar-collapsed') || window.innerWidth <= 900) return;
+      const trig = e.target.closest('.nav-item, .sidebar-upload-card');
+      if (!trig || !sidebar.contains(trig)) return;
+      if (trig === sidebarFlyoutActiveTrigger && flyout && flyout.classList.contains('is-open')) {
+        if (sidebarFlyoutHideTimer) { clearTimeout(sidebarFlyoutHideTimer); sidebarFlyoutHideTimer = null; }
+        return;
+      }
+      showSidebarCollapsedFlyout(trig);
+    });
+
+    sidebar.addEventListener('focusin', (e) => {
+      if (!document.body.classList.contains('sidebar-collapsed') || window.innerWidth <= 900) return;
+      const trig = e.target.closest('.nav-item, .sidebar-upload-card');
+      if (trig && sidebar.contains(trig)) showSidebarCollapsedFlyout(trig);
+    });
+
+    sidebar.addEventListener('mouseleave', () => {
+      if (!document.body.classList.contains('sidebar-collapsed')) return;
+      hideSidebarCollapsedFlyout(false);
+    });
+
+    sidebar.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const item = e.target.closest('.nav-item[role="button"], .story-subnav-item[role="button"]');
+      if (!item || !sidebar.contains(item) || e.target.closest('button')) return;
+      e.preventDefault();
+      item.click();
+    });
+
+    sidebar.addEventListener('click', (e) => {
+      if (!document.body.classList.contains('sidebar-collapsed')) return;
+      const trig = e.target.closest('.nav-item, .sidebar-upload-card');
+      if (trig && !trig.getAttribute('data-flyout')) {
+        hideSidebarCollapsedFlyout(true);
+      }
+    });
+  }
+
+  if (flyout) {
+    flyout.addEventListener('mouseenter', () => {
+      if (sidebarFlyoutHideTimer) {
+        clearTimeout(sidebarFlyoutHideTimer);
+        sidebarFlyoutHideTimer = null;
+      }
+    });
+    flyout.addEventListener('mouseleave', () => {
+      hideSidebarCollapsedFlyout(false);
+    });
+  }
+
+  if (navScroll) {
+    navScroll.addEventListener('scroll', () => hideSidebarCollapsedFlyout(true), { passive: true });
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') hideSidebarCollapsedFlyout(true);
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!flyout || !flyout.classList.contains('is-open')) return;
+    if (flyout.contains(e.target) || (sidebar && sidebar.contains(e.target))) return;
+    hideSidebarCollapsedFlyout(true);
+  });
+
+  window.addEventListener('resize', () => {
+    restoreDesktopSidebarCollapseState();
+    hideSidebarCollapsedFlyout(true);
+  }, { passive: true });
+}
+
+window.toggleDesktopSidebarCollapse = toggleDesktopSidebarCollapse;
+window.toggleRepoSubNavCollapsed = toggleRepoSubNavCollapsed;
+window.hideSidebarCollapsedFlyout = hideSidebarCollapsedFlyout;
 
 // ================== CINEMA HEADER REPO DROPDOWN & NAV SYNC ==================
 function renderCinemaRepoDropdown() {
@@ -1631,8 +1942,25 @@ function renderHomePage() {
   const activeIdx = (window._cinemaHeroIndex >= 0 && window._cinemaHeroIndex < heroSlides.length) ? window._cinemaHeroIndex : 0;
   window._cinemaHeroIndex = activeIdx;
 
+  const heroCloudHorizonHtml = `
+    <div class="sc-cloud-horizon" aria-hidden="true">
+      <svg class="sc-cloud-horizon-svg" viewBox="0 0 1440 120" preserveAspectRatio="none" fill="none">
+        <path d="M0 90 C95 54, 185 60, 268 82 C332 42, 438 36, 520 72 C602 30, 725 26, 812 68 C895 38, 1010 40, 1094 76 C1176 46, 1295 44, 1385 78 L1440 88 L1440 120 L0 120 Z" fill="var(--sc-cloud-back)"/>
+        <path d="M0 102 C115 68, 224 74, 316 94 C412 56, 540 52, 636 88 C738 50, 868 52, 962 90 C1060 60, 1188 58, 1296 92 C1356 78, 1404 80, 1440 92 L1440 120 L0 120 Z" fill="var(--sc-cloud-mid)"/>
+        <path d="M0 112 C160 94, 320 98, 480 110 C640 96, 820 94, 980 108 C1140 96, 1300 98, 1440 110 L1440 120 L0 120 Z" fill="var(--sc-cloud-front)" opacity="0.88"/>
+      </svg>
+    </div>
+    <svg class="cotton-cat-corner sc-hero-cat" style="top:auto; bottom:14px; right:26px;" width="40" height="29" viewBox="0 0 44 32" fill="none" aria-hidden="true">
+      <path d="M8 26c-3.5 0-6-2.3-6-5.5 0-2.8 2-5 4.8-5.4.9-4.1 4.4-7.1 8.8-7.1 2.7 0 5 1.1 6.7 3 1.1-.5 2.3-.7 3.6-.7 4.5 0 8.1 3.3 8.6 7.6 2.3.7 3.9 2.6 3.9 5 0 2.9-2.3 5.1-5.3 5.1H8z" fill="var(--cotton-cloud-shade, #C9E2FF)" opacity="0.55"/>
+      <path d="M15 22c0-3.6 3-6.5 6.8-6.5s6.8 2.9 6.8 6.5v4H15v-4z" fill="var(--cotton-cloud-fill, #F5FAFF)" stroke="var(--accent-primary, #5EA8FF)" stroke-width="1.2"/>
+      <path d="M16 17l1.4-4 3 2.5M27.6 17l-1.4-4-3 2.5" stroke="var(--accent-primary, #5EA8FF)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="19.6" cy="21" r="1.2" fill="#163366"/><circle cx="24" cy="21" r="1.2" fill="#163366"/>
+      <path class="cotton-sparkle" d="M36 5l1 2.3 2.3 1-2.3 1-1 2.3-1-2.3-2.3-1 2.3-1 1-2.3z" fill="var(--accent-primary, #7CC4FF)"/>
+    </svg>
+  `;
+
   const heroSectionHtml = heroSlides.length > 0 ? `
-    <section class="cinema-hero" id="cinemaHeroCarousel" onmouseenter="window._cinemaHeroPaused=true" onmouseleave="window._cinemaHeroPaused=false">
+    <section class="cinema-hero" id="cinemaHeroCarousel" data-sc-act="hero-depth" data-sc-label="Mở màn" onmouseenter="window._cinemaHeroPaused=true" onmouseleave="window._cinemaHeroPaused=false">
       ${heroSlides.map((slide, i) => {
         const isAct = i === activeIdx;
         const isFav = slide.kind === 'comic'
@@ -1688,14 +2016,15 @@ function renderHomePage() {
           `).join('')}
         </div>
       </div>
+      ${heroCloudHorizonHtml}
     </section>
   ` : `
-    <section class="cinema-hero is-empty" id="cinemaHeroCarousel">
+    <section class="cinema-hero is-empty" id="cinemaHeroCarousel" data-sc-act="hero-depth" data-sc-label="Mở màn">
       <div class="cinema-hero-slide is-active" data-slide-idx="0" aria-hidden="false">
         <div class="cinema-hero-bg"></div>
         <div class="cinema-hero-inner">
           <div class="cinema-hero-copy">
-            <div class="cinema-hero-eyebrow"><strong>HYU</strong><span>|</span><span>Celestial Frosted Cinema</span></div>
+            <div class="cinema-hero-eyebrow"><strong>HYU</strong><span>|</span><span>Cotton Cloud Cinema</span></div>
             <h1 class="cinema-hero-title">Hyu Multiverse — Rạp Chiếu Cá Nhân</h1>
             <p class="cinema-hero-desc">Đang nạp dữ liệu kho giải trí của bạn hoặc kết nối YouTube để tự động đồng bộ toàn bộ danh sách phát &amp; truyện tranh.</p>
             <div class="cinema-hero-actions">
@@ -1705,6 +2034,7 @@ function renderHomePage() {
           </div>
         </div>
       </div>
+      ${heroCloudHorizonHtml}
     </section>
   `;
 
@@ -1738,7 +2068,7 @@ function renderHomePage() {
   }).join('');
 
   const topicsSectionHtml = `
-    <section class="cinema-topics" id="portalGatewaysSection">
+    <section class="cinema-topics" id="portalGatewaysSection" data-sc-act="reveal" data-sc-label="Kho nội dung">
       <div class="cinema-topics-head">
         <h2>Kho nội dung của bạn</h2>
         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
@@ -1767,7 +2097,7 @@ function renderHomePage() {
   const firstVideoRepoKey = videoRepoKeys.find(k => (repoCounts[k] || 0) > 0) || videoRepoKeys[0] || 'home';
   const top10Videos = allVideos.slice(0, 10);
   const top10SectionHtml = top10Videos.length > 0 ? `
-    <section class="cinema-shelf cinema-shelf--top">
+    <section class="cinema-shelf cinema-shelf--top" data-sc-act="pan" data-sc-pan-dir="-1" data-sc-label="Top 10">
       <div class="cinema-shelf-head">
         <div class="cinema-shelf-title-wrap">
           <h2>Top 10 Siêu Phẩm Nổi Bật Nhất</h2>
@@ -1870,7 +2200,7 @@ function renderHomePage() {
   }
 
   const bingeSectionHtml = bingePool.length > 0 ? `
-    <section class="cinema-shelf cinema-shelf--poster">
+    <section class="cinema-shelf cinema-shelf--poster" data-sc-act="reveal" data-sc-label="Mới cập nhật">
       <div class="cinema-shelf-head">
         <div class="cinema-shelf-title-wrap">
           <h2>Mới Cập Nhật &amp; Cày Xuyên Đêm</h2>
@@ -1958,7 +2288,7 @@ function renderHomePage() {
 
   const firstComicRepoKey = repoKeys.find(k => repoMeta[k] && repoMeta[k].type === 'comic') || '';
   const comicsSectionHtml = posterEntries.length > 0 ? `
-    <section class="cinema-shelf cinema-shelf--comics">
+    <section class="cinema-shelf cinema-shelf--comics" data-sc-act="pan" data-sc-pan-dir="1" data-sc-label="Truyện tranh">
       <div class="cinema-shelf-head">
         <div class="cinema-shelf-title-wrap">
           <h2>Tủ Truyện Tranh &amp; Truyện AI Xác Thực</h2>
@@ -1996,7 +2326,7 @@ function renderHomePage() {
     .sort((a, b) => (repoCounts[b] || 0) - (repoCounts[a] || 0))
     .slice(0, 2);
 
-  const perRepoShelvesHtml = topVideoRepos.map(rKey => {
+  const perRepoShelvesHtml = topVideoRepos.map((rKey, rIdx) => {
     const m = repoMeta[rKey];
     const items = getRepoData(rKey).slice(0, 12).map(v => ({
       ...v,
@@ -2005,8 +2335,11 @@ function renderHomePage() {
       _repoIcon: m.icon || '🎬'
     }));
     if (items.length === 0) return '';
+    const scAttrs = rIdx % 2 === 0
+      ? `data-sc-act="reveal" data-sc-label="${escapeAttr(m.name)}"`
+      : `data-sc-act="pan" data-sc-pan-dir="-1" data-sc-label="${escapeAttr(m.name)}"`;
     return `
-      <section class="cinema-shelf cinema-shelf--repo">
+      <section class="cinema-shelf cinema-shelf--repo" ${scAttrs}>
         <div class="cinema-shelf-head">
           <div class="cinema-shelf-title-wrap">
             <h2>${escapeHtml(m.icon || '🎬')} ${escapeHtml(m.name)}</h2>
@@ -2046,7 +2379,7 @@ function renderHomePage() {
     `).join('');
 
   const zenithDashboardHtml = `
-    <section class="zenith-dash-card" id="zenithDashboardCard">
+    <section class="zenith-dash-card" id="zenithDashboardCard" data-sc-act="reveal" data-sc-label="Thống kê">
       <div class="zenith-dash-left">
         <div class="zenith-ring-wrap" onclick="openAiScannerModal()" title="Bấm để mở AI Quét Tên Truyện">
           <svg class="zenith-ring-svg" viewBox="0 0 112 112" aria-hidden="true">
@@ -2129,6 +2462,9 @@ function renderHomePage() {
     if (heroSlides[activeIdx] && heroSlides[activeIdx].backdropUrl) {
       window.HyuFX.setAmbientArtwork(heroSlides[activeIdx].backdropUrl);
     }
+  }
+  if (window.HyuScrollCraft && typeof window.HyuScrollCraft.refresh === 'function') {
+    window.HyuScrollCraft.refresh();
   }
   updateDiscordTopbar();
 }
@@ -2307,7 +2643,7 @@ function renderMagicDockGeometry(cx) {
   const safeCx = W > 48 ? Math.max(24, Math.min(W - 24, cx)) : (W / 2);
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   const R = Math.min(20, H / 2, W / 4);
-  const NW = Math.min(34, Math.max(12, W / 6));
+  const NW = Math.min(32, Math.max(12, W / 7.5));
   const D = Math.min(30, Math.max(10, H - 6));
   const xL = Math.max(10, safeCx - NW);
   const xR = Math.min(W - 10, safeCx + NW);
@@ -2559,7 +2895,7 @@ function openMobileRepoPicker(highlightType = 'video') {
   };
 
   body.innerHTML = `
-    <div style="font-family:'Plus Jakarta Sans',sans-serif; font-size:1.12rem; font-weight:800; color:var(--ink-primary); margin-bottom:4px; padding-right:28px;">
+    <div style="font-family:var(--font-display); font-size:1.12rem; font-weight:800; color:var(--ink-primary); margin-bottom:4px; padding-right:28px;">
       📂 Chọn Nhanh Kho Nội Dung
     </div>
     <div style="font-size:0.78rem; color:var(--dc-text-muted); margin-bottom:12px;">
@@ -2583,12 +2919,16 @@ function openMobileRepoPicker(highlightType = 'video') {
     </div>
   `;
   ov.classList.add('active');
+  document.body.style.overflow = 'hidden';
 }
 
 function closeMobileRepoPicker(event) {
   if (event && event.target !== event.currentTarget) return;
   const ov = document.getElementById('mobileRepoPickerOverlay');
   if (ov) ov.classList.remove('active');
+  if (!document.querySelector('.modal-overlay.active')) {
+    document.body.style.overflow = '';
+  }
 }
 
 function switchGuildShortcut(mode) {
@@ -2754,7 +3094,7 @@ function switchRepo(repoKey) {
   } else {
     if (heroBanner) heroBanner.style.display = 'flex';
     if (statsContainer) statsContainer.style.display = 'flex';
-    if (controlHub) controlHub.style.display = 'block';
+    if (controlHub) controlHub.style.display = 'flex';
     if (statusLine) statusLine.style.display = 'flex';
     setupRepoControls();
     renderCurrentRepo();
@@ -3153,6 +3493,7 @@ function renderCurrentRepo() {
           <div style="display:flex; align-items:center; gap:5px;">
             ${isUnsyncedYt ? `<button type="button" class="yt-push-mini-btn" title="Đẩy video này lên Playlist YouTube ngay" onclick="pushSingleUnsyncedVideoToYouTube(event, '${escapeAttr(v.vid_id)}', '${escapeAttr(targetRepoKey)}')">📤 Đẩy YT</button>` : ''}
             <a href="${escapeAttr(safeLink)}" target="_blank" rel="noopener noreferrer" class="yt-button" onclick="event.stopPropagation()">▶ YouTube</a>
+            <span class="card-go-icon" aria-hidden="true"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6l6 6-6 6"/></svg></span>
           </div>
         </div>
       </div>
@@ -3185,7 +3526,7 @@ function renderCurrentRepo() {
           : `<span class="comic-status-pill ${isCompleted ? 'completed' : ''}">${escapeHtml(c.status || 'Đang tiến hành')}</span>`
         }
         ${!bulkDeleteMode ? `<button class="card-del-btn" title="Xóa truyện này khỏi kho" onclick="deleteSingleItem(event, '${escapeAttr(c.id)}', '${escapeAttr(targetRepoKey)}')">🗑️</button>` : ''}
-        <button class="fav-btn ${isFav ? 'is-fav' : ''}" style="top:10px; right:10px;" title="Lưu yêu thích vào kho này" onclick="toggleFavComic(event, '${escapeAttr(c.id)}', '${escapeAttr(targetRepoKey)}')">
+        <button class="fav-btn ${isFav ? 'is-fav' : ''}" title="Lưu yêu thích vào kho này" onclick="toggleFavComic(event, '${escapeAttr(c.id)}', '${escapeAttr(targetRepoKey)}')">
           ${isFav ? '❤️' : '🤍'}
         </button>
         <span class="comic-chap-badge">📖 ${(c.chapters || 0).toLocaleString()} chap</span>
@@ -3200,8 +3541,11 @@ function renderCurrentRepo() {
         <h3 class="comic-title">${escapeHtml(c.title)}</h3>
         <div class="comic-genres-pills">${genresHtml}</div>
         <div class="comic-footer">
-          <span style="font-size:0.75rem; color:var(--text-muted);">${bulkDeleteMode ? (isSelectedDel ? '✅ Đã chọn xóa' : '☐ Bấm chọn') : escapeHtml(c.author || 'Tác giả')}</span>
-          <a href="${escapeAttr(safeReadUrl)}" target="_blank" rel="noopener noreferrer" class="btn-read-now" onclick="event.stopPropagation()">Đọc ngay</a>
+          <span style="font-size:0.75rem; color:var(--text-muted); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${bulkDeleteMode ? (isSelectedDel ? '✅ Đã chọn xóa' : '☐ Bấm chọn') : escapeHtml(c.author || 'Tác giả')}</span>
+          <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+            <a href="${escapeAttr(safeReadUrl)}" target="_blank" rel="noopener noreferrer" class="btn-read-now" onclick="event.stopPropagation()">Đọc ngay</a>
+            <span class="card-go-icon" aria-hidden="true"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6l6 6-6 6"/></svg></span>
+          </div>
         </div>
       </div>
     `;
@@ -3254,6 +3598,7 @@ function renderCurrentRepo() {
         window.__repoRenderObserver = null;
       }
       renderInRepoGroupedStories(filtered, displayArea, rankMap, activeFavScope);
+      if (window.HyuScrollCraft && typeof window.HyuScrollCraft.refresh === 'function') window.HyuScrollCraft.refresh();
       if (typeof updateDiscordTopbar === 'function') updateDiscordTopbar();
       return;
     } else if (currentView === 'grid') {
@@ -3346,6 +3691,9 @@ function renderCurrentRepo() {
     }
   }
 
+  if (window.HyuScrollCraft && typeof window.HyuScrollCraft.refresh === 'function') {
+    window.HyuScrollCraft.refresh();
+  }
   if (typeof updateDiscordTopbar === 'function') updateDiscordTopbar();
 }
 
@@ -3478,41 +3826,47 @@ function renderModalStoryCardDom() {
     pushAlt(al.native);
   }
 
-  const videoLinksHtml = (st.videoLinks || []).length > 0
+  const safeVideoLinks = (st.videoLinks || []).filter(lk => safeHttpUrl(lk && lk.url, '') !== '');
+  const videoLinksHtml = safeVideoLinks.length > 0
     ? `
       <div class="modal-story-links-block">
         <div class="modal-story-links-label">🔗 Link truyện từ video (đã lọc sạch link rác)</div>
         <div class="modal-story-links-row">
-          ${st.videoLinks.map(lk => `
-            <a href="${escapeAttr(lk.url)}" target="_blank" rel="noopener noreferrer" class="modal-story-link-pill is-direct" title="${escapeAttr(lk.url)}">
+          ${safeVideoLinks.map(lk => {
+            const cleanUrl = safeHttpUrl(lk.url, '#');
+            return `
+            <a href="${escapeAttr(cleanUrl)}" target="_blank" rel="noopener noreferrer" class="modal-story-link-pill is-direct" title="${escapeAttr(cleanUrl)}">
               <span>${lk.isManual ? '📌' : '🔗'} ${escapeHtml(lk.domain)}</span>
               <span class="modal-story-link-sub">(${escapeHtml(lk.source.replace(/^[^\w\p{L}]+/u, ''))})</span>
               <span>↗</span>
             </a>
-          `).join('')}
+          `;
+          }).join('')}
         </div>
       </div>
     `
     : '';
 
   const aniListPills = [];
-  if (al && al.siteUrl) {
+  if (al && safeHttpUrl(al.siteUrl, '')) {
     aniListPills.push(`
-      <a href="${escapeAttr(al.siteUrl)}" target="_blank" rel="noopener noreferrer" class="modal-story-link-pill is-anilist">
+      <a href="${escapeAttr(safeHttpUrl(al.siteUrl, '#'))}" target="_blank" rel="noopener noreferrer" class="modal-story-link-pill is-anilist">
         <span>📘 AniList</span><span>↗</span>
       </a>
     `);
     (al.externalLinks || []).forEach(ext => {
+      const extUrl = safeHttpUrl(ext && ext.url, '');
+      if (!extUrl) return;
       aniListPills.push(`
-        <a href="${escapeAttr(ext.url)}" target="_blank" rel="noopener noreferrer" class="modal-story-link-pill is-anilist">
+        <a href="${escapeAttr(extUrl)}" target="_blank" rel="noopener noreferrer" class="modal-story-link-pill is-anilist">
           <span>🌐 ${escapeHtml(ext.site)}</span><span>↗</span>
         </a>
       `);
     });
   }
 
-  const searchPills = (st.searchLinks || []).map(sl => `
-    <a href="${escapeAttr(sl.url)}" target="_blank" rel="noopener noreferrer" class="modal-story-link-pill">
+  const searchPills = (st.searchLinks || []).filter(sl => safeHttpUrl(sl && sl.url, '') !== '').map(sl => `
+    <a href="${escapeAttr(safeHttpUrl(sl.url, '#'))}" target="_blank" rel="noopener noreferrer" class="modal-story-link-pill">
       <span>${sl.icon} ${escapeHtml(sl.label)}</span><span>↗</span>
     </a>
   `);
@@ -3542,7 +3896,7 @@ function renderModalStoryCardDom() {
   }
 
   const scanningBannerHtml = modalAiScanningMode
-    ? `<div class="ai-evidence-line" style="border-left-color:#f0b232; color:#fde68a;">⏳ AI Gemini đang phân tích ${modalAiScanningMode === 'video' ? 'hình ảnh &amp; giọng đọc trực tiếp từ video YouTube' : 'mô tả &amp; bình luận nổi bật'}...</div>`
+    ? `<div class="ai-evidence-line" style="border-left-color:var(--accent-amber); color:var(--accent-amber);">⏳ AI Gemini đang phân tích ${modalAiScanningMode === 'video' ? 'hình ảnh &amp; giọng đọc trực tiếp từ video YouTube' : 'mô tả &amp; bình luận nổi bật'}...</div>`
     : (st.evidence ? `<div class="ai-evidence-line">💡 ${escapeHtml(st.evidence)}</div>` : '');
 
   // Related videos covering the SAME story across all saved repos!
@@ -3695,7 +4049,12 @@ function toggleModalStoryEditForm(forceState) {
 function saveModalStoryOverride() {
   if (!currentVideoObj || !currentVideoObj.vid_id || !window.HyuStoryExtractor) return;
   const titleVal = (document.getElementById('modalStoryEditTitle')?.value || '').trim();
-  const linkVal = (document.getElementById('modalStoryEditLink')?.value || '').trim();
+  const rawLinkVal = (document.getElementById('modalStoryEditLink')?.value || '').trim();
+  const linkVal = rawLinkVal ? safeHttpUrl(rawLinkVal, '') : '';
+  if (rawLinkVal && !linkVal) {
+    showToast('⚠️ Link truyện chỉ chấp nhận đường dẫn http:// hoặc https://', '⚠️');
+    return;
+  }
   window.HyuStoryExtractor.setManualOverride(currentVideoObj.vid_id, { title: titleVal, link: linkVal });
   persistVideoStoryOverrideToCloud(currentVideoObj.vid_id, window.HyuStoryExtractor.getManualOverride(currentVideoObj.vid_id));
   modalStoryEditOpen = false;
@@ -3775,8 +4134,8 @@ function openVideoModal(video, rank) {
     renderVideoModalChannelCard(video.channel || 'Kênh mới', video.channelId || '');
   }
 
-  document.getElementById('modalHeroImg').src = video.thumb_high || video.thumb;
-  document.getElementById('modalYtLink').href = video.link;
+  document.getElementById('modalHeroImg').src = safeHttpUrl(video.thumb_high || video.thumb, '');
+  document.getElementById('modalYtLink').href = safeHttpUrl(video.link, '#');
 
   document.getElementById('modalHeroBox').style.display = 'block';
   document.getElementById('modalPlayerBox').style.display = 'none';
@@ -3864,7 +4223,7 @@ function closeVideoModal(e) {
   isLoadingAllComments = false;
   disconnectModalCommentsObserver();
   document.getElementById('modalVideoOverlay').classList.remove('active');
-  document.body.style.overflow = '';
+  if (!document.querySelector('.modal-overlay.active')) document.body.style.overflow = '';
   document.getElementById('modalIframe').src = '';
 }
 
@@ -4240,7 +4599,7 @@ async function loadVideoCommentsPage(vidId, sessionId, isFirstPage = false) {
       renderCommentsFooter();
       return false;
     }
-    statusEl.innerHTML = `<span style="color:#fca5a5;">⚠️ Không tải được bình luận: ${escapeHtml(err && err.message || 'Lỗi mạng')}</span>`;
+    statusEl.innerHTML = `<span style="color:var(--accent-danger);">⚠️ Không tải được bình luận: ${escapeHtml(err && err.message || 'Lỗi mạng')}</span>`;
     renderCommentsFooter();
     return false;
   }
@@ -4634,7 +4993,7 @@ function openComicModal(comic) {
 
 function closeComicModal(e) {
   document.getElementById('modalComicOverlay').classList.remove('active');
-  document.body.style.overflow = '';
+  if (!document.querySelector('.modal-overlay.active')) document.body.style.overflow = '';
 }
 
 function toggleFavoriteComicCurrent() {
@@ -4756,7 +5115,7 @@ function toggleOnlyFavorites() {
 
     if (heroBanner) heroBanner.style.display = 'none';
     if (statsContainer) statsContainer.style.display = 'none';
-    if (controlHub) controlHub.style.display = 'block';
+    if (controlHub) controlHub.style.display = 'flex';
     if (statusLine) statusLine.style.display = 'flex';
   } else {
     const repoNav = document.getElementById('nav-' + currentRepo);
@@ -4773,7 +5132,7 @@ function toggleOnlyFavorites() {
     } else {
       if (heroBanner) heroBanner.style.display = 'flex';
       if (statsContainer) statsContainer.style.display = 'flex';
-      if (controlHub) controlHub.style.display = 'block';
+      if (controlHub) controlHub.style.display = 'flex';
       if (statusLine) statusLine.style.display = 'flex';
     }
   }
@@ -4919,7 +5278,7 @@ function openRepoManagerModal(editKey = null) {
 function closeRepoManagerModal(e) {
   const modal = document.getElementById('repoManagerModal');
   if (modal) modal.classList.remove('active');
-  document.body.style.overflow = '';
+  if (!document.querySelector('.modal-overlay.active')) document.body.style.overflow = '';
 }
 
 function selectRepoManagerType(type) {
@@ -5143,7 +5502,7 @@ function openDeleteReposModal() {
 function closeDeleteReposModal(e) {
   const modal = document.getElementById('deleteReposModal');
   if (modal) modal.classList.remove('active');
-  document.body.style.overflow = '';
+  if (!document.querySelector('.modal-overlay.active')) document.body.style.overflow = '';
 }
 
 function renderDeleteReposModalList() {
@@ -5539,7 +5898,7 @@ function updateSidebarAccountCard() {
       } else {
         ytBadge.innerText = 'LOGIN';
         ytBadge.style.background = 'rgba(239,68,68,0.2)';
-        ytBadge.style.color = '#fca5a5';
+        ytBadge.style.color = 'var(--accent-danger)';
         ytBadge.style.borderColor = 'rgba(239,68,68,0.4)';
       }
     }
@@ -5584,7 +5943,7 @@ function renderYouTubeAuthUI() {
     <div class="yt-apikey-card" style="margin-top:12px;">
       <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
         <strong style="color:var(--ink-primary); font-size:0.84rem;">🔑 Khóa YouTube API Vĩnh Viễn (0 lần đăng nhập cho Mô tả, Bình luận &amp; Playlist Công Khai)</strong>
-        <span style="font-size:0.74rem; font-weight:700; color:${ytPublicApiKey ? '#34d399' : '#fbbf24'};">
+        <span style="font-size:0.74rem; font-weight:700; color:${ytPublicApiKey ? 'var(--accent-emerald)' : 'var(--accent-amber)'};">
           ${ytPublicApiKey ? '● Đã cài vĩnh viễn' : '○ Chưa cài'}
         </span>
       </div>
@@ -5601,7 +5960,7 @@ function renderYouTubeAuthUI() {
     card.innerHTML = `
       <div style="display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;">
         <div style="flex:1; min-width:240px;">
-          <div style="font-family:'Plus Jakarta Sans',sans-serif; font-size:1.05rem; font-weight:800; color:var(--ink-primary); margin-bottom:4px;">
+          <div style="font-family:var(--font-display); font-size:1.05rem; font-weight:800; color:var(--ink-primary); margin-bottom:4px;">
             🔐 Đăng Nhập Tài Khoản YouTube (Google)
           </div>
           <div style="font-size:0.83rem; color:var(--text-secondary); line-height:1.5;">
@@ -5613,7 +5972,7 @@ function renderYouTubeAuthUI() {
             ${googleLogoSvg}
             <span>Đăng Nhập Bằng Google</span>
           </button>
-          <button type="button" onclick="toggleYtSetupGuide()" style="background:none; border:none; color:#fbbf24; font-size:0.76rem; font-weight:700; cursor:pointer; text-decoration:underline;">
+          <button type="button" onclick="toggleYtSetupGuide()" style="background:none; border:none; color:var(--accent-amber); font-size:0.76rem; font-weight:700; cursor:pointer; text-decoration:underline;">
             ⚙️ Xem hướng dẫn bật Google/YouTube API (1 lần)
           </button>
         </div>
@@ -5646,7 +6005,7 @@ function renderYouTubeAuthUI() {
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
         ${!tokenOk && !bridgeReady ? `<button type="button" class="btn-google-signin" style="padding:8px 14px; font-size:0.8rem;" onclick="signInWithGoogleYouTube(false)">${googleLogoSvg} <span>Kết Nối Lại YouTube</span></button>` : ''}
         <button type="button" class="btn-action-hero" style="padding:7px 12px; font-size:0.78rem;" onclick="toggleYtSetupGuide()">⚙️ Cấu hình</button>
-        <button type="button" class="btn-action-hero" style="padding:7px 12px; font-size:0.78rem; border-color:rgba(239,68,68,0.35); color:#fca5a5;" onclick="signOutGoogleYouTube()">Đăng xuất</button>
+        <button type="button" class="btn-action-hero" style="padding:7px 12px; font-size:0.78rem; border-color:rgba(239,68,68,0.35); color:var(--accent-danger);" onclick="signOutGoogleYouTube()">Đăng xuất</button>
       </div>
     </div>
     ${bridgePromoHtml}
@@ -5667,7 +6026,7 @@ function renderYtBridgeTab() {
     ? `
       <div class="yt-bridge-queue-card" id="ytBridgeQueueCard">
         <div>
-          <strong style="color:#fde68a; font-size:0.85rem;">📥 Hàng Đợi Chờ Đẩy Lên YouTube (${queue.length} video)</strong>
+          <strong style="color:var(--accent-amber); font-size:0.85rem;">📥 Hàng Đợi Chờ Đẩy Lên YouTube (${queue.length} video)</strong>
           <div style="font-size:0.76rem; color:var(--text-secondary); margin-top:2px;">
             Gồm các video bạn bấm "➕ Lưu vào kho" lúc chưa kết nối Cầu Nối / Google.
           </div>
@@ -5987,7 +6346,7 @@ function renderYtUnsyncedBar() {
   bar.innerHTML = `
     <div class="yt-unsynced-banner">
       <div style="flex:1; min-width:220px;">
-        <div style="font-weight:800; color:#fde68a; font-size:0.86rem;">
+        <div style="font-weight:800; color:var(--accent-amber); font-size:0.86rem;">
           ${count > 0
             ? `⚠️ Có ${count} video trong "${escapeHtml(meta.name)}" chưa có trên YouTube Playlist`
             : `✅ Hiện chưa phát hiện video nào thiếu trên YouTube trong "${escapeHtml(meta.name)}"`}
@@ -6042,7 +6401,7 @@ function renderModalYtSyncAlert() {
   slot.style.display = 'block';
   slot.innerHTML = `
     <div class="modal-yt-unsynced-strip" id="modalYtUnsyncedStrip">
-      <div style="font-size:0.8rem; color:#fde68a; line-height:1.45;">
+      <div style="font-size:0.8rem; color:var(--accent-amber); line-height:1.45;">
         <strong>⚠️ Chưa lưu trên YouTube:</strong> Video này đã nằm trong kho <strong>${escapeHtml(meta.name || rk)}</strong> trên web nhưng chưa có trong Playlist YouTube liên kết.
       </div>
       <button type="button" class="yt-push-mini-btn" style="padding:6px 12px; font-size:0.78rem;" onclick="pushSingleUnsyncedVideoToYouTube(event, '${escapeAttr(currentVideoObj.vid_id)}', '${escapeAttr(rk)}')">
@@ -6454,7 +6813,7 @@ async function loadMyYouTubePlaylists(forceRefresh = false) {
       }
       return playlists;
     } catch (err) {
-      if (statusEl) statusEl.innerHTML = `<span style="color:#fca5a5;">❌ Lỗi Cầu Nối: ${escapeHtml(err.message)}</span>`;
+      if (statusEl) statusEl.innerHTML = `<span style="color:var(--accent-danger);">❌ Lỗi Cầu Nối: ${escapeHtml(err.message)}</span>`;
       return [];
     }
   }
@@ -6532,7 +6891,7 @@ async function loadMyYouTubePlaylists(forceRefresh = false) {
     return playlists;
   } catch (err) {
     if (statusEl) {
-      statusEl.innerHTML = `<span style="color:#fca5a5;">❌ ${escapeHtml(err.message)}</span>`;
+      statusEl.innerHTML = `<span style="color:var(--accent-danger);">❌ ${escapeHtml(err.message)}</span>`;
     }
     return [];
   }
@@ -6720,13 +7079,13 @@ function buildLinkedPlaylistBarHtml(repoKey, meta) {
     const dupTxt = aud.duplicateInPlaylistCount > 0 ? ` • ${aud.duplicateInPlaylistCount} trùng` : '';
     const tip = `YouTube báo: ${aud.totalReportedByYt || aud.validCount} | Hợp lệ: ${aud.validCount}${unavailTxt}${dupTxt}${aud.retriesUsed ? ` | Tự thử lại: ${aud.retriesUsed} lần` : ''}`;
     if (aud.reachedEnd && zeroDurCount === 0) {
-      auditPill = `<span class="linked-playlist-pill" style="background:rgba(35,165,90,0.16); border-color:rgba(35,165,90,0.42); color:#86efac; margin-left:6px;" title="${escapeAttr(tip)}">✅ Khớp 100% (${aud.validCount} video${unavailTxt})</span>`;
+      auditPill = `<span class="linked-playlist-pill" style="background:rgba(35,165,90,0.16); border-color:rgba(35,165,90,0.42); color:var(--accent-emerald); margin-left:6px;" title="${escapeAttr(tip)}">✅ Khớp 100% (${aud.validCount} video${unavailTxt})</span>`;
     } else if (!aud.reachedEnd) {
-      auditPill = `<span class="linked-playlist-pill" style="background:rgba(240,178,50,0.16); border-color:rgba(240,178,50,0.42); color:#fde68a; margin-left:6px;" title="${escapeAttr(tip)}">⚠️ Chưa đọc hết trang — bấm Đồng Bộ lại</span>`;
+      auditPill = `<span class="linked-playlist-pill" style="background:rgba(240,178,50,0.16); border-color:rgba(240,178,50,0.42); color:var(--accent-amber); margin-left:6px;" title="${escapeAttr(tip)}">⚠️ Chưa đọc hết trang — bấm Đồng Bộ lại</span>`;
     }
   }
   const repairBtn = zeroDurCount > 0
-    ? `<button type="button" class="modal-story-mini-btn" style="margin-left:6px; border-color:rgba(240,178,50,0.45); color:#fde68a;" onclick="repairMissingDurationsForRepo('${escapeAttr(repoKey)}')" title="Lấy lại thời lượng thật cho các video bị thiếu thời lượng">🔧 Vá thời lượng (${zeroDurCount})</button>`
+    ? `<button type="button" class="modal-story-mini-btn" style="margin-left:6px; border-color:rgba(240,178,50,0.45); color:var(--accent-amber);" onclick="repairMissingDurationsForRepo('${escapeAttr(repoKey)}')" title="Lấy lại thời lượng thật cho các video bị thiếu thời lượng">🔧 Vá thời lượng (${zeroDurCount})</button>`
     : '';
   return `
     <span class="linked-playlist-pill">
@@ -7385,14 +7744,14 @@ async function syncPlaylistIntoRepo(playlistId, targetRepoKey, playlistTitle = '
     if (resBox) {
       const a = res.audit || {};
       const verdictHtml = (a.reachedEnd !== false && !(a.missingDurationCount > 0))
-        ? `<span style="color:#86efac; font-weight:700;">✅ Đối soát khớp 100% — Đã quét trọn ${a.pagesFetched || 1} trang, không bỏ sót video nào!</span>`
-        : `<span style="color:#fde68a; font-weight:700;">⚠️ ${a.reachedEnd === false ? 'Chưa đọc hết trang playlist' : `Còn ${a.missingDurationCount} video thiếu thời lượng`}</span> <button type="button" class="modal-story-mini-btn" style="margin-left:6px;" onclick="repairMissingDurationsForRepo('${escapeAttr(targetRepoKey)}')">🔧 Vá thời lượng</button>`;
+        ? `<span style="color:var(--accent-emerald); font-weight:700;">✅ Đối soát khớp 100% — Đã quét trọn ${a.pagesFetched || 1} trang, không bỏ sót video nào!</span>`
+        : `<span style="color:var(--accent-amber); font-weight:700;">⚠️ ${a.reachedEnd === false ? 'Chưa đọc hết trang playlist' : `Còn ${a.missingDurationCount} video thiếu thời lượng`}</span> <button type="button" class="modal-story-mini-btn" style="margin-left:6px;" onclick="repairMissingDurationsForRepo('${escapeAttr(targetRepoKey)}')">🔧 Vá thời lượng</button>`;
       resBox.style.display = 'block';
       resBox.innerHTML = `
         🎉 <strong>Đồng bộ YouTube hoàn tất cho "${escapeHtml(meta.name)}"!</strong><br>
         • ${verdictHtml}<br>
-        • YouTube báo tổng: <strong>${a.totalReportedByYt || res.crawled}</strong> mục = <strong style="color:#86efac;">${res.crawled}</strong> video hợp lệ${a.unavailableCount ? ` + <strong style="color:#94a3b8;">${a.unavailableCount}</strong> bị ẩn/xóa trên YT` : ''}${a.duplicateInPlaylistCount ? ` + <strong style="color:#94a3b8;">${a.duplicateInPlaylistCount}</strong> trùng lặp` : ''}${a.retriesUsed ? ` • 🔄 Tự thử lại: <strong>${a.retriesUsed}</strong> lần` : ''}<br>
-        • Mới thêm: <strong style="color:#34d399;">+${res.added}</strong>${res.updated ? ` • Vá thời lượng: <strong>${res.updated}</strong>` : ''} • Tổng trong kho: <strong>${res.total} video</strong> ${cloudPermissionError ? '(Đã lưu trên máy — mở Rule Firebase để đồng bộ đa thiết bị)' : '☁️ Đã đồng bộ Cloud!'}
+        • YouTube báo tổng: <strong>${a.totalReportedByYt || res.crawled}</strong> mục = <strong style="color:var(--accent-emerald);">${res.crawled}</strong> video hợp lệ${a.unavailableCount ? ` + <strong style="color:var(--ink-muted);">${a.unavailableCount}</strong> bị ẩn/xóa trên YT` : ''}${a.duplicateInPlaylistCount ? ` + <strong style="color:var(--ink-muted);">${a.duplicateInPlaylistCount}</strong> trùng lặp` : ''}${a.retriesUsed ? ` • 🔄 Tự thử lại: <strong>${a.retriesUsed}</strong> lần` : ''}<br>
+        • Mới thêm: <strong style="color:var(--accent-emerald);">+${res.added}</strong>${res.updated ? ` • Vá thời lượng: <strong>${res.updated}</strong>` : ''} • Tổng trong kho: <strong>${res.total} video</strong> ${cloudPermissionError ? '(Đã lưu trên máy — mở Rule Firebase để đồng bộ đa thiết bị)' : '☁️ Đã đồng bộ Cloud!'}
       `;
     }
     showToast(`🎉 +${res.added} video mới vào ${meta.name}!`, '📺');
@@ -7401,7 +7760,7 @@ async function syncPlaylistIntoRepo(playlistId, targetRepoKey, playlistTitle = '
     updateYtProgress(false);
     if (resBox) {
       resBox.style.display = 'block';
-      resBox.innerHTML = `<span style="color:#fca5a5;">❌ Lỗi đồng bộ YouTube: ${escapeHtml(err.message)}</span>`;
+      resBox.innerHTML = `<span style="color:var(--accent-danger);">❌ Lỗi đồng bộ YouTube: ${escapeHtml(err.message)}</span>`;
     }
   }
 }
@@ -7617,12 +7976,12 @@ function openCurrentRepoSync() {
 
 function closeSyncVideoModal() {
   document.getElementById('syncVideoModalOverlay').classList.remove('active');
-  document.body.style.overflow = '';
+  if (!document.querySelector('.modal-overlay.active')) document.body.style.overflow = '';
 }
 
 function closeSyncComicModal() {
   document.getElementById('syncComicModalOverlay').classList.remove('active');
-  document.body.style.overflow = '';
+  if (!document.querySelector('.modal-overlay.active')) document.body.style.overflow = '';
 }
 
 function copyF12Snippet() {
@@ -7817,8 +8176,8 @@ function generateDynamicBookCoverSvg(title, genre) {
     <rect width="100%" height="100%" fill="url(#g)"/>
     <rect x="15" y="15" width="370" height="570" rx="8" fill="none" stroke="${accent}" stroke-width="1.5" stroke-opacity="0.3"/>
     <text x="50%" y="70" text-anchor="middle" fill="${accent}" font-family="sans-serif" font-size="12" font-weight="700" letter-spacing="3">HYU COMICS OFFICIAL</text>
-    <text x="50%" y="280" text-anchor="middle" fill="#ffffff" font-family="'Plus Jakarta Sans', sans-serif" font-size="24" font-weight="800">${safeTitle.slice(0, 20)}</text>
-    ${safeTitle.length > 20 ? `<text x="50%" y="315" text-anchor="middle" fill="#e2e8f0" font-family="'Plus Jakarta Sans', sans-serif" font-size="20" font-weight="700">${safeTitle.slice(20, 42)}</text>` : ''}
+    <text x="50%" y="280" text-anchor="middle" fill="#ffffff" font-family="'Lexend', 'Be Vietnam Pro', sans-serif" font-size="24" font-weight="800">${safeTitle.slice(0, 20)}</text>
+    ${safeTitle.length > 20 ? `<text x="50%" y="315" text-anchor="middle" fill="#e2e8f0" font-family="'Lexend', 'Be Vietnam Pro', sans-serif" font-size="20" font-weight="700">${safeTitle.slice(20, 42)}</text>` : ''}
     <rect x="150" y="360" width="100" height="28" rx="14" fill="${accent}" fill-opacity="0.2"/>
     <text x="50%" y="379" text-anchor="middle" fill="${accent}" font-family="sans-serif" font-size="12" font-weight="600">${genre || 'MANGA'}</text>
   </svg>`;
@@ -7836,7 +8195,7 @@ async function processComicSync() {
   const existingTitles = new Set(curData.map(c => c.title.toLowerCase().trim()));
   const resBox = document.getElementById('syncComicResultBox');
   resBox.style.display = 'block';
-  resBox.innerHTML = `<span style="color:#60a5fa;">⏳ Đang kết nối AniList / MangaDex để tra cứu ảnh bìa và số chap...</span>`;
+  resBox.innerHTML = `<span style="color:var(--accent-primary);">⏳ Đang kết nối AniList / MangaDex để tra cứu ảnh bìa và số chap...</span>`;
 
   const newComics = [];
   let duplicates = 0;
@@ -7963,7 +8322,7 @@ function handleSearch(immediate = false, sourceVal = null) {
   if (mainInp && mainInp.value !== val) mainInp.value = val;
   if (topInp && topInp.value !== val) topInp.value = val;
   const clearBtn = document.getElementById('clearSearchBtn');
-  if (clearBtn) clearBtn.style.display = currentSearch ? 'block' : 'none';
+  if (clearBtn) clearBtn.style.display = currentSearch ? 'inline-flex' : 'none';
   if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
   if (immediate || currentRepo === 'home') {
     if (currentRepo === 'home' && currentSearch.trim()) {
@@ -7973,7 +8332,7 @@ function handleSearch(immediate = false, sourceVal = null) {
       currentSearch = savedQ;
       if (mainInp) mainInp.value = savedQ;
       if (topInp) topInp.value = savedQ;
-      if (clearBtn) clearBtn.style.display = 'block';
+      if (clearBtn) clearBtn.style.display = 'inline-flex';
     }
     renderCurrentRepo();
   } else {
@@ -8615,7 +8974,7 @@ function renderChannelRail() {
   }
 
   if (otherRepoMatches.length > 0) {
-    html += `<div class="ch-group-label" style="color:#7dd3fc;"><span>🌐 TÌM THẤY Ở KHO KHÁC</span><span>${otherRepoMatches.length}</span></div>`;
+    html += `<div class="ch-group-label" style="color:var(--accent-primary);"><span>🌐 TÌM THẤY Ở KHO KHÁC</span><span>${otherRepoMatches.length}</span></div>`;
     otherRepoMatches.slice(0, 40).forEach(ch => { html += renderMemberRow(ch); });
   }
 
@@ -8802,6 +9161,7 @@ function toggleChannelRail() {
   }
   rail.classList.toggle('drawer-open', opening);
   rail.classList.toggle('mobile-open', opening);
+  rail.classList.toggle('open', opening);
   if (bd) bd.classList.toggle('active', opening);
   channelRailCollapsed = !opening;
   document.body.classList.toggle('channel-rail-collapsed', channelRailCollapsed);
@@ -8816,6 +9176,7 @@ function closeChannelRailDrawer() {
   if (rail) {
     rail.classList.remove('drawer-open');
     rail.classList.remove('mobile-open');
+    rail.classList.remove('open');
   }
   if (bd) bd.classList.remove('active');
   channelRailCollapsed = true;
@@ -9146,7 +9507,7 @@ function setRepoChromeHiddenForLive(hide) {
   } else if (!isHome) {
     if (hero) hero.style.display = 'flex';
     if (stats) stats.style.display = 'flex';
-    if (hub) hub.style.display = 'block';
+    if (hub) hub.style.display = 'flex';
     if (status) status.style.display = 'flex';
   }
 }
@@ -9377,7 +9738,7 @@ function renderDiscordChannelPopout(loadingFeatured = false) {
         <div class="dc-featured-box">
           <div class="dc-featured-head">
             <span>🎬 Video tiêu biểu của kênh</span>
-            <span style="color:${feat.source === 'live' ? '#34d399' : 'var(--primary)'}; font-size:0.66rem;">
+            <span style="color:${feat.source === 'live' ? 'var(--accent-emerald)' : 'var(--primary)'}; font-size:0.66rem;">
               ${loadingFeatured ? '⏳ Đang tải Live...' : (feat.source === 'live' ? '● Live YouTube' : '● Đã lưu')}
             </span>
           </div>
@@ -9935,7 +10296,7 @@ function renderActiveChannelPanel(loadingMsg = '', errorMsg = '') {
         targetSelectHtml
       })}
       ${loadingMsg ? `<div style="padding:18px; text-align:center; color:var(--primary); font-weight:700;">⏳ ${escapeHtml(loadingMsg)}</div>` : ''}
-      ${errorMsg ? `<div style="padding:14px 16px; border-radius:10px; background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.35); color:#fecaca; font-size:0.84rem; margin-bottom:12px;">⚠️ ${escapeHtml(errorMsg)}</div>` : ''}
+      ${errorMsg ? `<div style="padding:14px 16px; border-radius:10px; background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.35); color:var(--accent-danger); font-size:0.84rem; margin-bottom:12px;">⚠️ ${escapeHtml(errorMsg)}</div>` : ''}
 
       ${liveNowItems.length > 0 && !hasCustomSortOrFilter ? `
         <div class="ch-section-heading"><span>🔴 Đang Phát Trực Tiếp Ngay Bây Giờ</span></div>
@@ -9973,7 +10334,7 @@ function renderActiveChannelPanel(loadingMsg = '', errorMsg = '') {
       })}
 
       ${loadingMsg ? `<div style="padding:18px; text-align:center; color:var(--primary); font-weight:700; font-size:0.88rem;">⏳ ${escapeHtml(loadingMsg)}</div>` : ''}
-      ${errorMsg ? `<div style="padding:14px 16px; border-radius:10px; background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.35); color:#fecaca; font-size:0.84rem; margin-bottom:12px;">⚠️ ${escapeHtml(errorMsg)}</div>` : ''}
+      ${errorMsg ? `<div style="padding:14px 16px; border-radius:10px; background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.35); color:var(--accent-danger); font-size:0.84rem; margin-bottom:12px;">⚠️ ${escapeHtml(errorMsg)}</div>` : ''}
 
       <div class="live-video-grid" id="liveChannelMainGrid">${filteredLive.map((v, idx) => renderLiveVideoCardHtml({ ...v, isSavedInTarget: savedMatcher.has(v) }, idx + 1, false)).join('')}</div>
       ${!loadingMsg && filteredLive.length === 0 && !errorMsg
@@ -10637,6 +10998,7 @@ function initChannelRailLiveEngine() {
   if (rail) {
     rail.classList.remove('drawer-open');
     rail.classList.remove('mobile-open');
+    rail.classList.remove('open');
   }
   const railBtn = document.getElementById('btnTopbarMemberRail');
   if (railBtn) railBtn.classList.remove('active');
@@ -10901,7 +11263,10 @@ function toggleStorySubNavCollapsed() {
   const listEl = document.getElementById('storyHubSubNavList');
   const btnEl = document.getElementById('btnToggleStorySubList');
   if (listEl) listEl.classList.toggle('collapsed', storySubNavCollapsed);
-  if (btnEl) btnEl.textContent = storySubNavCollapsed ? '▸' : '▾';
+  if (btnEl) {
+    btnEl.textContent = storySubNavCollapsed ? '▸' : '▾';
+    btnEl.setAttribute('aria-expanded', String(!storySubNavCollapsed));
+  }
 }
 
 function syncStoryHubSidebarActive() {
@@ -10924,7 +11289,10 @@ function renderStoryHubSidebarSubNav(cachedFullCatalog = null) {
   if (!listEl) return;
   const btnEl = document.getElementById('btnToggleStorySubList');
   listEl.classList.toggle('collapsed', storySubNavCollapsed);
-  if (btnEl) btnEl.textContent = storySubNavCollapsed ? '▸' : '▾';
+  if (btnEl) {
+    btnEl.textContent = storySubNavCollapsed ? '▸' : '▾';
+    btnEl.setAttribute('aria-expanded', String(!storySubNavCollapsed));
+  }
 
   const videoRepoKeys = getContentRepoKeys().filter(k => repoMeta[k] && repoMeta[k].type === 'video');
   const fullCatalog = cachedFullCatalog || (window.HyuAiScanner
@@ -10937,7 +11305,7 @@ function renderStoryHubSidebarSubNav(cachedFullCatalog = null) {
     const cnt = counts[k] || 0;
     const isActive = (!showOnlyFav && currentRepo === 'story_hub' && storyHubRepoFilter === k);
     return `
-      <div class="story-subnav-item ${isActive ? 'active' : ''}" id="nav-story-sub-${escapeAttr(k)}" data-story-repo="${escapeAttr(k)}" onclick="openStoryHubForRepo('${escapeAttr(k)}')" title="Mở Kho Truyện riêng của ${escapeAttr(m.name)} (${cnt} bộ truyện)">
+      <div class="story-subnav-item ${isActive ? 'active' : ''}" id="nav-story-sub-${escapeAttr(k)}" role="button" tabindex="0" data-story-repo="${escapeAttr(k)}" onclick="openStoryHubForRepo('${escapeAttr(k)}')" title="Mở Kho Truyện riêng của ${escapeAttr(m.name)} (${cnt} bộ truyện)">
         <div class="story-subnav-left">
           <span class="story-subnav-icon">${escapeHtml(m.icon || '📂')}</span>
           <span class="story-subnav-name">${escapeHtml(m.name)}</span>
@@ -11082,7 +11450,11 @@ function toggleExpandStoryGroup(groupKey) {
     const tpl = document.createElement('template');
     tpl.innerHTML = buildSingleStoryHubCardHtml(grp).trim();
     if (tpl.content.firstElementChild) {
+      const parentEl = card.parentElement;
       card.replaceWith(tpl.content.firstElementChild);
+      if (parentEl && window.HyuFX && typeof window.HyuFX.observeNewCards === 'function') {
+        window.HyuFX.observeNewCards(parentEl);
+      }
       return;
     }
   }
@@ -11106,24 +11478,32 @@ function buildSingleStoryHubCardHtml(grp) {
   const repoPills = grp.repoKeys.map(rk => `<span class="story-group-repo-pill">${escapeHtml((repoMeta[rk] && repoMeta[rk].name) || rk)}</span>`).join('');
 
   const linkPills = [];
-  if (grp.aniListUrl) {
-    linkPills.push(`<a href="${escapeAttr(grp.aniListUrl)}" target="_blank" rel="noopener noreferrer" class="modal-story-link-pill is-anilist">📘 AniList ↗</a>`);
+  if (safeHttpUrl(grp.aniListUrl, '')) {
+    linkPills.push(`<a href="${escapeAttr(safeHttpUrl(grp.aniListUrl, '#'))}" target="_blank" rel="noopener noreferrer" class="modal-story-link-pill is-anilist">📘 AniList ↗</a>`);
   }
-  (grp.directLinks || []).slice(0, 2).forEach(dl => {
-    linkPills.push(`<a href="${escapeAttr(dl.url)}" target="_blank" rel="noopener noreferrer" class="modal-story-link-pill is-direct">🔗 ${escapeHtml(dl.domain)} ↗</a>`);
+  (grp.directLinks || []).filter(dl => safeHttpUrl(dl && dl.url, '') !== '').slice(0, 2).forEach(dl => {
+    linkPills.push(`<a href="${escapeAttr(safeHttpUrl(dl.url, '#'))}" target="_blank" rel="noopener noreferrer" class="modal-story-link-pill is-direct">🔗 ${escapeHtml(dl.domain)} ↗</a>`);
   });
-  (grp.searchLinks || []).slice(0, 2).forEach(sl => {
-    linkPills.push(`<a href="${escapeAttr(sl.url)}" target="_blank" rel="noopener noreferrer" class="modal-story-link-pill">${sl.icon} ${escapeHtml(sl.label)} ↗</a>`);
+  (grp.searchLinks || []).filter(sl => safeHttpUrl(sl && sl.url, '') !== '').slice(0, 2).forEach(sl => {
+    linkPills.push(`<a href="${escapeAttr(safeHttpUrl(sl.url, '#'))}" target="_blank" rel="noopener noreferrer" class="modal-story-link-pill">${sl.icon} ${escapeHtml(sl.label)} ↗</a>`);
   });
+
+  const coverPlaceholderHtml = `<div class="story-group-cover is-placeholder" aria-hidden="true" style="display:flex; align-items:center; justify-content:center; font-size:1.55rem; color:var(--accent-primary); background:var(--accent-soft);">📖</div>`;
+  const coverHtml = grp.coverUrl
+    ? `<img class="story-group-cover" src="${escapeAttr(grp.coverUrl)}" alt="${escapeAttr(grp.title)}" loading="lazy" decoding="async" onerror="this.outerHTML='<div class=&quot;story-group-cover is-placeholder&quot; aria-hidden=&quot;true&quot; style=&quot;display:flex;align-items:center;justify-content:center;font-size:1.55rem;color:var(--accent-primary);background:var(--accent-soft);&quot;>📖</div>'">`
+    : coverPlaceholderHtml;
 
   return `
     <article class="story-group-card ${grp.videos.length >= 2 ? 'is-multi' : ''}" data-story-key="${escapeAttr(grp.key)}">
       <div class="story-group-top">
-        <img class="story-group-cover" src="${escapeAttr(grp.coverUrl || '')}" alt="${escapeAttr(grp.title)}" loading="lazy" decoding="async" onerror="this.style.visibility='hidden'">
+        ${coverHtml}
         <div class="story-group-info">
-          <div class="story-group-title">${escapeHtml(grp.title)}</div>
+          <div class="story-group-title-row" style="display:flex; align-items:flex-start; justify-content:space-between; gap:8px;">
+            <div class="story-group-title">${escapeHtml(grp.title)}</div>
+            <span class="card-go-icon" aria-hidden="true"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6l6 6-6 6"/></svg></span>
+          </div>
           ${grp.altNames && grp.altNames.length > 0 ? `<div class="story-group-alt" title="${escapeAttr(grp.altNames.join(' • '))}">Tên khác: ${escapeHtml(grp.altNames.slice(0, 3).join(' • '))}</div>` : ''}
-          ${grp.statusLabel ? `<div style="font-size:0.72rem; color:#86efac; font-weight:600;">● ${escapeHtml(grp.statusLabel)}${grp.chapters ? ` • ${grp.chapters} chap` : ''}</div>` : ''}
+          ${grp.statusLabel ? `<div style="font-size:0.72rem; color:var(--accent-emerald); font-weight:600;">● ${escapeHtml(grp.statusLabel)}${grp.chapters ? ` • ${grp.chapters} chap` : ''}</div>` : ''}
           <div class="story-group-badges">${badges.join('')}</div>
           <div class="story-group-badges">${repoPills}</div>
         </div>
@@ -11215,6 +11595,9 @@ function mountStoryHubProgressiveGrid(resultsArea, filteredGroups) {
       chunkHtml.push(buildSingleStoryHubCardHtml(filteredGroups[i]));
     }
     grid.insertAdjacentHTML('beforeend', chunkHtml.join(''));
+    if (window.HyuFX && typeof window.HyuFX.observeNewCards === 'function') {
+      window.HyuFX.observeNewCards(grid);
+    }
     offset = end;
     if (offset < filteredGroups.length) {
       sentinel.innerHTML = `⏳ Cuộn xuống để tải tiếp (${offset} / ${filteredGroups.length} bộ truyện)...`;
@@ -11334,8 +11717,8 @@ function renderStoryHubPage(partialUpdate = false) {
 
   const statsHtml = `
     <div class="story-hub-stat-chip"><span>${isScoped ? `Bộ Truyện (${escapeHtml(scopedMeta.name)})` : 'Tổng Bộ Truyện Đã Gom'}</span><strong>${activeCatalog.length}</strong></div>
-    <div class="story-hub-stat-chip"><span>✓ Tên Truyện Đã Xác Thực</span><strong style="color:#86efac;">${verifiedTotal}</strong></div>
-    <div class="story-hub-stat-chip"><span>🔥 Bộ Có Nhiều Video (≥2)</span><strong style="color:#c7cbff;">${multiTotal}</strong></div>
+    <div class="story-hub-stat-chip"><span>✓ Tên Truyện Đã Xác Thực</span><strong style="color:var(--accent-emerald);">${verifiedTotal}</strong></div>
+    <div class="story-hub-stat-chip"><span>🔥 Bộ Có Nhiều Video (≥2)</span><strong style="color:var(--accent-primary);">${multiTotal}</strong></div>
     <div class="story-hub-stat-chip"><span>🎬 Video Đã Gắn Tên</span><strong>${linkedVideosTotal} / ${activeEntries.length}</strong></div>
   `;
 
@@ -11433,6 +11816,9 @@ function renderStoryHubPage(partialUpdate = false) {
   `;
   mountStoryHubProgressiveGrid(document.getElementById('storyHubResultsArea'), filtered);
   syncStoryHubSidebarActive();
+  if (window.HyuScrollCraft && typeof window.HyuScrollCraft.refresh === 'function') {
+    window.HyuScrollCraft.refresh();
+  }
 }
 
 // ---- In-Repo "📚 Gom Truyện" View (Progressive Infinite-Scroll Chunking — Zero 20,000-DOM Freeze!) ----
@@ -11471,13 +11857,13 @@ function renderInRepoGroupedStories(filtered, displayArea, rankMap, activeFavSco
     <section class="grouped-story-block">
       <div class="grouped-story-head">
         <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; min-width:0;">
-          <strong style="font-family:'Plus Jakarta Sans',sans-serif; font-size:1rem; color:var(--ink-primary);">📖 ${escapeHtml(grp.title)}</strong>
+          <strong style="font-family:var(--font-display); font-size:1rem; color:var(--ink-primary);">📖 ${escapeHtml(grp.title)}</strong>
           <span class="ai-verified-pill ${grp.videos.length >= 2 ? 'is-ai-video' : 'is-quick'}">🎬 ${grp.videos.length} video • ${formatTotalDurationShort(grp.totalSeconds)}</span>
           ${grp.aniListVerified ? `<span class="ai-verified-pill">✓ AniList</span>` : (grp.hasAi ? `<span class="ai-verified-pill">🤖 AI Xác Thực</span>` : '')}
         </div>
         <div class="modal-story-links-row">
-          ${grp.aniListUrl ? `<a href="${escapeAttr(grp.aniListUrl)}" target="_blank" rel="noopener noreferrer" class="modal-story-link-pill is-anilist">📘 AniList ↗</a>` : ''}
-          ${(grp.directLinks || []).slice(0, 1).map(dl => `<a href="${escapeAttr(dl.url)}" target="_blank" rel="noopener noreferrer" class="modal-story-link-pill is-direct">🔗 ${escapeHtml(dl.domain)} ↗</a>`).join('')}
+          ${safeHttpUrl(grp.aniListUrl, '') ? `<a href="${escapeAttr(safeHttpUrl(grp.aniListUrl, '#'))}" target="_blank" rel="noopener noreferrer" class="modal-story-link-pill is-anilist">📘 AniList ↗</a>` : ''}
+          ${(grp.directLinks || []).filter(dl => safeHttpUrl(dl && dl.url, '') !== '').slice(0, 1).map(dl => `<a href="${escapeAttr(safeHttpUrl(dl.url, '#'))}" target="_blank" rel="noopener noreferrer" class="modal-story-link-pill is-direct">🔗 ${escapeHtml(dl.domain)} ↗</a>`).join('')}
         </div>
       </div>
       <div class="story-group-videos-box" style="background:transparent; border:none; padding:0;">
@@ -11498,7 +11884,7 @@ function renderInRepoGroupedStories(filtered, displayArea, rankMap, activeFavSco
     <section class="grouped-story-block" style="border-style:dashed;">
       <div class="grouped-story-head">
         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-          <strong style="color:#fde68a; font-size:0.95rem;">📂 Chưa nhận diện tên truyện (${unmatched.length} video)</strong>
+          <strong style="color:var(--accent-amber); font-size:0.95rem;">📂 Chưa nhận diện tên truyện (${unmatched.length} video)</strong>
           <span style="font-size:0.76rem; color:var(--dc-text-muted);">Bấm "🤖 AI Quét Kho Này" để AI đọc bình luận &amp; xem trực tiếp video</span>
         </div>
       </div>
@@ -11643,6 +12029,7 @@ function openAiScannerModal(presetRepoKey) {
   }
   const ov = document.getElementById('aiScannerModalOverlay');
   if (ov) ov.classList.add('active');
+  document.body.style.overflow = 'hidden';
   renderAiScannerModal();
 }
 
@@ -11650,6 +12037,9 @@ function closeAiScannerModal(event) {
   if (event && event.target !== event.currentTarget) return;
   const ov = document.getElementById('aiScannerModalOverlay');
   if (ov) ov.classList.remove('active');
+  if (!document.querySelector('.modal-overlay.active')) {
+    document.body.style.overflow = '';
+  }
 }
 
 function selectAiScanMode(mode) {
@@ -11699,14 +12089,14 @@ async function saveAndTestGeminiApiKey() {
     showToast('Vui lòng dán Gemini API Key trước nhé!', '⚠️');
     return;
   }
-  if (statusEl) statusEl.innerHTML = '<span style="color:#fcd34d;">⏳ Đang kiểm tra kết nối &amp; tự chọn model Gemini mới nhất...</span>';
+  if (statusEl) statusEl.innerHTML = '<span style="color:var(--accent-amber);">⏳ Đang kiểm tra kết nối &amp; tự chọn model Gemini mới nhất...</span>';
   try {
     const res = await window.HyuAiScanner.testGeminiApiKey(keyVal, modelVal);
     updateStoryHubBadge();
     renderAiScannerModal();
     showToast(`✅ Kết nối Gemini thành công! Model đang dùng: ${res.model}${res.autoSwitched ? ' (tự chọn bản mới nhất)' : ''}`, '🤖');
   } catch (err) {
-    if (statusEl) statusEl.innerHTML = `<span style="color:#fca5a5;">❌ Lỗi Key: ${escapeHtml(err.message || String(err))}</span>`;
+    if (statusEl) statusEl.innerHTML = `<span style="color:var(--accent-danger);">❌ Lỗi Key: ${escapeHtml(err.message || String(err))}</span>`;
     showToast('❌ Không kết nối được Gemini API Key!', '❌');
   }
 }
@@ -11920,8 +12310,8 @@ function buildAiScanSummaryStripHtml(scopeKey) {
   const pctDone = sum.total > 0 ? Math.round((sum.scanned / sum.total) * 100) : 0;
   return `
     <div>
-      📊 Đã quét &amp; đánh dấu: <strong style="color:#86efac;">${sum.scanned} / ${sum.total}</strong> (${pctDone}% — ✅ ${sum.verified} tên thật • ⏭️ ${sum.rejected} loại • 📌 ${sum.manual} ghim)
-      &nbsp;|&nbsp; ⏳ Còn chưa quét: <strong style="color:#fde68a;">${sum.unscanned}</strong> video
+      📊 Đã quét &amp; đánh dấu: <strong style="color:var(--accent-emerald);">${sum.scanned} / ${sum.total}</strong> (${pctDone}% — ✅ ${sum.verified} tên thật • ⏭️ ${sum.rejected} loại • 📌 ${sum.manual} ghim)
+      &nbsp;|&nbsp; ⏳ Còn chưa quét: <strong style="color:var(--accent-amber);">${sum.unscanned}</strong> video
     </div>
     ${sum.scanned > 0 && !aiBatchState.running ? `<button type="button" class="modal-story-mini-btn" onclick="resetAiScanMarksForScope('${escapeAttr(scopeKey)}')" title="Xóa đánh dấu đã quét AI của phạm vi đang chọn để quét lại từ đầu">♻️ Reset đánh dấu (${sum.scanned})</button>` : ''}
   `;
@@ -12347,21 +12737,21 @@ function renderAiScannerModal() {
     : { engine: 'localStorage', idbAvailable: false, idbHydrated: true, localStorageQuotaHit: false };
   const pendingCloudCount = aiCloudSyncState.pendingIds.size;
   const cloudBadgeText = aiCloudSyncState.syncing
-    ? '<span style="color:#fcd34d;">☁️ Đang đồng bộ lên Cloud...</span>'
+    ? '<span style="color:var(--accent-amber);">☁️ Đang đồng bộ lên Cloud...</span>'
     : (aiCloudSyncState.lastError
-        ? `<span style="color:#fca5a5;">⚠️ Cloud lỗi (${escapeHtml(aiCloudSyncState.lastError)}) — vẫn an toàn trong máy</span>`
+        ? `<span style="color:var(--accent-danger);">⚠️ Cloud lỗi (${escapeHtml(aiCloudSyncState.lastError)}) — vẫn an toàn trong máy</span>`
         : (pendingCloudCount > 0
-            ? `<span style="color:#fcd34d;">☁️ Còn ${pendingCloudCount} video chờ đẩy Cloud</span>`
+            ? `<span style="color:var(--accent-amber);">☁️ Còn ${pendingCloudCount} video chờ đẩy Cloud</span>`
             : (aiCloudSyncState.hydrated
-                ? `<span style="color:#86efac;">☁️ Cloud đã sao lưu: ${aiCloudSyncState.cloudCount} video</span>`
+                ? `<span style="color:var(--accent-emerald);">☁️ Cloud đã sao lưu: ${aiCloudSyncState.cloudCount} video</span>`
                 : `<span style="color:var(--dc-text-muted);">☁️ Đang kết nối Cloud...</span>`)));
   const showCloudSyncBtn = isCloudActive && !aiBatchState.running && !aiCloudSyncState.syncing && (pendingCloudCount > 0 || (aiCloudSyncState.hydrated && aiCount > aiCloudSyncState.cloudCount));
   const storageEngineTag = storageHealth.engine === 'indexeddb'
-    ? '💾 <strong style="color:#86efac;">IndexedDB (không giới hạn)</strong>'
+    ? '💾 <strong style="color:var(--accent-emerald);">IndexedDB (không giới hạn)</strong>'
     : '💾 localStorage';
   const exhaustedList = Object.entries(qStatus.exhausted || {});
   const quotaBannerHtml = (aiBatchState.stoppedByQuota || qStatus.isActiveExhausted)
-    ? `<div style="margin-top:8px; padding:8px 11px; border-radius:7px; background:rgba(239,68,68,0.14); border:1px solid rgba(239,68,68,0.42); color:#fca5a5; font-size:0.76rem; line-height:1.45;">
+    ? `<div style="margin-top:8px; padding:8px 11px; border-radius:7px; background:rgba(239,68,68,0.14); border:1px solid rgba(239,68,68,0.42); color:var(--accent-danger); font-size:0.76rem; line-height:1.45;">
         🛑 <strong>Hạn mức miễn phí trong ngày:</strong> ${escapeHtml(aiBatchState.quotaStopMessage || `Model ${qStatus.activeModel} đã hết hạn mức hôm nay (${qStatus.exhausted[qStatus.activeModel]?.retryAfterText ? 'reset sau ' + qStatus.exhausted[qStatus.activeModel].retryAfterText : 'hãy thử model khác hoặc đổi API Key'}).`)}
       </div>`
     : `<div style="margin-top:8px; font-size:0.75rem; color:var(--dc-text-sub); display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
@@ -12374,7 +12764,7 @@ function renderAiScannerModal() {
 
   body.innerHTML = `
     <div style="padding-right:32px; margin-bottom:14px;">
-      <div style="font-family:'Plus Jakarta Sans',sans-serif; font-size:1.35rem; font-weight:800; color:var(--ink-primary); margin-bottom:4px;">
+      <div style="font-family:var(--font-display); font-size:1.35rem; font-weight:800; color:var(--ink-primary); margin-bottom:4px;">
         🤖 AI Quét &amp; Xác Thực Tên Truyện (Google Gemini)
       </div>
       <div style="font-size:0.84rem; color:var(--dc-text-sub); line-height:1.45;">
@@ -12510,7 +12900,7 @@ function renderAiScannerModal() {
         <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
           <button type="button" class="modal-story-mini-btn ai-log-filter-btn ${aiBatchState.logFilter === 'all' ? 'active' : ''}" data-kind="all" onclick="setAiLogFilter('all')">Tất cả (<span id="aiLogCountAll">${aiBatchState.logs.length}</span>)</button>
           <button type="button" class="modal-story-mini-btn ai-log-filter-btn ${aiBatchState.logFilter === 'ok' ? 'active' : ''}" data-kind="ok" onclick="setAiLogFilter('ok')">✅ Xác thực (${okLogCount})</button>
-          <button type="button" class="modal-story-mini-btn ai-log-filter-btn ${aiBatchState.logFilter === 'err' ? 'active' : ''}" data-kind="err" onclick="setAiLogFilter('err')" style="${errLogCount > 0 ? 'border-color:rgba(239,68,68,0.45); color:#fca5a5;' : ''}">⚠️ Chỉ lỗi (<span id="aiLogCountErr">${errLogCount}</span>)</button>
+          <button type="button" class="modal-story-mini-btn ai-log-filter-btn ${aiBatchState.logFilter === 'err' ? 'active' : ''}" data-kind="err" onclick="setAiLogFilter('err')" style="${errLogCount > 0 ? 'border-color:rgba(239,68,68,0.45); color:var(--accent-danger);' : ''}">⚠️ Chỉ lỗi (<span id="aiLogCountErr">${errLogCount}</span>)</button>
           <button type="button" class="modal-story-mini-btn ai-log-filter-btn ${aiBatchState.logFilter === 'skip' ? 'active' : ''}" data-kind="skip" onclick="setAiLogFilter('skip')">⏭️ Loại</button>
         </div>
         <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
@@ -12530,6 +12920,7 @@ function renderAiScannerModal() {
 
 // Initialization
 renderSidebarRepos();
+initDesktopSidebarCollapseAndFlyout();
 updateNavBadges();
 switchRepo(currentRepo);
 hydrateReposFromIdb();

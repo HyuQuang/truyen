@@ -168,7 +168,7 @@
       <div style="display:flex; align-items:center; gap:14px; padding-right:32px; margin-bottom:14px;">
         <img src="./icon-192.png" alt="Hyu Multiverse" style="width:56px; height:56px; border-radius:14px; border:1px solid var(--border-subtle); flex-shrink:0;">
         <div>
-          <div style="font-family:'Plus Jakarta Sans',sans-serif; font-size:1.3rem; font-weight:800; color:var(--ink-primary);">
+          <div style="font-family:var(--font-display); font-size:1.3rem; font-weight:800; color:var(--ink-primary);">
             📲 Cài Đặt App Hyu Multiverse
           </div>
           <div style="font-size:0.82rem; color:var(--dc-text-sub); line-height:1.45;">
@@ -194,12 +194,12 @@
         <div class="pwa-card-head">
           <div>
             <strong>🤖 Cách 2: Tải File .APK Gốc Cho Điện Thoại Android</strong>
-            <div class="pwa-card-sub">File <code>HyuMultiverse.apk</code> tự động build từ GitHub Actions — có màn hình xoay ngang full YouTube, nút Back thông minh &amp; thanh trạng thái tối Discord</div>
+            <div class="pwa-card-sub">File <code>HyuMultiverse.apk</code> tự động build từ GitHub Actions — có màn hình xoay ngang full YouTube, nút Back thông minh &amp; giao diện Cotton Candy Clouds &amp; đồng bộ sáng/tối Android 15</div>
           </div>
           <span class="pwa-tag is-green">ANDROID .APK</span>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
-          <a href="${APK_LATEST_URL}" target="_blank" rel="noopener noreferrer" class="btn-action-hero highlight" id="btnDownloadAndroidApk" style="flex:1; min-width:200px; justify-content:center; text-decoration:none;">
+          <a href="${APK_LATEST_URL}" target="_blank" rel="noopener noreferrer" class="btn-action-hero highlight" id="btnDownloadAndroidApk" style="flex:1; min-width:0; white-space:normal; text-align:center; justify-content:center; text-decoration:none;">
             📦 Tải HyuMultiverse.apk (Bản Mới Nhất) ↗
           </a>
           <a href="${APK_RELEASES_URL}" target="_blank" rel="noopener noreferrer" class="btn-action-hero" style="justify-content:center; text-decoration:none;">
@@ -277,6 +277,7 @@
     const ov = document.getElementById('pwaInstallModalOverlay');
     if (!ov) return;
     ov.classList.add('active');
+    document.body.style.overflow = 'hidden';
     renderPwaInstallModal();
     checkApkReleaseStatus();
   }
@@ -285,6 +286,9 @@
     if (event && event.target !== event.currentTarget) return;
     const ov = document.getElementById('pwaInstallModalOverlay');
     if (ov) ov.classList.remove('active');
+    if (!document.querySelector('.modal-overlay.active')) {
+      document.body.style.overflow = '';
+    }
   }
 
   // Native Android Hardware Back Button Bridge (closes open modals -> channel view -> returns home before exiting!)

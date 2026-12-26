@@ -4,7 +4,7 @@
    - Online: always fetches latest GitHub Pages updates immediately
    - Offline: serves cached App Shell cleanly while IndexedDB loads all repos & AI data
    ========================================================================== */
-const CACHE_NAME = 'hyu-multiverse-pwa-v8';
+const CACHE_NAME = 'hyu-multiverse-pwa-v9';
 
 const APP_SHELL_ASSETS = [
   './',
@@ -22,6 +22,7 @@ const APP_SHELL_ASSETS = [
   './css/components.css',
   './css/views.css',
   './css/modals.css',
+  './css/scroll-craft.css',
   './css/mobile.css',
   './css/motion-fx.css',
   './js/idb-store.js',
@@ -30,6 +31,7 @@ const APP_SHELL_ASSETS = [
   './js/yt-bridge.js',
   './js/app.js',
   './js/fx-engine.js',
+  './js/scroll-craft.js',
   './js/pwa-manager.js'
 ];
 

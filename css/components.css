@@ -186,12 +186,12 @@
     border-radius: 24px;
     background:
       radial-gradient(ellipse 68% 90% at 4% 0%, var(--accent-soft), transparent 64%),
-      radial-gradient(ellipse 52% 75% at 96% 100%, rgba(236, 95, 155, 0.10), transparent 64%),
+      radial-gradient(ellipse 52% 75% at 96% 100%, rgba(255, 182, 220, 0.14), transparent 64%),
       var(--glass-hi);
     -webkit-backdrop-filter: var(--glass-blur);
     backdrop-filter: var(--glass-blur);
-    border: 1px solid var(--glass-stroke);
-    box-shadow: var(--shadow-md), var(--inner-highlight);
+    border: 1.5px solid var(--cotton-border, var(--glass-stroke));
+    box-shadow: var(--shadow-md), var(--cotton-glow, none), var(--inner-highlight);
   }
   .repo-title-col {
     flex: 1;
@@ -272,8 +272,8 @@
     background: var(--glass-hi);
     -webkit-backdrop-filter: var(--glass-blur);
     backdrop-filter: var(--glass-blur);
-    border: 1px solid var(--glass-stroke);
-    box-shadow: var(--shadow-md), var(--inner-highlight);
+    border: 1.5px solid var(--cotton-border, var(--glass-stroke));
+    box-shadow: var(--shadow-md), var(--cotton-glow, none), var(--inner-highlight);
     margin-bottom: 16px;
     display: flex;
     flex-direction: column;
@@ -669,17 +669,18 @@
   /* ========================================================================
      VIDEO & COMIC CARD GRIDS (FROSTED CINEMA CARDS)
      ======================================================================== */
+  .grid,
   .video-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(272px, 1fr));
-    gap: 18px;
+    gap: 22px;
   }
 
   .comic-grid,
   .comics-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(194px, 1fr));
-    gap: 18px;
+    gap: 22px;
   }
 
   .card {
@@ -1042,64 +1043,35 @@
     color: #FDBA74;
   }
 
-  /* Light-surface pill readability on cinema-light & light themes (outside dark thumbnails) */
-  :root .card-body .ai-verified-pill,
-  :root .story-group-badges .ai-verified-pill,
-  body[data-theme="cinema-light"] .card-body .ai-verified-pill,
-  body[data-theme="cinema-light"] .story-group-badges .ai-verified-pill,
-  body[data-theme="light"] .card-body .ai-verified-pill,
-  body[data-theme="light"] .story-group-badges .ai-verified-pill {
+  /* Semantic theme-aware pill readability outside dark thumbnails (works cleanly in ALL Light & Dark themes!) */
+  .card-body .ai-verified-pill,
+  .story-group-badges .ai-verified-pill {
     background: var(--accent-success-soft);
-    border-color: rgba(20, 163, 104, 0.34);
+    border-color: rgba(20, 163, 104, 0.38);
     color: var(--accent-emerald);
   }
-  :root .card-body .ai-verified-pill.is-ai-video,
-  :root .story-group-badges .ai-verified-pill.is-ai-video,
-  body[data-theme="cinema-light"] .card-body .ai-verified-pill.is-ai-video,
-  body[data-theme="cinema-light"] .story-group-badges .ai-verified-pill.is-ai-video,
-  body[data-theme="light"] .card-body .ai-verified-pill.is-ai-video,
-  body[data-theme="light"] .story-group-badges .ai-verified-pill.is-ai-video {
+  .card-body .ai-verified-pill.is-ai-video,
+  .story-group-badges .ai-verified-pill.is-ai-video {
     background: var(--accent-info-soft);
-    border-color: rgba(37, 99, 235, 0.34);
+    border-color: rgba(56, 189, 248, 0.38);
     color: var(--accent-info);
   }
-  :root .card-body .ai-verified-pill.is-manual,
-  :root .story-group-badges .ai-verified-pill.is-manual,
-  body[data-theme="cinema-light"] .card-body .ai-verified-pill.is-manual,
-  body[data-theme="cinema-light"] .story-group-badges .ai-verified-pill.is-manual,
-  body[data-theme="light"] .card-body .ai-verified-pill.is-manual,
-  body[data-theme="light"] .story-group-badges .ai-verified-pill.is-manual {
+  .card-body .ai-verified-pill.is-manual,
+  .story-group-badges .ai-verified-pill.is-manual {
     background: var(--accent-soft);
     border-color: var(--accent-primary-border);
     color: var(--accent-primary);
   }
-  :root .card-body .ai-verified-pill.is-quick,
-  :root .story-group-badges .ai-verified-pill.is-quick,
-  body[data-theme="cinema-light"] .card-body .ai-verified-pill.is-quick,
-  body[data-theme="cinema-light"] .story-group-badges .ai-verified-pill.is-quick,
-  body[data-theme="light"] .card-body .ai-verified-pill.is-quick,
-  body[data-theme="light"] .story-group-badges .ai-verified-pill.is-quick {
+  .card-body .ai-verified-pill.is-quick,
+  .story-group-badges .ai-verified-pill.is-quick {
     background: var(--accent-warm-soft);
-    border-color: rgba(194, 97, 12, 0.34);
+    border-color: rgba(245, 185, 66, 0.38);
     color: var(--accent-amber);
   }
-  :root .yt-unsynced-inline-tag,
-  body[data-theme="cinema-light"] .yt-unsynced-inline-tag,
-  body[data-theme="light"] .yt-unsynced-inline-tag {
+  .yt-unsynced-inline-tag {
     background: var(--accent-warm-soft);
-    border-color: rgba(194, 97, 12, 0.32);
+    border-color: rgba(245, 185, 66, 0.38);
     color: var(--accent-amber);
-  }
-
-  body[data-theme="cinema-dark"] .card-body .ai-verified-pill,
-  body[data-theme="cinema-dark"] .story-group-badges .ai-verified-pill,
-  body[data-theme="onyx"] .card-body .ai-verified-pill,
-  body[data-theme="onyx"] .story-group-badges .ai-verified-pill,
-  body[data-theme="midnight"] .card-body .ai-verified-pill,
-  body[data-theme="midnight"] .story-group-badges .ai-verified-pill {
-    background: rgba(34, 197, 94, 0.16);
-    border-color: rgba(34, 197, 94, 0.4);
-    color: #4ADE80;
   }
 
   .ai-scanned-inline-tag,
@@ -1201,6 +1173,10 @@
     left: 8px;
     bottom: 8px;
     z-index: 2;
+    max-width: calc(100% - 92px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-size: 0.66rem;
     font-weight: 600;
     color: rgba(255, 255, 255, 0.92);

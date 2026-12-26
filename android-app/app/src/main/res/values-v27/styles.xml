@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Base.V27.Theme.HyuMultiverse" parent="Base.Theme.HyuMultiverse">
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+
+    <style name="Theme.HyuMultiverse" parent="Base.V27.Theme.HyuMultiverse" />
+</resources>

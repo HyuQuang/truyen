@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="google-site-verification" content="k1G4Oebr7Gbg-mSMb8zPDIuuJq9xsP2c-7IV5dG_TnA" />
-<meta name="theme-color" content="#EEF1FB">
+<meta name="theme-color" content="#0A162E">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -18,7 +18,7 @@
 <link rel="manifest" href="./site.webmanifest?v=4">
 <title>Hyu Multiverse - Hệ Thống Kho Giải Trí &amp; Truyện Tranh Đa Năng</title>
 
-<!-- Celestial Frosted Cinema Typography: Lexend + Be Vietnam Pro + Maple Mono + Departure Mono -->
+<!-- Cotton Candy Clouds Cinema Typography: Lexend + Be Vietnam Pro + Maple Mono + Departure Mono -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=Lexend:wght@600;700;800&display=swap" rel="stylesheet">
@@ -26,21 +26,22 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/maple-mono@latest/600.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/departure-mono@latest/index.css">
 
-<!-- 7-Layer Celestial Frosted Cinema CSS -->
-<link rel="stylesheet" href="./css/tokens.css?v=22">
-<link rel="stylesheet" href="./css/layout.css?v=22">
-<link rel="stylesheet" href="./css/components.css?v=22">
-<link rel="stylesheet" href="./css/views.css?v=22">
-<link rel="stylesheet" href="./css/modals.css?v=22">
-<link rel="stylesheet" href="./css/mobile.css?v=22">
-<link rel="stylesheet" href="./css/motion-fx.css?v=22">
+<!-- 8-Layer Cotton Candy Clouds Cinema CSS -->
+<link rel="stylesheet" href="./css/tokens.css?v=23">
+<link rel="stylesheet" href="./css/layout.css?v=23">
+<link rel="stylesheet" href="./css/components.css?v=23">
+<link rel="stylesheet" href="./css/views.css?v=23">
+<link rel="stylesheet" href="./css/modals.css?v=23">
+<link rel="stylesheet" href="./css/scroll-craft.css?v=23">
+<link rel="stylesheet" href="./css/mobile.css?v=23">
+<link rel="stylesheet" href="./css/motion-fx.css?v=23">
 
 <!-- Firebase Realtime Database & Auth SDK (v9 compat) -->
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 </head>
-<body data-theme="cinema-light" data-loader="arc">
+<body data-theme="cotton-dark" data-loader="arc">
 
 <!-- TOP SCROLL PROGRESS RIBBON & GPU MOTION LAYERS -->
 <div id="scrollProgressRibbon" aria-hidden="true"></div>
@@ -127,8 +128,12 @@
 <!-- SIDEBAR OVERLAY FOR MOBILE -->
 <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleMobileSidebar()"></div>
 
-<!-- ================== ZONE 2: STUDIO VAULT / REPO SIDEBAR ================== -->
+<!-- ================== ZONE 2: COLLAPSIBLE GLASS STUDIO SIDEBAR RAIL ================== -->
 <aside class="sidebar" id="mainSidebar">
+  <button type="button" class="sidebar-collapse-pill sidebar-collapse-toggle" id="btnToggleDesktopSidebar" onclick="toggleDesktopSidebarCollapse()" title="Thu gọn / Mở rộng thanh điều hướng" aria-label="Thu gọn sidebar" aria-expanded="true">
+    <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+  </button>
+
   <div class="brand-box">
     <div class="brand-row">
       <div class="brand-logo-icon">
@@ -136,14 +141,14 @@
       </div>
       <div class="brand-text-col">
         <h2>HYU MULTIVERSE</h2>
-        <p>Celestial Frosted Cinema</p>
+        <p>Cotton Cloud Cinema</p>
       </div>
     </div>
     <button type="button" class="sidebar-close-btn" onclick="closeMobileSidebar()" title="Đóng menu" aria-label="Đóng menu">✕</button>
   </div>
 
   <div class="nav-scrollable">
-    <div class="nav-item active" id="nav-home" onclick="switchRepo('home')">
+    <div class="nav-item active" id="nav-home" role="button" tabindex="0" data-tooltip="Đại Sảnh Trang Chủ" onclick="switchRepo('home')">
       <div class="nav-item-left">
         <span class="nav-icon">
           <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5L12 3l9 7.5M5 9.5V20h14V9.5"/></svg>
@@ -158,27 +163,41 @@
 
     <div class="nav-group-header">
       <div class="nav-group-label">CÁC KHO NỘI DUNG</div>
-      <button type="button" class="nav-quick-add-btn" onclick="openRepoManagerModal()" title="Thêm kho nội dung mới">+</button>
+      <button type="button" class="nav-quick-add-btn" id="btnToggleRepoSubList" onclick="toggleRepoSubNavCollapsed()" title="Thu gọn / Mở rộng danh sách kho nội dung" aria-expanded="true">▾</button>
     </div>
 
-    <!-- Dynamic Repositories List (Builtin + Custom) -->
-    <div id="dynamicRepoNavList"></div>
+    <div class="sidebar-tree-group" id="sidebarRepoTreeGroup">
+      <div class="nav-item nav-tree-trigger" id="nav-repos-group" role="button" tabindex="0" data-tooltip="Các Kho Nội Dung" data-flyout="repos" onclick="toggleRepoSubNavCollapsed()">
+        <div class="nav-item-left">
+          <span class="nav-icon">
+            <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"/></svg>
+          </span>
+          <div class="nav-text-col">
+            <span class="nav-name">Các Kho Nội Dung</span>
+            <span class="nav-sub">Video &amp; Truyện tranh</span>
+          </div>
+        </div>
+        <span class="nav-badge" id="badge-repos-count">0</span>
+      </div>
 
-    <div class="sidebar-repo-actions">
-      <button type="button" class="btn-add-repo-sidebar" onclick="openRepoManagerModal()">
-        <span>+</span> Thêm Kho
+      <!-- Dynamic Repositories List (Builtin + Custom) -->
+      <div class="sidebar-tree-branch" id="dynamicRepoNavList"></div>
+    </div>
+
+    <div class="sidebar-upload-card" data-tooltip="Tạo Kho Mới">
+      <button type="button" class="sidebar-upload-plus" onclick="openRepoManagerModal()" title="Tạo kho nội dung mới" aria-label="Tạo kho nội dung mới">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M5 12h14"/></svg>
       </button>
-      <button type="button" class="btn-del-repo-sidebar" onclick="openDeleteReposModal()" title="Quản lý &amp; xóa kho nội dung">
-        <span>×</span> Xóa Kho
-      </button>
+      <button type="button" class="sidebar-upload-title" onclick="openRepoManagerModal()">Tạo kho mới</button>
+      <button type="button" class="sidebar-del-link" onclick="openDeleteReposModal()" title="Quản lý &amp; xóa kho nội dung">Quản lý / Xóa kho</button>
     </div>
 
     <div class="nav-group-header">
       <div class="nav-group-label">KHO TRUYỆN &amp; AI</div>
-      <button type="button" class="nav-quick-add-btn" id="btnToggleStorySubList" onclick="toggleStorySubNavCollapsed()" title="Thu gọn / Mở rộng danh sách kho truyện theo từng kho">▾</button>
+      <button type="button" class="nav-quick-add-btn" id="btnToggleStorySubList" onclick="toggleStorySubNavCollapsed()" title="Thu gọn / Mở rộng danh sách kho truyện theo từng kho" aria-expanded="true">▾</button>
     </div>
 
-    <div class="nav-item" id="nav-story_hub" onclick="openStoryHubForRepo('all')">
+    <div class="nav-item" id="nav-story_hub" role="button" tabindex="0" data-tooltip="Kho Tổng Hợp Truyện" data-flyout="stories" onclick="openStoryHubForRepo('all')">
       <div class="nav-item-left">
         <span class="nav-icon">
           <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
@@ -192,9 +211,9 @@
     </div>
 
     <!-- Per-Repo Story Libraries Sub-Tree -->
-    <div class="story-subnav-list" id="storyHubSubNavList"></div>
+    <div class="story-subnav-list sidebar-tree-branch" id="storyHubSubNavList"></div>
 
-    <div class="nav-item" id="nav-ai-scanner" onclick="openAiScannerModal()">
+    <div class="nav-item" id="nav-ai-scanner" role="button" tabindex="0" data-tooltip="AI Quét Tên Truyện" onclick="openAiScannerModal()">
       <div class="nav-item-left">
         <span class="nav-icon">
           <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path stroke-linecap="round" stroke-linejoin="round" d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15z"/></svg>
@@ -211,7 +230,7 @@
       <div class="nav-group-label">CÔNG CỤ HỆ THỐNG</div>
     </div>
 
-    <div class="nav-item" id="nav-youtube-hub" onclick="openYouTubeHub()">
+    <div class="nav-item" id="nav-youtube-hub" role="button" tabindex="0" data-tooltip="Đồng Bộ YouTube" onclick="openYouTubeHub()">
       <div class="nav-item-left">
         <span class="nav-icon" id="ytSidebarIcon">
           <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M23 4v6h-6M1 20v-6h6M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
@@ -224,7 +243,7 @@
       <span class="nav-badge" id="ytSidebarBadge">AUTO</span>
     </div>
 
-    <div class="nav-item" onclick="openCurrentRepoSync()">
+    <div class="nav-item" role="button" tabindex="0" data-tooltip="Cập Nhật Kho Này" onclick="openCurrentRepoSync()">
       <div class="nav-item-left">
         <span class="nav-icon">
           <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
@@ -236,7 +255,7 @@
       </div>
     </div>
 
-    <div class="nav-item" onclick="exportUpdatedIndexHtml()" title="Tải file index.html mới đã gộp toàn bộ dữ liệu">
+    <div class="nav-item" role="button" tabindex="0" data-tooltip="Xuất File Web" onclick="exportUpdatedIndexHtml()" title="Tải file index.html mới đã gộp toàn bộ dữ liệu">
       <div class="nav-item-left">
         <span class="nav-icon">
           <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><path stroke-linecap="round" stroke-linejoin="round" d="M17 21v-8H7v8M7 3v5h8"/></svg>
@@ -249,7 +268,7 @@
       <span class="nav-badge" id="exportTotalBadge">2.2K+</span>
     </div>
 
-    <div class="nav-item" id="nav-favorites" onclick="toggleOnlyFavorites()">
+    <div class="nav-item" id="nav-favorites" role="button" tabindex="0" data-tooltip="Tủ Sách Yêu Thích" onclick="toggleOnlyFavorites()">
       <div class="nav-item-left">
         <span class="nav-icon">
           <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/></svg>
@@ -262,7 +281,7 @@
       <span class="nav-badge" id="favSidebarBadge">0</span>
     </div>
 
-    <div class="nav-item" id="nav-install-app" onclick="openPwaInstallModal()" title="Cài đặt App 1 chạm (PWA) hoặc tải file .APK Android">
+    <div class="nav-item" id="nav-install-app" role="button" tabindex="0" data-tooltip="Cài Đặt App / APK" onclick="openPwaInstallModal()" title="Cài đặt App 1 chạm (PWA) hoặc tải file .APK Android">
       <div class="nav-item-left">
         <span class="nav-icon">
           <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 7v6m0 0l-2.5-2.5M12 13l2.5-2.5"/></svg>
@@ -295,6 +314,7 @@
     </div>
   </div>
 </aside>
+<div id="sidebarCollapsedFlyout" class="sidebar-collapsed-flyout" aria-hidden="true"></div>
 
 <!-- ================== ZONE 3: MAIN EDITORIAL VIEWPORT ================== -->
 <main class="main-viewport">
@@ -392,7 +412,14 @@
     <div id="liveChannelPanelContainer" style="display:none;"></div>
 
     <!-- Repo Hero Banner -->
-    <div class="repo-hero-banner">
+    <div class="repo-hero-banner cotton-frame">
+      <svg class="cotton-cat-corner" width="44" height="32" viewBox="0 0 44 32" fill="none" aria-hidden="true">
+        <path d="M8 26c-3.5 0-6-2.3-6-5.5 0-2.8 2-5 4.8-5.4.9-4.1 4.4-7.1 8.8-7.1 2.7 0 5 1.1 6.7 3 1.1-.5 2.3-.7 3.6-.7 4.5 0 8.1 3.3 8.6 7.6 2.3.7 3.9 2.6 3.9 5 0 2.9-2.3 5.1-5.3 5.1H8z" fill="var(--cotton-cloud-shade, #C9E2FF)" opacity="0.55"/>
+        <path d="M15 22c0-3.6 3-6.5 6.8-6.5s6.8 2.9 6.8 6.5v4H15v-4z" fill="var(--cotton-cloud-fill, #F5FAFF)" stroke="var(--accent-primary, #5EA8FF)" stroke-width="1.2"/>
+        <path d="M16 17l1.4-4 3 2.5M27.6 17l-1.4-4-3 2.5" stroke="var(--accent-primary, #5EA8FF)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="19.6" cy="21" r="1.2" fill="#163366"/><circle cx="24" cy="21" r="1.2" fill="#163366"/>
+        <path class="cotton-sparkle" d="M38 4l1 2.4 2.4 1-2.4 1-1 2.4-1-2.4-2.4-1 2.4-1 1-2.4z" fill="var(--accent-primary, #7CC4FF)"/>
+      </svg>
       <div class="repo-title-col">
         <h1 id="repoTitleDisplay">Kho Manhua Review</h1>
         <p id="repoDescDisplay">844+ Bộ Video Review Manhua / Manhwa Trọn Bộ Siêu Dài Tập. Tự động sắp xếp thời lượng và phân loại thông minh.</p>
@@ -499,6 +526,7 @@
       </div>
     </footer>
   </div>
+  <nav id="scChapterRail" class="sc-chapter-rail" aria-label="Điều hướng cuộn trang"></nav>
 </main>
 
 <!-- ================== ZONE 4: RIGHT LIVE CHANNEL SIDEBAR ================== -->
@@ -510,13 +538,16 @@
   <span class="ch-rail-total-pill" id="channelRailReopenCount">0</span>
 </button>
 
-<aside class="channel-rail" id="channelRail" aria-label="Danh sách kênh YouTube Live">
+<aside class="channel-rail cotton-frame" id="channelRail" aria-label="Danh sách kênh YouTube Live">
   <div class="ch-rail-header">
     <div class="ch-rail-title-row">
-      <div class="ch-rail-title">
+      <div class="ch-rail-title cotton-cloud-cap">
         <span class="ch-live-pulse" id="channelRailLivePulse"></span>
         <span>Kênh Live</span>
         <span class="ch-rail-total-pill" id="channelRailTotalCount">0</span>
+        <svg class="cotton-sparkle" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M8 1l1.7 4.3L14 7l-4.3 1.7L8 13l-1.7-4.3L2 7l4.3-1.7L8 1z" fill="currentColor"/>
+        </svg>
       </div>
       <div class="ch-rail-header-btns">
         <button type="button" class="ch-rail-icon-btn" id="channelRailScanBtn" onclick="scanVisibleChannelsLive(true)" title="Quét trạng thái Live &amp; video mới trực tiếp từ YouTube">🔄</button>
@@ -595,7 +626,7 @@
 
 <!-- ================== MODAL 1: VIDEO DETAIL ================== -->
 <div class="modal-overlay" id="modalVideoOverlay" onclick="closeVideoModal(event)">
-  <div class="modal-container" onclick="event.stopPropagation()">
+  <div class="modal-container cotton-frame" onclick="event.stopPropagation()">
     <button type="button" class="modal-close" onclick="closeVideoModal()" aria-label="Đóng">✕</button>
 
     <div class="thumb-wrap modal-hero-box" id="modalHeroBox">
@@ -811,7 +842,7 @@
 
       <div id="ytPlaylistsSection" style="display:none;">
         <div class="yt-playlists-toolbar">
-          <input type="text" id="ytPlaylistSearchInput" class="repo-form-input" style="flex:1; min-width:220px;" placeholder="Lọc nhanh danh sách phát YouTube của bạn..." oninput="renderYouTubePlaylistsList()">
+          <input type="text" id="ytPlaylistSearchInput" class="repo-form-input" style="flex:1; min-width:min(220px, 100%);" placeholder="Lọc nhanh danh sách phát YouTube của bạn..." oninput="renderYouTubePlaylistsList()">
           <div class="modal-flex-row">
             <button type="button" class="btn-action-hero" onclick="loadMyYouTubePlaylists(true)">🔄 Tải lại</button>
             <button type="button" class="btn-action-hero highlight" onclick="syncAllLinkedReposFromYouTube()">🚀 Đồng Bộ Tất Cả Kho Đã Gắn</button>
@@ -837,8 +868,8 @@
           </li>
           <li>
             <strong>Mở Quyền Cloud Realtime Database:</strong> Mở <a href="https://console.firebase.google.com/project/huy-truyen/database/huy-truyen-default-rtdb/rules" target="_blank" rel="noopener">Firebase RTDB Rules</a> ➔ Dán rule sau rồi bấm <strong>Publish</strong>:
-            <div class="modal-flex-row" style="margin-top:6px;">
-              <code id="fbRulesSnippet" class="code-snippet-box" style="flex:1; margin:0;">{ "rules": { ".read": true, ".write": "auth != null &amp;&amp; auth.uid === '&lt;YOUR_UID&gt;'" } }</code>
+            <div class="modal-flex-row" style="margin-top:6px; min-width:0; max-width:100%;">
+              <code id="fbRulesSnippet" class="code-snippet-box" style="flex:1; min-width:0; max-width:100%; margin:0; overflow-x:auto; word-break:break-all;">{ "rules": { ".read": true, ".write": "auth != null &amp;&amp; auth.uid === '&lt;YOUR_UID&gt;'" } }</code>
               <button type="button" class="btn-action-hero" onclick="copyFirebaseRulesSnippet()">📋 Copy</button>
             </div>
           </li>
@@ -1142,12 +1173,13 @@ Ta Thu Nhận Đồ Đệ Đều Là Khí Vận Chi Tử..."></textarea>
   <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 15l7-7 7 7"/></svg>
 </button>
 
-<script src="./js/idb-store.js?v=22"></script>
-<script src="./js/story-extractor.js?v=22"></script>
-<script src="./js/ai-story-scanner.js?v=22"></script>
-<script src="./js/yt-bridge.js?v=22"></script>
-<script src="./js/app.js?v=22"></script>
-<script src="./js/fx-engine.js?v=22"></script>
-<script src="./js/pwa-manager.js?v=22"></script>
+<script src="./js/idb-store.js?v=23"></script>
+<script src="./js/story-extractor.js?v=23"></script>
+<script src="./js/ai-story-scanner.js?v=23"></script>
+<script src="./js/yt-bridge.js?v=23"></script>
+<script src="./js/app.js?v=23"></script>
+<script src="./js/fx-engine.js?v=23"></script>
+<script src="./js/scroll-craft.js?v=23" defer></script>
+<script src="./js/pwa-manager.js?v=23"></script>
 </body>
 </html>

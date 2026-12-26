@@ -79,12 +79,14 @@ jobs:
       - name: Publish APK to GitHub Release (latest)
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.0
-          name: "Hyu Multiverse Android App v1.0.0"
+          tag_name: v1.1.0
+          name: "Hyu Multiverse Android App v1.1.0 — Cotton Candy Clouds Cinema"
           body: |
-            ## 📲 App Android Gốc — Hyu Multiverse
-            - Tải file **`HyuMultiverse.apk`** bên dưới và cài trực tiếp trên điện thoại Android (Android 7.0+).
-            - Hỗ trợ xem YouTube xoay ngang toàn màn hình, nút Back thông minh (đóng modal trước khi thoát), thanh trạng thái tối chuẩn Discord & tự động cập nhật mọi tính năng mới từ web mà không cần cài lại APK!
+            ## 📲 App Android Gốc — Hyu Multiverse v1.1.0 (Cotton Candy Clouds Cinema + Android 15 Edge-to-Edge)
+            - Tải file **`HyuMultiverse.apk`** bên dưới và cài trực tiếp trên điện thoại Android (Android 7.0+ / tối ưu Android 15 `targetSdk 35`).
+            - **Cotton Candy Clouds Cinema**: Đồng bộ màu sắc 1:1 với bản web (`cotton-dark` `#0A162E` & `cotton-light` `#ECF5FF`), lưu chủ đề gần nhất trong `SharedPreferences` giúp khởi động lạnh không bị chớp sáng/tối, cùng màn hình chờ & thẻ mất mạng kính mờ bầu trời mây kẹo bông.
+            - **Android 15 Edge-to-Edge chuẩn mực (`WindowInsetsCompat`)**: Thanh pill trên không đè vào nốt ruồi/thanh trạng thái, Magic Dock dưới không đè vào thanh cử chỉ, bàn phím IME tự đẩy mượt ô nhập liệu, và xem YouTube xoay ngang tràn viền không đen tai thỏ (`shortEdges` + giữ sáng màn hình).
+            - **Chống OEM Force-Dark & tối ưu WebView**: Chặn tự động đảo màu trên MIUI/OneUI/Android 13+, khóa zoom & giới hạn `textZoom` 90–110%, cơ chế cache thông minh tự lấy bản deploy web mới nhất, xử lý mượt lỗi HTTP 503 Offline, watchdog splash 4.5s chống treo, cùng đăng nhập Google OAuth nội bộ hỗ trợ nút Back từng bước.
           files: dist/HyuMultiverse.apk
           make_latest: true
         env:

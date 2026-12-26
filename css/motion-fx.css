@@ -1,7 +1,7 @@
 /* ==========================================================================
-   HYU MULTIVERSE — CELESTIAL FROSTED CINEMA ("THẤU KÍNH ĐIỆN ẢNH")
-   Layer 7: GPU-Only Motion FX, Ambient Backdrop, Light-Contrast Safeguards
-            & Accessibility Reduced Motion
+   HYU MULTIVERSE — COTTON CANDY CLOUDS NIGHT CINEMA
+   Layer 7: True Spatial 3D Depth, Image #1 Rotating Backplate & Kinetic Arrow,
+            Cotton Candy Luminous Frames, Ambient Backdrop & Reduced Motion
    ========================================================================== */
 
 @layer fx {
@@ -18,7 +18,8 @@
     transform-origin: left center;
     transform: scaleX(0);
     will-change: transform;
-    opacity: 0.94;
+    opacity: 0.96;
+    box-shadow: 0 0 12px rgba(124, 196, 255, 0.55);
   }
 
   /* 2. Full-Viewport GPU Atmospheric Canvas */
@@ -56,14 +57,14 @@
     transition: opacity 0.85s ease;
     will-change: opacity;
   }
-  /* Subtle wash on light themes so pastel frosted glass remains luminous */
   .ambient-art-layer.visible {
     opacity: 0.055;
   }
+  body[data-theme="cotton-dark"] .ambient-art-layer.visible,
   body[data-theme="cinema-dark"] .ambient-art-layer.visible,
   body[data-theme="onyx"] .ambient-art-layer.visible,
   body[data-theme="midnight"] .ambient-art-layer.visible {
-    opacity: 0.13;
+    opacity: 0.14;
   }
 
   .ambient-vignette {
@@ -86,12 +87,13 @@
     height: 94px;
     border-radius: 12px;
     overflow: hidden;
-    border: 1px solid var(--glass-stroke);
+    border: 1px solid var(--cotton-border, var(--glass-stroke));
     box-shadow: var(--shadow-md);
     opacity: 0.18;
     will-change: transform;
     transition: opacity var(--dur-normal) var(--ease-out);
   }
+  body[data-theme="cotton-dark"] .fx-parallax-card,
   body[data-theme="cinema-dark"] .fx-parallax-card,
   body[data-theme="onyx"] .fx-parallax-card,
   body[data-theme="midnight"] .fx-parallax-card {
@@ -124,24 +126,24 @@
     display: none;
   }
 
-  /* 5. Staggered GPU Card Entrance (Spatial Reveal & Scale) */
+  /* 5. Staggered GPU Card Entrance (transition ONLY during .fx-revealing so hover/3D stays instant!) */
   .fx-reveal-pending {
-    opacity: 0.36;
+    opacity: 0.34;
     transform: translate3d(0, 20px, 0) scale(0.96);
+  }
+  .fx-revealing {
+    transition: opacity 420ms var(--ease-out),
+                transform 450ms var(--ease-out);
   }
   .fx-revealed {
     opacity: 1;
-    transition: opacity 420ms var(--ease-out),
-                transform 450ms var(--ease-out),
-                border-color var(--dur-fast) var(--ease-out),
-                box-shadow var(--dur-fast) var(--ease-out);
   }
   body.fx-no-scroll .fx-reveal-pending {
     opacity: 1;
     transform: none;
   }
 
-  /* 6. SpatialVideoCard 3D Perspective, Optical Glare & Z-Depth Layering (Desktop Fine Pointers Only) */
+  /* 6. SpatialVideoCard 3D Toggle Button (visible on all desktops >= 901px including hybrid touch laptops!) */
   .cinema-3d-btn {
     padding: 0 10px;
     font-family: var(--font-mono);
@@ -158,58 +160,247 @@
     transition: background-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
   }
   .cinema-3d-btn.is-on {
-    border-color: var(--accent-primary-border);
+    border-color: var(--cotton-border, var(--accent-primary-border));
     color: var(--accent-primary);
+    box-shadow: var(--cotton-glow, 0 0 18px rgba(124, 196, 255, 0.28));
   }
   .cinema-3d-btn.is-on .cinema-3d-dot {
     background: var(--accent-primary);
-    box-shadow: 0 0 0 3px var(--accent-soft);
+    box-shadow: 0 0 0 3px var(--accent-soft), 0 0 10px rgba(124, 196, 255, 0.75);
   }
 
-  @media (pointer: coarse), (max-width: 900px) {
+  @media (max-width: 900px) {
     .cinema-3d-btn {
       display: none !important;
     }
   }
 
-  /* Gate Spatial 3D Tilt & Z-Depth strictly on non-touch fine-pointer desktops (body:not(.fx-touch-device)) */
+  /* 7. Kinetic Arrow Icon (Image #1 Interactive Card Pattern) */
+  .card-go-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 1px solid var(--border-strong);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--ink-secondary);
+    flex-shrink: 0;
+    transform: rotate(-45deg);
+    transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+                color 200ms ease,
+                border-color 200ms ease,
+                background-color 200ms ease,
+                box-shadow 220ms ease;
+  }
+  .card:hover .card-go-icon,
+  .comic-card:hover .card-go-icon,
+  .story-group-card:hover .card-go-icon,
+  .cinema-topic-card:hover .card-go-icon,
+  .portal-card:hover .card-go-icon,
+  .is-spatial-active .card-go-icon {
+    transform: rotate(0deg);
+    color: var(--ink-on-accent, #FFFFFF);
+    background: var(--accent-primary);
+    border-color: var(--accent-primary);
+    box-shadow: 0 0 14px rgba(124, 196, 255, 0.55);
+  }
+
+  /* 8. True 3D Spatial Depth + Image #1 Stacked Rotating Backplate + Specular Glare (Desktop >= 901px) */
   @media (min-width: 901px) {
-    /* Promote to 3D preserve-3d compositor layer strictly while tilting/settling (0 idle VRAM overhead) */
+    /* Allow Image #1 rotating backplates & Z-extruded pills to breathe cleanly without abrupt hover-out clipping */
+    body:not(.fx-no-spotlight) .card,
+    body:not(.fx-no-spotlight) .comic-card,
+    body:not(.fx-no-spotlight) .story-group-card,
+    body:not(.fx-no-spotlight) .cinema-topic-card {
+      position: relative;
+      overflow: visible;
+    }
+    body:not(.fx-no-spotlight) .card > *,
+    body:not(.fx-no-spotlight) .comic-card > *,
+    body:not(.fx-no-spotlight) .story-group-card > *,
+    body:not(.fx-no-spotlight) .cinema-topic-card > :not(.cinema-topic-tools) {
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Keep thumbnail corners razor-sharp when parent card is overflow:visible */
+    body:not(.fx-no-spotlight) .card .thumb-wrap,
+    body:not(.fx-no-spotlight) .comic-card .comic-poster-box {
+      border-radius: 19px 19px 0 0;
+      transition: transform 280ms var(--ease-out), box-shadow 280ms var(--ease-out), border-radius 240ms ease;
+    }
+    body:not(.fx-no-spotlight) .card .thumb-wrap img,
+    body:not(.fx-no-spotlight) .card .thumb-wrap .thumb-gradient,
+    body:not(.fx-no-spotlight) .card .play-hover-overlay,
+    body:not(.fx-no-spotlight) .comic-card .comic-poster-img,
+    body:not(.fx-no-spotlight) .comic-card .comic-gradient {
+      border-radius: inherit;
+    }
+
+    /* Replace overflowing corner bubble on .cinema-topic-card with clean inset radial glow so overflow:visible never leaks */
+    body:not(.fx-no-spotlight) .cinema-topic-card::after {
+      inset: 0;
+      right: 0;
+      top: 0;
+      width: auto;
+      height: auto;
+      border-radius: inherit;
+      background: radial-gradient(96px circle at 92% 8%, rgba(255, 255, 255, 0.36) 0%, transparent 72%);
+    }
+    body[data-theme="cotton-dark"]:not(.fx-no-spotlight) .cinema-topic-card::after,
+    body[data-theme="cinema-dark"]:not(.fx-no-spotlight) .cinema-topic-card::after,
+    body[data-theme="onyx"]:not(.fx-no-spotlight) .cinema-topic-card::after,
+    body[data-theme="midnight"]:not(.fx-no-spotlight) .cinema-topic-card::after {
+      background: radial-gradient(96px circle at 92% 8%, rgba(168, 212, 255, 0.16) 0%, transparent 72%);
+    }
+
+    /* IMAGE #1: Stacked Rotating Backplate (::before) sitting physically behind the card in 3D space */
+    body:not(.fx-no-spotlight) .card::before,
+    body:not(.fx-no-spotlight) .comic-card::before,
+    body:not(.fx-no-spotlight) .story-group-card::before,
+    body:not(.fx-no-spotlight) .cinema-topic-card::before {
+      content: "";
+      position: absolute;
+      inset: 2px;
+      border-radius: inherit;
+      background: var(--card-backplate-bg, linear-gradient(135deg, rgba(118, 178, 255, 0.30) 0%, rgba(255, 174, 224, 0.26) 100%));
+      border: 1px solid var(--cotton-border, rgba(164, 210, 255, 0.52));
+      z-index: -1;
+      opacity: 0;
+      transform: rotate(0deg) translate3d(0, 0, -18px) scale(0.97);
+      transition: transform 340ms cubic-bezier(0.22, 1, 0.36, 1),
+                  opacity 240ms ease,
+                  box-shadow 340ms ease;
+      pointer-events: none;
+    }
+
+    /* Disable backdrop-filter on hover/tilting so CSS Transforms L2 NEVER flattens preserve-3d! */
+    body:not(.fx-no-spotlight) .card:hover,
+    body:not(.fx-no-spotlight) .comic-card:hover,
+    body:not(.fx-no-spotlight) .story-group-card:hover,
+    body:not(.fx-no-spotlight) .cinema-topic-card:hover {
+      transform-style: preserve-3d;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      z-index: 8;
+    }
+    body:not(.fx-no-spotlight) .card:hover,
+    body:not(.fx-no-spotlight) .comic-card:hover,
+    body:not(.fx-no-spotlight) .story-group-card:hover {
+      background: var(--card-tilt-surface, var(--bg-surface));
+    }
+
+    body:not(.fx-no-spotlight) .card:hover::before,
+    body:not(.fx-no-spotlight) .card.is-spatial-active::before,
+    body:not(.fx-no-spotlight) .comic-card:hover::before,
+    body:not(.fx-no-spotlight) .comic-card.is-spatial-active::before,
+    body:not(.fx-no-spotlight) .story-group-card:hover::before,
+    body:not(.fx-no-spotlight) .story-group-card.is-spatial-active::before {
+      opacity: 1;
+      transform: rotate(6.5deg) translate3d(4px, 3px, -18px);
+      box-shadow: 0 14px 32px -8px rgba(10, 20, 48, 0.45);
+    }
+    body:not(.fx-no-spotlight) .cinema-topic-card:hover::before,
+    body:not(.fx-no-spotlight) .cinema-topic-card.is-spatial-active::before {
+      opacity: 1;
+      transform: rotate(8deg) translate3d(4px, 3px, -18px);
+      box-shadow: 0 14px 32px -8px rgba(10, 20, 48, 0.45);
+    }
+
+    /* Floating Media Lift (Image #1 thumbnail elevation on hover) */
+    body:not(.fx-no-spotlight) .card:hover .thumb-wrap,
+    body:not(.fx-no-spotlight) .comic-card:hover .comic-poster-box {
+      transform: translate3d(0, -5px, 12px);
+      box-shadow: 0 14px 28px -10px rgba(10, 22, 54, 0.48);
+    }
+
+    /* CRITICAL 3D PRESERVE-3D PROMOTION (strip backdrop-filter & filter on active tilting stages!) */
     body:not(.fx-no-spotlight):not(.fx-touch-device) .is-spatial-tilting {
       transform-style: preserve-3d;
       will-change: transform;
-      transition: border-color var(--dur-fast) var(--ease-out),
-                  box-shadow var(--dur-normal) var(--ease-out) !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      z-index: 12;
+      transition: border-color var(--dur-fast) var(--ease-out) !important;
     }
 
-    /* Keep rounded thumbnail clipping razor-sharp while allowing true Z-extrusion */
-    body:not(.fx-no-spotlight):not(.fx-touch-device) .card.is-spatial-tilting {
-      overflow: visible;
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .card.is-spatial-tilting,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .comic-card.is-spatial-tilting,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .story-group-card.is-spatial-tilting,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .story-hub-card.is-spatial-tilting,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .portal-card.is-spatial-tilting {
+      background: var(--card-tilt-surface, var(--bg-surface));
+      box-shadow:
+        var(--sx, 0px) var(--sy, 22px) 44px -14px rgba(10, 22, 54, 0.56),
+        0 0 0 1.5px var(--cotton-border, rgba(164, 210, 255, 0.58)),
+        var(--cotton-glow, 0 0 28px rgba(124, 196, 255, 0.28));
     }
+
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .cinema-topic-card.is-spatial-tilting {
+      box-shadow:
+        var(--sx, 0px) var(--sy, 22px) 44px -14px rgba(10, 22, 54, 0.56),
+        0 0 0 1.5px var(--cotton-border, rgba(164, 210, 255, 0.58)),
+        var(--cotton-glow, 0 0 28px rgba(124, 196, 255, 0.28));
+    }
+
+    /* Full .cinema-media-card tilt (prevents py=+0.5 clamping on title area!) */
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .cinema-media-card.is-spatial-tilting {
+      background: transparent;
+      box-shadow: none;
+    }
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .cinema-media-card.is-spatial-tilting .cinema-media-art {
+      overflow: visible;
+      transform-style: preserve-3d;
+      transform: none;
+      box-shadow:
+        var(--sx, 0px) var(--sy, 22px) 44px -14px rgba(10, 22, 54, 0.56),
+        0 0 0 1.5px var(--cotton-border, rgba(164, 210, 255, 0.58)),
+        var(--cotton-glow, 0 0 28px rgba(124, 196, 255, 0.28));
+    }
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .cinema-media-card.is-spatial-tilting .cinema-media-art img,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .cinema-media-card.is-spatial-tilting .cinema-media-play {
+      border-radius: 18px;
+      transform: none;
+    }
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .cinema-media-card.is-spatial-tilting .cinema-top-pill {
+      border-radius: 18px 0 12px 0;
+    }
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .cinema-media-card.is-spatial-active .cinema-media-info {
+      transform: translateZ(14px);
+    }
+
+    /* Top 10 slanted cards: CRITICAL filter:none so preserve-3d tilts in true 3D! */
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .cinema-top-frame.is-spatial-tilting {
+      filter: none !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      background: transparent;
+      box-shadow: none;
+      transform-style: preserve-3d;
+    }
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .cinema-top-frame.is-spatial-tilting .cinema-top-art {
+      box-shadow:
+        var(--sx, 0px) var(--sy, 22px) 44px -14px rgba(10, 22, 54, 0.58),
+        var(--cotton-glow, 0 0 26px rgba(124, 196, 255, 0.30));
+    }
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .cinema-top-card:hover .cinema-top-frame.is-spatial-tilting .cinema-top-art img {
+      transform: none;
+    }
+
+    /* Allow true Z-extrusion on video & comic card thumbs while keeping razor-sharp corners */
     body:not(.fx-no-spotlight):not(.fx-touch-device) .card.is-spatial-tilting .thumb-wrap {
       overflow: visible;
       transform-style: preserve-3d;
-      border-radius: 19px 19px 0 0;
-    }
-    body:not(.fx-no-spotlight):not(.fx-touch-device) .card.is-spatial-tilting .thumb-wrap img,
-    body:not(.fx-no-spotlight):not(.fx-touch-device) .card.is-spatial-tilting .thumb-wrap .thumb-gradient,
-    body:not(.fx-no-spotlight):not(.fx-touch-device) .card.is-spatial-tilting .play-hover-overlay {
       border-radius: 19px 19px 0 0;
     }
     body:not(.fx-no-spotlight):not(.fx-touch-device) .card.is-spatial-tilting:hover .thumb-wrap img {
       transform: none;
     }
 
-    body:not(.fx-no-spotlight):not(.fx-touch-device) .comic-card.is-spatial-tilting {
-      overflow: visible;
-    }
     body:not(.fx-no-spotlight):not(.fx-touch-device) .comic-card.is-spatial-tilting .comic-poster-box {
       overflow: visible;
       transform-style: preserve-3d;
-      border-radius: 19px 19px 0 0;
-    }
-    body:not(.fx-no-spotlight):not(.fx-touch-device) .comic-card.is-spatial-tilting .comic-poster-img,
-    body:not(.fx-no-spotlight):not(.fx-touch-device) .comic-card.is-spatial-tilting .comic-gradient {
       border-radius: 19px 19px 0 0;
     }
     body:not(.fx-no-spotlight):not(.fx-touch-device) .comic-card.is-spatial-tilting .comic-status-pill {
@@ -219,22 +410,7 @@
       transform: none;
     }
 
-    body:not(.fx-no-spotlight):not(.fx-touch-device) .cinema-media-art.is-spatial-tilting {
-      overflow: visible;
-      transform-style: preserve-3d;
-    }
-    body:not(.fx-no-spotlight):not(.fx-touch-device) .cinema-media-art.is-spatial-tilting img,
-    body:not(.fx-no-spotlight):not(.fx-touch-device) .cinema-media-art.is-spatial-tilting .cinema-media-play {
-      border-radius: 18px;
-    }
-    body:not(.fx-no-spotlight):not(.fx-touch-device) .cinema-media-art.is-spatial-tilting .cinema-top-pill {
-      border-radius: 18px 0 12px 0;
-    }
-    body:not(.fx-no-spotlight):not(.fx-touch-device) .cinema-media-card:hover .cinema-media-art.is-spatial-tilting img {
-      transform: none;
-    }
-
-    /* Counter-moving optical glare sheen on thumbnail / artwork plane */
+    /* Vivid Cotton Candy Counter-Moving Specular Glare Sheen on artwork planes */
     body:not(.fx-no-spotlight):not(.fx-touch-device) .card .thumb-wrap::after,
     body:not(.fx-no-spotlight):not(.fx-touch-device) .comic-card .comic-poster-box::after,
     body:not(.fx-no-spotlight):not(.fx-touch-device) .cinema-media-art::after,
@@ -247,28 +423,15 @@
       z-index: 2;
       opacity: var(--sgo, 0);
       background: radial-gradient(
-        240px circle at var(--sgx, 50%) var(--sgy, 50%),
-        rgba(255, 255, 255, 0.26) 0%,
-        rgba(255, 255, 255, 0.08) 42%,
+        260px circle at var(--sgx, 50%) var(--sgy, 50%),
+        rgba(220, 240, 255, 0.36) 0%,
+        rgba(255, 210, 238, 0.14) 38%,
         transparent 72%
       );
       transition: opacity 180ms ease;
     }
-    body[data-theme="cinema-dark"]:not(.fx-no-spotlight):not(.fx-touch-device) .card .thumb-wrap::after,
-    body[data-theme="cinema-dark"]:not(.fx-no-spotlight):not(.fx-touch-device) .comic-card .comic-poster-box::after,
-    body[data-theme="cinema-dark"]:not(.fx-no-spotlight):not(.fx-touch-device) .cinema-media-art::after,
-    body[data-theme="cinema-dark"]:not(.fx-no-spotlight):not(.fx-touch-device) .cinema-top-art::after,
-    body[data-theme="onyx"]:not(.fx-no-spotlight):not(.fx-touch-device) .card .thumb-wrap::after,
-    body[data-theme="midnight"]:not(.fx-no-spotlight):not(.fx-touch-device) .card .thumb-wrap::after {
-      background: radial-gradient(
-        240px circle at var(--sgx, 50%) var(--sgy, 50%),
-        rgba(255, 255, 255, 0.16) 0%,
-        rgba(255, 255, 255, 0.06) 40%,
-        transparent 72%
-      );
-    }
 
-    /* True Z-Depth Layer Separation (translateZ 18px–24px) on hover */
+    /* TRUE Z-DEPTH LAYER SEPARATION (translateZ 24px / 26px / 32px) */
     body:not(.fx-no-spotlight):not(.fx-touch-device) .card .duration-pill,
     body:not(.fx-no-spotlight):not(.fx-touch-device) .card .rank-badge,
     body:not(.fx-no-spotlight):not(.fx-touch-device) .card .live-badge-floating,
@@ -281,47 +444,45 @@
     body:not(.fx-no-spotlight):not(.fx-touch-device) .comic-card .comic-chap-badge,
     body:not(.fx-no-spotlight):not(.fx-touch-device) .comic-card .comic-update-time,
     body:not(.fx-no-spotlight):not(.fx-touch-device) .comic-card .fav-btn,
-    body:not(.fx-no-spotlight):not(.fx-touch-device) .cinema-media-art .cinema-corner-badge,
-    body:not(.fx-no-spotlight):not(.fx-touch-device) .cinema-media-art .cinema-top-pill,
-    body:not(.fx-no-spotlight):not(.fx-touch-device) .cinema-media-art .cinema-media-play-orb {
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .comic-card .card-del-btn,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .cinema-media-card .cinema-corner-badge,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .cinema-media-card .cinema-top-pill,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .cinema-media-card .cinema-media-play-orb,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .cinema-media-card .cinema-media-info {
       transition: transform 240ms var(--ease-out),
                   opacity var(--dur-fast) var(--ease-out),
                   background-color var(--dur-fast) var(--ease-out);
     }
 
-    body:not(.fx-no-spotlight):not(.fx-touch-device) .card.is-spatial-active .duration-pill,
-    body:not(.fx-no-spotlight):not(.fx-touch-device) .card.is-spatial-active .rank-badge,
-    body:not(.fx-no-spotlight):not(.fx-touch-device) .card.is-spatial-active .live-badge-floating,
-    body:not(.fx-no-spotlight):not(.fx-touch-device) .comic-card.is-spatial-active .comic-status-pill,
-    body:not(.fx-no-spotlight):not(.fx-touch-device) .comic-card.is-spatial-active .comic-chap-badge,
-    body:not(.fx-no-spotlight):not(.fx-touch-device) .comic-card.is-spatial-active .comic-update-time,
-    body:not(.fx-no-spotlight):not(.fx-touch-device) .cinema-media-art.is-spatial-active .cinema-corner-badge,
-    body:not(.fx-no-spotlight):not(.fx-touch-device) .cinema-media-art.is-spatial-active .cinema-top-pill {
-      transform: translateZ(18px);
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .is-spatial-active .duration-pill,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .is-spatial-active .rank-badge,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .is-spatial-active .live-badge-floating,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .is-spatial-active .comic-status-pill,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .is-spatial-active .comic-chap-badge,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .is-spatial-active .comic-update-time,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .is-spatial-active .cinema-corner-badge,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .is-spatial-active .cinema-top-pill {
+      transform: translateZ(24px);
     }
 
-    body:not(.fx-no-spotlight):not(.fx-touch-device) .card.is-spatial-active .fav-btn,
-    body:not(.fx-no-spotlight):not(.fx-touch-device) .card.is-spatial-active .card-del-btn,
-    body:not(.fx-no-spotlight):not(.fx-touch-device) .card.is-spatial-active .ai-scanned-pill,
-    body:not(.fx-no-spotlight):not(.fx-touch-device) .card.is-spatial-active .yt-unsynced-pill,
-    body:not(.fx-no-spotlight):not(.fx-touch-device) .comic-card.is-spatial-active .fav-btn,
-    body:not(.fx-no-spotlight):not(.fx-touch-device) .comic-card.is-spatial-active .card-del-btn {
-      transform: translateZ(20px);
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .is-spatial-active .fav-btn,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .is-spatial-active .card-del-btn,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .is-spatial-active .ai-scanned-pill,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .is-spatial-active .yt-unsynced-pill {
+      transform: translateZ(26px);
     }
-    body:not(.fx-no-spotlight):not(.fx-touch-device) .card.is-spatial-active .fav-btn:hover,
-    body:not(.fx-no-spotlight):not(.fx-touch-device) .card.is-spatial-active .card-del-btn:hover,
-    body:not(.fx-no-spotlight):not(.fx-touch-device) .comic-card.is-spatial-active .fav-btn:hover,
-    body:not(.fx-no-spotlight):not(.fx-touch-device) .comic-card.is-spatial-active .card-del-btn:hover {
-      transform: translateZ(22px) scale(1.1);
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .is-spatial-active .fav-btn:hover,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .is-spatial-active .card-del-btn:hover {
+      transform: translateZ(28px) scale(1.1);
     }
 
-    body:not(.fx-no-spotlight):not(.fx-touch-device) .card.is-spatial-active .play-hover-overlay,
-    body:not(.fx-no-spotlight):not(.fx-touch-device) .cinema-media-art.is-spatial-active .cinema-media-play {
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .is-spatial-active .play-hover-overlay,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .is-spatial-active .cinema-media-play {
       transform-style: preserve-3d;
     }
-    body:not(.fx-no-spotlight):not(.fx-touch-device) .card.is-spatial-active .play-circle,
-    body:not(.fx-no-spotlight):not(.fx-touch-device) .cinema-media-art.is-spatial-active .cinema-media-play-orb {
-      transform: translateZ(24px) scale(1);
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .is-spatial-active .play-circle,
+    body:not(.fx-no-spotlight):not(.fx-touch-device) .is-spatial-active .cinema-media-play-orb {
+      transform: translateZ(32px) scale(1.04);
     }
 
     /* Theme-Aware Cursor Spotlight Border Sheen on Full Card */
@@ -349,13 +510,190 @@
     }
   }
 
-  /* 7. Light-Theme Contrast Safeguards (cinema-light DEFAULT + light Warm Paper)
-        Prevents any JS-injected dark-mode inline text colors from losing contrast */
-  body:not([data-theme]) .sync-modal-container [style*="color:#fff"],
-  body:not([data-theme]) .sync-modal-container [style*="color: #fff"],
-  body:not([data-theme]) .sync-modal-container [style*="color:#ffffff"],
-  body:not([data-theme]) .bulk-delete-bar [style*="color:#fff"],
-  body:not([data-theme]) .bulk-delete-bar [style*="color: #fff"],
+  /* ========================================================================
+     9. COTTON CANDY CLOUDS LUMINOUS FRAMES, CLOUD CAPS, SPARKLES & CAT ACCENTS
+     ======================================================================== */
+  .cotton-frame {
+    border: 1.5px solid var(--cotton-border, rgba(164, 210, 255, 0.58));
+    box-shadow: var(--shadow-lg), var(--cotton-glow, 0 0 28px rgba(124, 196, 255, 0.28));
+  }
+  .cotton-frame:not(.channel-rail):not(#channelRail):not(.sidebar):not(#mainSidebar) {
+    position: relative;
+  }
+
+  /* Slanted dual diagonal frosted-glass reflection bands (Etsy Transparent Area frame style) */
+  .cotton-glass-sheen {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: 3;
+    overflow: hidden;
+    background: linear-gradient(
+      126deg,
+      transparent 0%,
+      transparent 16%,
+      rgba(226, 243, 255, 0.14) 17%,
+      rgba(226, 243, 255, 0.14) 24%,
+      transparent 25%,
+      transparent 31%,
+      rgba(255, 224, 244, 0.10) 32%,
+      rgba(255, 224, 244, 0.10) 36%,
+      transparent 37%,
+      transparent 100%
+    );
+  }
+
+  /* Puffy Cloud-Shaped Glowing Pill Badge */
+  .cotton-cloud-cap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 18px;
+    border-radius: 999px;
+    background: linear-gradient(
+      180deg,
+      var(--cotton-cloud-fill, #F4F9FF) 0%,
+      var(--cotton-cloud-shade, #C9E2FF) 100%
+    );
+    color: #163366;
+    font-family: var(--font-display);
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    border: 1px solid rgba(255, 255, 255, 0.92);
+    box-shadow:
+      0 4px 16px rgba(138, 192, 255, 0.48),
+      inset 0 2px 0 #FFFFFF;
+    isolation: isolate;
+  }
+  .cotton-cloud-cap::before,
+  .cotton-cloud-cap::after {
+    content: "";
+    position: absolute;
+    border-radius: 50%;
+    background: linear-gradient(
+      180deg,
+      var(--cotton-cloud-fill, #F4F9FF) 0%,
+      var(--cotton-cloud-shade, #C9E2FF) 100%
+    );
+    box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.95);
+    pointer-events: none;
+    z-index: -1;
+  }
+  .cotton-cloud-cap::before {
+    width: 18px;
+    height: 18px;
+    left: 10px;
+    top: -7px;
+  }
+  .cotton-cloud-cap::after {
+    width: 14px;
+    height: 14px;
+    right: 12px;
+    top: -5px;
+  }
+
+  /* Animated Twinkling 4-Point Cotton Candy Star */
+  .cotton-sparkle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #A8D4FF;
+    filter: drop-shadow(0 0 6px rgba(168, 212, 255, 0.85));
+    animation: cottonTwinkle 3.2s ease-in-out infinite;
+    will-change: transform, opacity;
+    pointer-events: none;
+  }
+  .cotton-sparkle.is-pink {
+    color: #FFB6DC;
+    filter: drop-shadow(0 0 6px rgba(255, 182, 220, 0.85));
+    animation-delay: 0.9s;
+  }
+  @keyframes cottonTwinkle {
+    0%, 100% {
+      opacity: 0.45;
+      transform: scale(0.85) rotate(0deg);
+    }
+    50% {
+      opacity: 1;
+      transform: scale(1.15) rotate(12deg);
+    }
+  }
+
+  /* Peeking Minimal Cloud-Cat Corner Accent */
+  .cotton-cat-corner {
+    position: absolute;
+    right: 16px;
+    top: -22px;
+    width: 44px;
+    height: 32px;
+    pointer-events: none;
+    z-index: 6;
+    filter: drop-shadow(0 4px 10px rgba(124, 196, 255, 0.45));
+    animation: cottonCatBob 4.2s ease-in-out infinite;
+    will-change: transform;
+  }
+  @keyframes cottonCatBob {
+    0%, 100% {
+      transform: translate3d(0, 0, 0);
+    }
+    50% {
+      transform: translate3d(0, -3px, 0);
+    }
+  }
+
+  /* Sleek Cotton Candy Cloud Alert Pill Toast (Image #10 Cloud Alert Style) */
+  .hyu-toast {
+    background: linear-gradient(
+      180deg,
+      rgba(246, 251, 255, 0.95) 0%,
+      rgba(216, 236, 255, 0.92) 100%
+    );
+    border: 1.5px solid var(--cotton-border, rgba(164, 210, 255, 0.78));
+    color: #163366;
+    box-shadow:
+      0 14px 36px -10px rgba(18, 42, 92, 0.42),
+      0 0 24px rgba(138, 196, 255, 0.45),
+      inset 0 2px 0 rgba(255, 255, 255, 0.96);
+    padding: 11px 22px;
+  }
+  .hyu-toast::before {
+    content: "✦";
+    color: #5BA4FF;
+    font-size: 0.85rem;
+    line-height: 1;
+    filter: drop-shadow(0 0 6px rgba(91, 164, 255, 0.65));
+  }
+  body[data-theme="cotton-dark"] .hyu-toast,
+  body[data-theme="cinema-dark"] .hyu-toast,
+  body[data-theme="midnight"] .hyu-toast {
+    background: linear-gradient(
+      180deg,
+      rgba(22, 42, 84, 0.94) 0%,
+      rgba(14, 28, 60, 0.94) 100%
+    );
+    color: #EEF6FF;
+    border-color: var(--cotton-border, rgba(164, 210, 255, 0.68));
+    box-shadow:
+      0 16px 38px -10px rgba(4, 10, 28, 0.72),
+      var(--cotton-glow, 0 0 28px rgba(124, 196, 255, 0.36)),
+      inset 0 1px 0 rgba(226, 243, 255, 0.34);
+  }
+  body[data-theme="cotton-dark"] .hyu-toast::before,
+  body[data-theme="cinema-dark"] .hyu-toast::before,
+  body[data-theme="midnight"] .hyu-toast::before {
+    color: #FFB6DC;
+    filter: drop-shadow(0 0 6px rgba(255, 182, 220, 0.78));
+  }
+
+  /* 10. Light-Theme Contrast Safeguards (cotton-light, cinema-light, light Warm Paper) */
+  body[data-theme="cotton-light"] .sync-modal-container [style*="color:#fff"],
+  body[data-theme="cotton-light"] .sync-modal-container [style*="color: #fff"],
+  body[data-theme="cotton-light"] .sync-modal-container [style*="color:#ffffff"],
+  body[data-theme="cotton-light"] .bulk-delete-bar [style*="color:#fff"],
+  body[data-theme="cotton-light"] .bulk-delete-bar [style*="color: #fff"],
   body[data-theme="cinema-light"] .sync-modal-container [style*="color:#fff"],
   body[data-theme="cinema-light"] .sync-modal-container [style*="color: #fff"],
   body[data-theme="cinema-light"] .sync-modal-container [style*="color:#ffffff"],
@@ -369,8 +707,8 @@
     color: var(--ink-strong) !important;
   }
 
-  body:not([data-theme]) .yt-unsynced-banner [style*="color:#fde68a"],
-  body:not([data-theme]) .yt-bridge-queue-card [style*="color:#fde68a"],
+  body[data-theme="cotton-light"] .yt-unsynced-banner [style*="color:#fde68a"],
+  body[data-theme="cotton-light"] .yt-bridge-queue-card [style*="color:#fde68a"],
   body[data-theme="cinema-light"] .yt-unsynced-banner [style*="color:#fde68a"],
   body[data-theme="cinema-light"] .yt-bridge-queue-card [style*="color:#fde68a"],
   body[data-theme="light"] .yt-unsynced-banner [style*="color:#fde68a"],
@@ -378,14 +716,14 @@
     color: var(--accent-amber) !important;
   }
 
-  body:not([data-theme]) .bulk-delete-bar [style*="color:#fca5a5"],
+  body[data-theme="cotton-light"] .bulk-delete-bar [style*="color:#fca5a5"],
   body[data-theme="cinema-light"] .bulk-delete-bar [style*="color:#fca5a5"],
   body[data-theme="light"] .bulk-delete-bar [style*="color:#fca5a5"] {
     color: var(--accent-danger) !important;
   }
 
-  body:not([data-theme]) .sync-modal-container [style*="color:#cbd5e1"],
-  body:not([data-theme]) .sync-modal-container [style*="color:#94a3b8"],
+  body[data-theme="cotton-light"] .sync-modal-container [style*="color:#cbd5e1"],
+  body[data-theme="cotton-light"] .sync-modal-container [style*="color:#94a3b8"],
   body[data-theme="cinema-light"] .sync-modal-container [style*="color:#cbd5e1"],
   body[data-theme="cinema-light"] .sync-modal-container [style*="color:#94a3b8"],
   body[data-theme="light"] .sync-modal-container [style*="color:#cbd5e1"],
@@ -393,7 +731,7 @@
     color: var(--ink-secondary) !important;
   }
 
-  /* 8. Accessibility: OS Reduced Motion Preference */
+  /* 11. Accessibility: OS Reduced Motion Preference (honors explicit 3D user opt-in via .fx-spatial-override!) */
   @media (prefers-reduced-motion: reduce) {
     #hyuFxCanvas,
     #scrollProgressRibbon,
@@ -411,9 +749,20 @@
       transition: opacity 0.15s ease;
     }
     .fx-reveal-pending,
+    .fx-revealing,
     .fx-revealed {
       opacity: 1;
       transform: none;
+      transition: none;
+    }
+    .cotton-sparkle,
+    .cotton-cat-corner {
+      animation: none !important;
+    }
+    body:not(.fx-spatial-override) .card::before,
+    body:not(.fx-spatial-override) .comic-card::before,
+    body:not(.fx-spatial-override) .story-group-card::before,
+    body:not(.fx-spatial-override) .cinema-topic-card::before {
       transition: none;
     }
     *, *::before, *::after {
