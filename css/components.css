@@ -181,6 +181,10 @@
     justify-content: space-between;
     gap: 20px;
     flex-wrap: wrap;
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: clip;
+    overflow-y: visible;
     padding: 24px 26px;
     margin-bottom: 16px;
     border-radius: 24px;
@@ -194,30 +198,56 @@
     box-shadow: var(--shadow-md), var(--cotton-glow, none), var(--inner-highlight);
   }
   .repo-title-col {
-    flex: 1;
-    min-width: 240px;
+    flex: 1 1 240px;
+    min-width: 0;
+    max-width: 100%;
   }
   .repo-title-col h1 {
     font-family: var(--font-display);
-    font-size: clamp(1.55rem, 2.5vw, 2.25rem);
+    font-size: clamp(1.4rem, 2.5vw, 2.2rem);
     font-weight: 800;
     letter-spacing: -0.025em;
-    line-height: 1.18;
+    line-height: 1.2;
     color: var(--ink-strong);
     margin-bottom: 6px;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
   }
   .repo-title-col p {
     font-size: 0.89rem;
     color: var(--ink-secondary);
-    max-width: 68ch;
+    max-width: min(68ch, 100%);
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
   }
 
+  #repoLinkedPlaylistBar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 10px;
+    max-width: 100%;
+    min-width: 0;
+  }
   .linked-playlist-pill {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-    margin-top: 10px;
+    gap: 6px;
+    flex-wrap: nowrap;
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    margin-top: 0;
     padding: 5px 12px;
     border-radius: var(--radius-pill);
     background: var(--accent-soft);
@@ -226,6 +256,19 @@
     font-family: var(--font-mono);
     font-size: 0.74rem;
     font-weight: 600;
+  }
+  .linked-playlist-pill > span {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .linked-playlist-pill a {
+    min-width: 0;
+    max-width: min(320px, 100%);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    display: inline-block;
+    vertical-align: bottom;
   }
 
   .hero-quick-actions {
@@ -452,10 +495,23 @@
     justify-content: space-between;
     gap: 10px;
     flex-wrap: wrap;
+    max-width: 100%;
+    min-width: 0;
     margin-bottom: 14px;
     padding: 0 4px;
     font-size: 0.83rem;
     color: var(--ink-secondary);
+  }
+  #resultInfo {
+    flex: 1 1 200px;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
   }
   .reset-link {
     font-size: 0.78rem;
@@ -521,6 +577,9 @@
     padding: 18px 20px;
     margin-bottom: 18px;
     border-radius: 22px;
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
     background: var(--glass-hi);
     -webkit-backdrop-filter: var(--glass-blur);
     backdrop-filter: var(--glass-blur);
@@ -536,15 +595,26 @@
     justify-content: space-between;
     gap: 12px;
     flex-wrap: wrap;
+    max-width: 100%;
+    min-width: 0;
   }
   .fav-panel-title {
     display: flex;
     align-items: center;
     gap: 12px;
+    flex: 1 1 280px;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .fav-panel-title > div:not(.fav-panel-icon) {
+    min-width: 0;
+    flex: 1 1 auto;
+    max-width: 100%;
   }
   .fav-panel-icon {
     width: 42px;
     height: 42px;
+    flex: 0 0 42px;
     border-radius: 14px;
     background: var(--accent-danger-soft);
     border: 1px solid rgba(225, 29, 72, 0.25);
@@ -559,10 +629,24 @@
     font-size: 1.15rem;
     font-weight: 800;
     color: var(--ink-strong);
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
   }
   .fav-panel-title p {
     font-size: 0.8rem;
     color: var(--ink-secondary);
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
   }
   .fav-panel-actions {
     display: flex;
@@ -592,12 +676,16 @@
     align-items: center;
     gap: 7px;
     flex-wrap: wrap;
+    max-width: 100%;
+    min-width: 0;
   }
   .fav-repo-tab-btn,
   .fav-tab-btn {
     display: inline-flex;
     align-items: center;
     gap: 6px;
+    max-width: 100%;
+    min-width: 0;
     padding: 6px 12px;
     border-radius: var(--radius-pill);
     background: var(--bg-surface);
@@ -608,6 +696,15 @@
     transition: background-color var(--dur-fast) var(--ease-out),
                 border-color var(--dur-fast) var(--ease-out),
                 color var(--dur-fast) var(--ease-out);
+  }
+  .fav-repo-tab-label {
+    min-width: 0;
+    max-width: min(210px, 56vw);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    display: inline-block;
+    vertical-align: middle;
   }
   .fav-repo-tab-btn:hover,
   .fav-tab-btn:hover {

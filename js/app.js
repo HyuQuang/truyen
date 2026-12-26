@@ -937,8 +937,8 @@ function renderFavCategoriesPanel() {
         <div class="fav-panel-title">
           <div class="fav-panel-icon">❤️</div>
           <div>
-            <h3>${panelTitle}</h3>
-            <p>${panelSub}</p>
+            <h3 title="${escapeAttr(activeRepoMeta ? activeRepoMeta.name : 'Toàn Bộ Các Kho')}">${panelTitle}</h3>
+            <p title="${escapeAttr(activeRepoMeta ? activeRepoMeta.name : 'Toàn Bộ Các Kho')}">${panelSub}</p>
           </div>
         </div>
         <div class="fav-panel-actions">
@@ -3040,8 +3040,16 @@ function switchRepo(repoKey) {
   const meta = repoKey === 'story_hub'
     ? { name: 'Kho Tổng Hợp Truyện', desc: 'Tự động gom nhóm toàn bộ video có cùng tên truyện đã xác thực', type: 'story_hub' }
     : (repoMeta[repoKey] || repoMeta['home']);
-  if (document.getElementById('repoTitleDisplay')) document.getElementById('repoTitleDisplay').innerText = meta.name;
-  if (document.getElementById('repoDescDisplay')) document.getElementById('repoDescDisplay').innerText = meta.desc || '';
+  const titleEl = document.getElementById('repoTitleDisplay');
+  if (titleEl) {
+    titleEl.innerText = meta.name;
+    titleEl.title = meta.name;
+  }
+  const descEl = document.getElementById('repoDescDisplay');
+  if (descEl) {
+    descEl.innerText = meta.desc || '';
+    descEl.title = meta.desc || '';
+  }
 
   const linkedBar = document.getElementById('repoLinkedPlaylistBar');
   const ytQuickBtn = document.getElementById('heroYtQuickSyncBtn');
@@ -3053,7 +3061,7 @@ function switchRepo(repoKey) {
     if (aiScanBtn) aiScanBtn.style.display = 'inline-flex';
     if (linkedBar) {
       if (meta.youtubePlaylistId) {
-        linkedBar.style.display = 'block';
+        linkedBar.style.display = 'flex';
         linkedBar.innerHTML = buildLinkedPlaylistBarHtml(repoKey, meta);
       } else {
         linkedBar.style.display = 'none';
@@ -5826,6 +5834,7 @@ async function saveAndVerifyYtPublicApiKey(inputId = 'hubYtApiKeyInput') {
   }
 
   ytPublicApiKey = key;
+  ytPublicQuotaBlockedUntil = 0;
   try { localStorage.setItem('hyu_yt_public_api_key', key); } catch(e) {}
   // Keep YouTube API key strictly local in this browser (never publish to world-readable Firebase RTDB)
   renderYouTubeAuthUI();
@@ -6777,27 +6786,54 @@ async function ytApiFetch(endpoint, params = {}, token = '', silent = false, exp
   return json;
 }
 
+// Circuit-breaker when public YouTube Data API v3 hits daily quota (403 quotaExceeded)
+// Prevents background ChannelRail hydration/live-scan loops from spamming hundreds of 403 requests!
+let ytPublicQuotaBlockedUntil = 0;
+
+function isYouTubeDailyQuotaError(err) {
+  if (!err) return false;
+  const st = Number(err.httpStatus) || 0;
+  const reason = String(err.reason || '').toLowerCase();
+  const msg = String(err.message || '').toLowerCase();
+  if (st !== 403 && !reason.includes('quota') && !msg.includes('quota')) return false;
+  return reason === 'quotaexceeded' || reason === 'dailylimitexceeded' || /exceeded.*quota|quotaexceeded|dailylimitexceeded/i.test(msg);
+}
+
+function markYouTubeQuotaCooldown(minutes = 15) {
+  ytPublicQuotaBlockedUntil = Date.now() + (minutes * 60 * 1000);
+}
+
+function isYouTubeBackgroundQuotaPaused() {
+  return Date.now() < ytPublicQuotaBlockedUntil;
+}
+
 // Smart public YouTube Data API v3 fetcher:
 // 1. Permanent YouTube API Key (0 login forever!)
 // 2. Valid Google OAuth Token (if signed in)
 // 3. Fallback Firebase API Key (works automatically if user adds YouTube Data API v3 to their Firebase key!)
 async function ytApiFetchPublic(endpoint, params = {}) {
-  if (ytPublicApiKey) {
-    try {
-      return await ytApiFetch(endpoint, params, '', true, ytPublicApiKey);
-    } catch (e) {
-      if (e.reason === 'comments_disabled') throw e;
-      if (hasValidYouTubeToken()) {
-        return await ytApiFetch(endpoint, params, ytAccessToken, true);
+  try {
+    if (ytPublicApiKey) {
+      try {
+        return await ytApiFetch(endpoint, params, '', true, ytPublicApiKey);
+      } catch (e) {
+        if (e.reason === 'comments_disabled') throw e;
+        if (isYouTubeDailyQuotaError(e)) markYouTubeQuotaCooldown(15);
+        if (hasValidYouTubeToken()) {
+          return await ytApiFetch(endpoint, params, ytAccessToken, true);
+        }
+        throw e;
       }
-      throw e;
     }
+    if (hasValidYouTubeToken()) {
+      return await ytApiFetch(endpoint, params, ytAccessToken, true);
+    }
+    // Try Firebase key silently (succeeds immediately once user ticks YouTube Data API v3 on their Browser Key in GCP!)
+    return await ytApiFetch(endpoint, params, '', true, firebaseConfig.apiKey);
+  } catch (err) {
+    if (isYouTubeDailyQuotaError(err)) markYouTubeQuotaCooldown(15);
+    throw err;
   }
-  if (hasValidYouTubeToken()) {
-    return await ytApiFetch(endpoint, params, ytAccessToken, true);
-  }
-  // Try Firebase key silently (succeeds immediately once user ticks YouTube Data API v3 on their Browser Key in GCP!)
-  return await ytApiFetch(endpoint, params, '', true, firebaseConfig.apiKey);
 }
 
 async function loadMyYouTubePlaylists(forceRefresh = false) {
@@ -7101,18 +7137,19 @@ function buildLinkedPlaylistBarHtml(repoKey, meta) {
     const dupTxt = aud.duplicateInPlaylistCount > 0 ? ` • ${aud.duplicateInPlaylistCount} trùng` : '';
     const tip = `YouTube báo: ${aud.totalReportedByYt || aud.validCount} | Hợp lệ: ${aud.validCount}${unavailTxt}${dupTxt}${aud.retriesUsed ? ` | Tự thử lại: ${aud.retriesUsed} lần` : ''}`;
     if (aud.reachedEnd && zeroDurCount === 0) {
-      auditPill = `<span class="linked-playlist-pill" style="background:rgba(35,165,90,0.16); border-color:rgba(35,165,90,0.42); color:var(--accent-emerald); margin-left:6px;" title="${escapeAttr(tip)}">✅ Khớp 100% (${aud.validCount} video${unavailTxt})</span>`;
+      auditPill = `<span class="linked-playlist-pill" style="background:rgba(35,165,90,0.16); border-color:rgba(35,165,90,0.42); color:var(--accent-emerald);" title="${escapeAttr(tip)}">✅ Khớp 100% (${aud.validCount} video${unavailTxt})</span>`;
     } else if (!aud.reachedEnd) {
-      auditPill = `<span class="linked-playlist-pill" style="background:rgba(240,178,50,0.16); border-color:rgba(240,178,50,0.42); color:var(--accent-amber); margin-left:6px;" title="${escapeAttr(tip)}">⚠️ Chưa đọc hết trang — bấm Đồng Bộ lại</span>`;
+      auditPill = `<span class="linked-playlist-pill" style="background:rgba(240,178,50,0.16); border-color:rgba(240,178,50,0.42); color:var(--accent-amber);" title="${escapeAttr(tip)}">⚠️ Chưa đọc hết trang — bấm Đồng Bộ lại</span>`;
     }
   }
   const repairBtn = zeroDurCount > 0
-    ? `<button type="button" class="modal-story-mini-btn" style="margin-left:6px; border-color:rgba(240,178,50,0.45); color:var(--accent-amber);" onclick="repairMissingDurationsForRepo('${escapeAttr(repoKey)}')" title="Lấy lại thời lượng thật cho các video bị thiếu thời lượng">🔧 Vá thời lượng (${zeroDurCount})</button>`
+    ? `<button type="button" class="modal-story-mini-btn" style="border-color:rgba(240,178,50,0.45); color:var(--accent-amber);" onclick="repairMissingDurationsForRepo('${escapeAttr(repoKey)}')" title="Lấy lại thời lượng thật cho các video bị thiếu thời lượng">🔧 Vá thời lượng (${zeroDurCount})</button>`
     : '';
+  const plDisplayTitle = meta.youtubePlaylistTitle || meta.youtubePlaylistId;
   return `
-    <span class="linked-playlist-pill">
+    <span class="linked-playlist-pill" title="Đã liên kết YouTube: ${escapeAttr(plDisplayTitle)}">
       <span>📺 Đã liên kết YouTube:</span>
-      <a href="${plUrl}" target="_blank" style="color:var(--ink-primary); text-decoration:underline;">${escapeHtml(meta.youtubePlaylistTitle || meta.youtubePlaylistId)}</a>
+      <a href="${plUrl}" target="_blank" rel="noopener noreferrer" title="${escapeAttr(plDisplayTitle)}" style="color:var(--ink-primary); text-decoration:underline;">${escapeHtml(plDisplayTitle)}</a>
     </span>
     ${auditPill}
     ${repairBtn}
@@ -7127,7 +7164,7 @@ function isTransientYouTubeError(err) {
   const msg = String(err.message || '');
   if (st === 401 || st === 404 || st === 400) return false;
   if (st === 429 || st >= 500) return true;
-  if (st === 403) return /rateLimitExceeded|userRateLimitExceeded|quotaExceeded/i.test(msg) && !/dailyLimitExceeded/i.test(msg);
+  if (st === 403) return /rateLimitExceeded|userRateLimitExceeded/i.test(msg) && !/quotaExceeded|dailyLimitExceeded|exceeded.*quota/i.test(msg);
   if (err.name === 'TypeError' || /Failed to fetch|NetworkError|Load failed|timeout|backendError|internalError|temporarily|high demand|503|500/i.test(msg)) return true;
   return false;
 }
@@ -9093,7 +9130,7 @@ function renderVideoModalChannelCard(chName, explicitChannelId = '') {
 }
 
 async function hydrateSingleChannelById(chName, channelId) {
-  if (!channelId || (!ytPublicApiKey && !hasValidYouTubeToken())) return;
+  if (!channelId || (!ytPublicApiKey && !hasValidYouTubeToken()) || isYouTubeBackgroundQuotaPaused()) return;
   try {
     const cRes = await ytApiFetchPublic('channels', {
       part: 'snippet,statistics,contentDetails,brandingSettings',
@@ -9244,6 +9281,7 @@ function toggleLiveAutoRefresh() {
 // Resolve channelId + real YouTube avatars/subs/uploadsPlaylistId in ultra-cheap batches (2 units / 50 channels!)
 async function hydrateChannelsBatch(channelsList) {
   if (!ytPublicApiKey && !hasValidYouTubeToken()) return 0;
+  if (isYouTubeBackgroundQuotaPaused()) return 0;
   if (isHydratingChannelDir) return 0;
 
   const now = Date.now();
@@ -9352,6 +9390,10 @@ async function scanVisibleChannelsLive(manualTrigger = false, batchLimit = 14) {
     }
     return;
   }
+  if (!manualTrigger && isYouTubeBackgroundQuotaPaused()) {
+    updateChannelRailLiveFooter('⏸️ YouTube API tạm nghỉ (hết Quota hôm nay)');
+    return;
+  }
   if (isScanningChannelsLive) return;
 
   const roster = buildChannelRoster();
@@ -9379,13 +9421,16 @@ async function scanVisibleChannelsLive(manualTrigger = false, batchLimit = 14) {
       return;
     }
 
-    // Pull 3 latest uploads per channel in parallel (concurrency 5)
+    // Pull 3 latest uploads per channel in parallel (concurrency 5), abort immediately if quota hits!
     const videoIdOwnerMap = new Map();
     const candidateVidIds = [];
+    let quotaHitDuringScan = false;
 
     for (let i = 0; i < candidates.length; i += 5) {
+      if (quotaHitDuringScan || (!manualTrigger && isYouTubeBackgroundQuotaPaused())) break;
       const chunk = candidates.slice(i, i + 5);
       await Promise.all(chunk.map(async ch => {
+        if (quotaHitDuringScan) return;
         try {
           const plRes = await ytApiFetchPublic('playlistItems', {
             part: 'snippet,contentDetails',
@@ -9416,12 +9461,23 @@ async function scanVisibleChannelsLive(manualTrigger = false, batchLimit = 14) {
             latestScannedAt: Date.now()
           };
         } catch (e) {
+          if (isYouTubeDailyQuotaError(e)) {
+            quotaHitDuringScan = true;
+            markYouTubeQuotaCooldown(15);
+            return;
+          }
           channelDirCache[ch.name] = {
             ...(channelDirCache[ch.name] || {}),
             latestScannedAt: Date.now()
           };
         }
       }));
+    }
+
+    if (quotaHitDuringScan) {
+      updateChannelRailLiveFooter('⏸️ YouTube API tạm nghỉ (hết Quota hôm nay)');
+      if (manualTrigger) showToast('⚠️ YouTube API Key đã chạm giới hạn Quota hôm nay — tự dừng quét nền để tránh lỗi!', '⏸️');
+      return;
     }
 
     // Batch-check all discovered recent video IDs for LIVE broadcasts, exact durations & view counts!
@@ -9486,11 +9542,13 @@ async function scanVisibleChannelsLive(manualTrigger = false, batchLimit = 14) {
 
 function scheduleChannelRailHydration(runLiveScanNow = false) {
   if (!ytPublicApiKey && !hasValidYouTubeToken()) return;
+  if (!runLiveScanNow && isYouTubeBackgroundQuotaPaused()) return;
   if (channelHydrationDebounce) clearTimeout(channelHydrationDebounce);
   channelHydrationDebounce = setTimeout(async () => {
     const roster = buildChannelRoster();
     if (roster.length === 0) return;
     await hydrateChannelsBatch(roster.slice(0, 50));
+    if (isYouTubeBackgroundQuotaPaused()) return;
     if (runLiveScanNow || (liveAutoRefreshEnabled && (Date.now() - lastLiveScanAt) > 10 * 60 * 1000)) {
       await scanVisibleChannelsLive(false, 12);
     }
@@ -11176,7 +11234,7 @@ function initChannelRailLiveEngine() {
 
   if (liveAutoRefreshTimer) clearInterval(liveAutoRefreshTimer);
   liveAutoRefreshTimer = setInterval(() => {
-    if (liveAutoRefreshEnabled && document.visibilityState === 'visible' && (ytPublicApiKey || hasValidYouTubeToken())) {
+    if (liveAutoRefreshEnabled && document.visibilityState === 'visible' && !isYouTubeBackgroundQuotaPaused() && (ytPublicApiKey || hasValidYouTubeToken())) {
       scanVisibleChannelsLive(false, 12);
     }
   }, 5 * 60 * 1000);
